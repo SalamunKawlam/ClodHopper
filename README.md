@@ -1,2 +1,66 @@
+<img src="assets/logo.png" width="96" alt="ClodHopper logo">
+
 # ClodHopper
 
+Switch Claude accounts, keep your chats.
+
+ClodHopper is a small app for people who use Claude Desktop with more than one account. It switches accounts without signing out, and it makes the chats in Claude's **Code** tab show up in every account on your computer.
+
+<img src="assets/screenshot.png" width="560" alt="The ClodHopper window">
+
+> Unofficial. Not made, supported or endorsed by Anthropic. It relies on how Claude Desktop stores its files, so an update to Claude can break it.
+
+## What it does
+
+- **Switches accounts.** Sign in to each account once, then change between them with one click.
+- **Syncs Code chats.** Every account gets the chats from every other account. You can also sync only some chats, or copy from one account to another.
+- **Joins split chats.** If you continued the same chat in two accounts, the messages from both end up in one thread.
+- **Undoes the last sync.** The chat lists are backed up before every sync.
+
+It does not sync regular claude.ai chats. Those are kept on Anthropic's servers, not on your computer.
+
+## Install
+
+Download the file for your computer from this repository's **Releases** page.
+
+**Windows 10 or 11:** open `ClodHopper.exe`. There is nothing to install. The app isn't signed, so Windows may warn you the first time. If you trust the download, choose **More info**, then **Run anyway**.
+
+**macOS 12 or newer (early test version):** unzip `ClodHopper for Mac.zip` and follow `Read me first.txt`. The Mac version has had much less testing than the Windows one.
+
+Open Claude Desktop and sign in at least once before you start.
+
+## Good to know
+
+- Let any running Claude chat finish first. Claude has to close for a moment while ClodHopper switches or syncs.
+- Saved sign-ins stay on your computer, in `%LOCALAPPDATA%\ClaudeAccountSwitcher` on Windows and `~/Library/Application Support/ClaudeAccountSwitcher` on a Mac. Anyone who gets that folder may be able to use your accounts, so never share it.
+- To remove ClodHopper, delete the app and that folder.
+
+## Folders
+
+| Folder | What's in it |
+| --- | --- |
+| `windows/` | The Windows app (PowerShell and WPF), its build script and its tests |
+| `mac/` | The Mac app (Go) and its build script |
+| `terminal/` | The older text-only version for Windows: syncs chats, doesn't switch accounts |
+| `assets/` | The logo and the script that draws it |
+| `dist/` | Finished builds. Not stored in the repository |
+
+## Build it yourself
+
+Both builds run on Windows and put the result in `dist/`.
+
+```powershell
+# Windows app: needs nothing extra
+powershell -ExecutionPolicy Bypass -File windows\Build-Exe.ps1
+
+# Mac app: needs Go
+powershell -ExecutionPolicy Bypass -File mac\Build-Mac.ps1
+```
+
+To run the tests, which use made-up accounts in a temporary folder and never touch your real chats:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File windows\tests\Run-Tests.ps1
+```
+
+For the Mac code, run `go test .` inside `mac`.
