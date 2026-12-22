@@ -1,0 +1,65 @@
+# Runs the window tests: each one builds the exe and drives its real window
+# (off screen) on a pretend PC in the temp folder. The real Claude and your real
+# chats are never touched.
+#   powershell -ExecutionPolicy Bypass -File Run-Tests.ps1            all tests
+#   powershell -ExecutionPolicy Bypass -File Run-Tests.ps1 -Name flow   just one, with its output
+param([string]$Name, [string]$World)
+$ErrorActionPreference = 'Stop'
+
+if (-not $Name) {
+    $cores = [Math]::Max(1, [Environment]::ProcessorCount - 2)   # leave 2 threads free
+    [Diagnostics.Process]::GetCurrentProcess().ProcessorAffinity = [IntPtr][long]([Math]::Pow(2, $cores) - 1)
+    $root = Join-Path $env:TEMP ('clodhopper-tests-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory $root | Out-Null
+    $runs = foreach ($f in Get-ChildItem "$PSScriptRoot\scenarios\*.ps1") {
+        $n = $f.BaseName
+        $p = Start-Process powershell -PassThru -WindowStyle Hidden -RedirectStandardOutput "$root\$n.txt" -RedirectStandardError "$root\$n.err" -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Name $n -World `"$root\$n`""
+        [void]$p.Handle   # so ExitCode can be read later
+        [pscustomobject]@{ Name = $n; Process = $p }
+    }
+    $bad = 0
+    foreach ($r in $runs) {
+        $r.Process.WaitForExit()
+        $out = @(Get-Content "$root\$($r.Name).txt")
+        $ok = $r.Process.ExitCode -eq 0
+        "{0,-8} {1}  ({2} checks passed)" -f $r.Name, $(if ($ok) { 'ok    ' } else { 'FAILED' }), @($out -cmatch 'PASS').Count
+        if (-not $ok) { $bad++; $out; Get-Content "$root\$($r.Name).err" }
+    }
+    if ($bad) { "$bad failed. Details: $root"; exit 1 }
+    Remove-Item $root -Recurse -Force
+    'All passed.'
+    exit 0
+}
+
+$W = $(if ($World) { $World } else { Join-Path $env:TEMP ('clodhopper-test-' + [guid]::NewGuid().ToString('N')) })
+& "$PSScriptRoot\New-TestWorld.ps1" $W | Out-Null
+$utf8 = New-Object Text.UTF8Encoding $false
+switch ($Name) {
+    # A PC where Claude was opened but has no Code chats yet.
+    'fresh' { Remove-Item "$W\appdata\Claude\claude-code-sessions", "$W\home\.claude", "$W\appdata\Claude\claude-code-sessions_account-names.json" -Recurse -Force }
+    # Accounts nobody has named.
+    'rename' { Remove-Item "$W\appdata\Claude\claude-code-sessions_account-names.json" -Force }
+    # Saved sign-ins (made up) that belong to different workspaces.
+    'orgs' {
+        foreach ($l in @('bbbbbbbb-0000-0000-0000-000000000002', ',"lastActiveOrgUuid":"0e000000-0000-0000-0000-00000000000e"'), @('dddddddd-0000-0000-0000-000000000004', ',"lastActiveOrgUuid":"0d000000-0000-0000-0000-00000000000d"'), @('eeeeeeee-0000-0000-0000-000000000005', '')) {
+            $dir = "$W\local\ClaudeAccountSwitcher\logins\$($l[0])"
+            New-Item -ItemType Directory -Force $dir | Out-Null
+            [IO.File]::WriteAllText("$dir\login.json", '{"oauth:tokenCache":"T","lastKnownAccountUuid":"' + $l[0] + '"' + $l[1] + '}', $utf8)
+        }
+    }
+}
+$app = Split-Path $PSScriptRoot
+Copy-Item "$app\Build-Exe.ps1", "$app\ClaudeAccounts.ico" $W
+& "$W\Build-Exe.ps1" -Out "$W\test.exe" | Out-Null
+if (-not (Get-Content "$W\ClaudeAccountsCore.ps1" -Raw).Contains('return [bool]$env:FAKE_CLAUDE_RUNNING')) { throw 'The copy could touch the real Claude; stopping.' }
+# The last line proves the test ran to its end instead of stopping halfway.
+[IO.File]::WriteAllText("$W\actions.ps1", "try {`n" + [IO.File]::ReadAllText("$PSScriptRoot\scenarios\$Name.ps1") + "`n'   (reached the end)'`n} catch { 'FAIL: ' + `$_ + `$_.InvocationInfo.PositionMessage }`n", $utf8)
+$env:APPDATA = "$W\appdata"; $env:LOCALAPPDATA = "$W\local"; $env:USERPROFILE = "$W\home"
+$env:FAKE_CLAUDE_RUNNING = ''; $env:TEST_ACTIONS = "$W\actions.ps1"; $env:CLAUDE_ACCOUNTS_TEST_NO_RECYCLE = '1'
+$p = Start-Process "$W\test.exe" -PassThru -NoNewWindow -RedirectStandardOutput "$W\out.txt" -RedirectStandardError "$W\err.txt"
+if (-not $p.WaitForExit(150000)) { Stop-Process -Id $p.Id -Force; 'FAIL: timed out' ; exit 1 }
+$out = @(Get-Content "$W\out.txt"); $out
+$err = @(Get-Content "$W\err.txt"); $err
+if (-not ($out -match 'reached the end')) { 'FAIL: stopped before the end'; exit 1 }
+if ($err.Count -or $out -cmatch 'FAIL' -or -not ($out -cmatch 'PASS')) { exit 1 }
+exit 0

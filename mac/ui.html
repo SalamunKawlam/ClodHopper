@@ -1,0 +1,627 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClodHopper</title>
+<style>
+:root{color-scheme:light dark;--bg:#f3f3f4;--card:#fff;--line:#e3e3e5;--text:#1d1d1f;--dim:#636368;--accent:#0064d1;--on-accent:#fff;--tint:0,0,0;--field:#fff;--ok:#1a7f37;--danger:#c42b1c;--good-bg:#e2f5e3;--good-line:#c5e6c8;--warn-bg:#fff4d6;--warn-line:#eedda5;--warn:#8a5300;--amber:#c27c0e;--track:#8a8a8f;--sky:#ffede2;--hill:#ffd5bf;--paper:#fff;--ink:#ffd5bf;--sky-text:#5c463c}
+@media (prefers-color-scheme:dark){:root{--bg:#1e1e20;--card:#2a2a2d;--line:#3a3a3e;--text:#f2f2f4;--dim:#a6a6ad;--accent:#0a6fe0;--tint:255,255,255;--field:#1f1f22;--ok:#5fd07a;--danger:#ff7b6e;--good-bg:#1e3524;--good-line:#2d4f36;--warn-bg:#3a3018;--warn-line:#574823;--warn:#f0c060;--amber:#f0b040;--sky:#33241d;--hill:#4d3428;--paper:#f6e6dc;--ink:#e9b79c;--sky-text:#d9c0b3}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);-webkit-user-select:none;user-select:none;cursor:default;overflow:hidden}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;text-align:inherit}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+:focus{outline:none}
+:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+.page{position:absolute;inset:0;display:none;flex-direction:column}
+.page.on{display:flex;animation:in .2s ease-out}
+.page.on.back{animation-name:inback}
+@keyframes in{from{opacity:0;transform:translateX(20px)}}
+@keyframes inback{from{opacity:0;transform:translateX(-20px)}}
+@keyframes drop{from{opacity:0;transform:translateY(-8px)}}
+.scroll{flex:1;overflow-y:auto;padding:0 32px 26px}
+.cover{position:relative;height:160px;margin:0 -32px;padding:42px 32px 0;background:var(--sky);overflow:hidden}
+.cover svg{position:absolute;right:24px;bottom:0;width:284px;height:160px;stroke:none;overflow:visible}
+.cover .hill{left:0;right:0;bottom:-1px;width:100%;height:62px;fill:var(--hill)}
+.cover .front{height:34px;fill:var(--bg)}
+.cover h1,.cover .sub{position:relative;color:var(--sky-text)}
+.cover h1{color:var(--text)}
+.cover .sub{font-size:13px;margin-top:2px}
+.cover .o{fill:#d9623b}.cover .w{fill:var(--paper)}.cover .p{fill:var(--ink)}
+.cover+.info{margin-top:12px}
+h1{font-size:26px;font-weight:650;margin:0;letter-spacing:-.01em}
+h2{font-size:14px;font-weight:600;margin:26px 2px 8px}
+.sub{font-size:12px;color:var(--dim)}
+.tip{margin:8px 2px 0}
+.card{display:flex;align-items:center;gap:16px;width:100%;min-height:62px;padding:11px 16px;margin-bottom:5px;background:var(--card);border:1px solid var(--line);border-radius:9px}
+.card>div{flex:1;min-width:0}
+.name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row{transition:background .12s}
+.row:hover{background:linear-gradient(rgba(var(--tint),.03),rgba(var(--tint),.03)),var(--card)}
+.row:active{background:linear-gradient(rgba(var(--tint),.06),rgba(var(--tint),.06)),var(--card)}
+.row .chev{width:14px;transition:transform .25s cubic-bezier(.2,.8,.3,1)}
+.row:hover .chev{transform:translateX(4px)}
+.split svg,.pick svg{transition:transform .2s ease-out}
+.lit svg{transform:rotate(180deg)}
+.icon.lit svg{transform:none}
+.btn{position:relative;min-width:92px;height:30px;padding:0 14px;border-radius:7px;text-align:center;white-space:nowrap;flex:none;background:var(--card);border:1px solid var(--line);box-shadow:0 1px 1px rgba(0,0,0,.04);transition:background .12s,opacity .12s}
+.btn:hover{background:linear-gradient(rgba(var(--tint),.05),rgba(var(--tint),.05)),var(--card)}
+.btn:active,.btn.lit{background:linear-gradient(rgba(var(--tint),.1),rgba(var(--tint),.1)),var(--card)}
+.btn.main{background:var(--accent);border-color:transparent;color:var(--on-accent)}
+.btn.main:hover{background:linear-gradient(rgba(255,255,255,.1),rgba(255,255,255,.1)),var(--accent)}
+.btn.main:active{background:linear-gradient(rgba(0,0,0,.12),rgba(0,0,0,.12)),var(--accent)}
+.btn.main.bad{background:#c42b1c}
+.btn.main.bad:hover{background:#cf4436}
+.btn.main.bad:active{background:#a92418}
+.btn.main.lit{background:linear-gradient(rgba(0,0,0,.2),rgba(0,0,0,.2)),var(--accent)}
+.split{display:flex;flex:none}
+.split .btn:first-child{border-radius:7px 0 0 7px}
+.split .btn+.btn{border-left:1px solid rgba(0,0,0,.2);background-clip:border-box}
+.split .btn:last-child{border-radius:0 7px 7px 0;min-width:0;width:32px;padding:0;display:grid;place-items:center}
+.split svg{width:12px;height:12px}
+.btn.red,.red{color:var(--danger)}
+.icon,.link{border-radius:7px;transition:background .12s}
+.icon{width:30px;height:30px;display:grid;place-items:center;flex:none}
+.icon svg{width:16px;height:16px}
+.link{padding:5px 9px;color:var(--accent)}
+@media (prefers-color-scheme:dark){.link{color:#6db0ff}}
+.icon:hover,.link:hover{background:rgba(var(--tint),.06)}
+.icon:active,.link:active,.icon.lit{background:rgba(var(--tint),.11)}
+button:disabled{opacity:.45;pointer-events:none}
+.here{display:flex;align-items:center;gap:7px;color:var(--dim);flex:none}
+.here svg{width:15px;color:var(--ok);stroke-width:2}
+.pick{display:flex;align-items:center;justify-content:center;gap:9px}
+.pick svg{width:12px;height:12px}
+.skel{height:9px;width:70px;border-radius:5px;margin:5px 0 3px;background:rgba(var(--tint),.12);animation:pulse .8s ease-in-out infinite alternate}
+@keyframes pulse{to{opacity:.4}}
+.bar{height:3px;border-radius:2px;background:rgba(var(--tint),.12);overflow:hidden;margin-top:9px}
+.bar i{display:block;width:26%;height:100%;border-radius:2px;background:var(--accent);animation:slide 1.5s linear infinite}
+@keyframes slide{from{transform:translateX(-100%)}to{transform:translateX(400%)}}
+.info{display:flex;align-items:center;gap:12px;margin-top:16px;padding:9px 10px 9px 14px;border:1px solid var(--good-line);background:var(--good-bg);border-radius:9px;animation:drop .2s ease-out}
+.info.warn{background:var(--warn-bg);border-color:var(--warn-line)}
+.info>svg{color:var(--ok)}.info.warn>svg{color:var(--warn)}
+.info span{flex:1;-webkit-user-select:text;user-select:text}
+footer{display:flex;align-items:center;gap:8px;padding:8px 24px 8px 34px;border-top:1px solid var(--line);font-size:13px;color:var(--dim)}
+footer span{flex:1}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--track);transition:background .2s}
+.dot.open{background:var(--ok)}.dot.wait{background:var(--amber)}
+.sheet{padding:22px 32px 20px}
+.head{display:flex;align-items:center;gap:8px;margin-left:-8px}
+.head h1{font-size:22px}
+.sheet p{margin:8px 0 14px;color:var(--dim)}
+.list{flex:1;min-height:0;overflow-y:auto;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:4px;position:relative}
+.none{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--dim);padding:24px}
+.item{display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:6px;transition:background .1s}
+label.item:hover{background:rgba(var(--tint),.04)}
+label.item:active{background:rgba(var(--tint),.07)}
+.item>div{flex:1;min-width:0}
+.item .sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.del+.del{border-top:1px solid var(--line);border-radius:0}
+.del .sub{white-space:normal}
+input[type=checkbox].tick{appearance:none;-webkit-appearance:none;width:18px;height:18px;margin:0;border:1px solid var(--track);border-radius:5px;background:var(--field) no-repeat center/12px;transition:background-color .12s,transform .08s;flex:none}
+input[type=checkbox].tick:checked{background-color:var(--accent);border-color:transparent;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 6.5 4.8 9 10 3.2'/%3E%3C/svg%3E")}
+label:active .tick{transform:scale(.9)}
+.end{display:flex;align-items:center;gap:8px;margin-top:14px}
+.end .link{margin-right:auto;margin-left:-9px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:7px 0 12px}
+.chip{padding:5px 14px;border-radius:16px;background:var(--card);border:1px solid var(--line);transition:background .12s,color .12s}
+.chip:hover{background:linear-gradient(rgba(var(--tint),.05),rgba(var(--tint),.05)),var(--card)}
+.chip:active{background:linear-gradient(rgba(var(--tint),.1),rgba(var(--tint),.1)),var(--card)}
+.chip[aria-checked=true]{background:var(--accent);border-color:transparent;color:var(--on-accent)}
+dialog{border:0;padding:0;border-radius:12px;width:min(420px,calc(100vw - 48px));background:var(--card);color:var(--text);box-shadow:0 16px 48px rgba(0,0,0,.28)}
+dialog[open]{animation:pop .18s ease-out}
+dialog::backdrop{background:rgba(0,0,0,.38);animation:fade .15s}
+@keyframes pop{from{opacity:0;transform:scale(1.04)}}
+@keyframes fade{from{opacity:0}}
+.body{padding:20px 22px}
+.body h3{font-size:18px;font-weight:650;margin:0;overflow-wrap:anywhere}
+.body p{margin:10px 0 0;white-space:pre-line;-webkit-user-select:text;user-select:text;overflow-wrap:anywhere}
+.body input[type=text]{width:100%;height:32px;margin-top:14px;padding:0 10px;border:1px solid var(--line);border-radius:7px;background:var(--field);-webkit-user-select:text;user-select:text}
+.body input[type=text]:focus{outline:2px solid var(--accent);outline-offset:-1px}
+.foot{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;padding:16px 22px;background:var(--bg);border-top:1px solid var(--line)}
+.foot .btn{min-width:0}
+.sw{display:flex;align-items:center;gap:14px;margin-top:14px;padding:10px 14px;border:1px solid var(--line);border-radius:9px;background:var(--bg);transition:background .12s}
+.sw:hover{background:linear-gradient(rgba(var(--tint),.025),rgba(var(--tint),.025)),var(--bg)}
+.sw div{flex:1}
+.sw input{appearance:none;-webkit-appearance:none;margin:0;width:38px;height:22px;border-radius:11px;background:var(--track);position:relative;transition:background .18s;flex:none}
+.sw input::after{content:"";position:absolute;left:2px;top:2px;width:18px;height:18px;border-radius:9px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:left .18s ease-out,width .1s}
+.sw input:checked{background:var(--accent)}
+.sw input:checked::after{left:18px}
+.sw:active input::after{width:21px}
+.sw:active input:checked::after{left:15px}
+.menu{position:fixed;z-index:5;min-width:180px;padding:5px;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.18);animation:drop .14s ease-out}
+.menu button{display:flex;align-items:center;gap:10px;width:100%;padding:6px 14px 6px 9px;border-radius:6px}
+.menu button:hover,.menu button:focus{background:rgba(var(--tint),.07);outline:none}
+.menu button:active{background:rgba(var(--tint),.12)}
+.menu svg{width:15px;height:15px}
+.menu hr{border:0;border-top:1px solid var(--line);margin:5px -5px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){.page.on,.info,.menu,dialog[open],dialog::backdrop{animation:none}*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="page on" id="home">
+  <div class="scroll" id="homeScroll">
+    <div class="cover" id="cover">
+      <svg viewBox="0 0 284 160" aria-hidden="true"><g transform="translate(142 125)"><g id="sunUp"><path id="sun" class="o" d="M-5.1,0.2 L-10.9,-65 A8.6,8.6 0 0 1 6.3,-65.6 L5.1,-0.2Z M-4.3,-2.8 L25.6,-55.2 A8.6,8.6 0 0 1 40,-45.8 L4.3,2.8Z M-2.3,-4.6 L54.3,-37.4 A8.6,8.6 0 0 1 62.2,-22 L2.3,4.6Z M0.4,-5.1 L59.7,-4.5 A8.6,8.6 0 0 1 58.5,12.7 L-0.4,5.1Z M3,-4.2 L58,31.4 A8.6,8.6 0 0 1 47.8,45.4 L-3,4.2Z M4.8,-1.8 L28.7,53.6 A8.6,8.6 0 0 1 12.5,59.5 L-4.8,1.8Z M5,1 L-4,65.8 A8.6,8.6 0 0 1 -20.9,62.5 L-5,-1Z M3.7,3.6 L-36.3,50.1 A8.6,8.6 0 0 1 -48.8,38.1 L-3.7,-3.6Z M1.2,5 L-61.7,23.1 A8.6,8.6 0 0 1 -65.6,6.3 L-1.2,-5Z M-1.7,4.9 L-58.8,-11.1 A8.6,8.6 0 0 1 -53.2,-27.4 L1.7,-4.9Z M-4,3.2 L-45.8,-44.6 A8.6,8.6 0 0 1 -32.2,-55.2 L4,-3.2Z"/></g></g></svg>
+      <svg class="hill" viewBox="0 98 664 62" preserveAspectRatio="none" aria-hidden="true"><path d="M0 160V138C110 124 220 118 330 116C450 113 560 126 664 98V160Z"/></svg>
+      <svg viewBox="0 0 284 160" aria-hidden="true"><g transform="translate(4 80)"><g id="cardL"><rect class="w" width="54" height="110" rx="9"/><path class="o" d="M21.5 14a5.500 5.500 0 1 1 11 0a5.500 5.500 0 1 1-11 0zM17 31a10 8.500 0 0 1 20 0q0 2-2 2h-16q-2 0-2-2z"/><rect class="p" x="10" y="42" width="34" height="5" rx="2.500"/><rect class="p" x="10" y="52" width="24" height="5" rx="2.500"/></g></g><g transform="translate(226 68)"><g id="cardR"><rect class="w" width="54" height="110" rx="9"/><path class="o" d="M21.5 14a5.500 5.500 0 1 1 11 0a5.500 5.500 0 1 1-11 0zM17 31a10 8.500 0 0 1 20 0q0 2-2 2h-16q-2 0-2-2z"/><rect class="p" x="10" y="42" width="34" height="5" rx="2.500"/><rect class="p" x="10" y="52" width="24" height="5" rx="2.500"/></g></g></svg>
+      <svg class="hill front" viewBox="0 132 664 28" preserveAspectRatio="none" aria-hidden="true"><path d="M0 160V150C150 138 260 156 390 146C500 138 590 124 664 132V160Z"/></svg>
+      <svg viewBox="0 0 284 160" aria-hidden="true"><g id="chatAX" style="transform:translateX(142px)"><g id="chatAY" style="transform:translateY(22px)"><g id="chatA" style="opacity:1"><path class="w" d="M-13-11h26a6 6 0 0 1 6 6v9a6 6 0 0 1-6 6h-16l-8 7v-7h-2a6 6 0 0 1-6-6v-9a6 6 0 0 1 6-6z"/><rect x="-11" y="-5.500" width="22" height="3.600" rx="1.800" fill="#f2b08f"/><rect x="-11" y="1" width="14" height="3.600" rx="1.800" fill="#f2b08f"/></g></g></g><g id="chatBX" style="transform:translateX(142px)"><g id="chatBY" style="transform:translateY(22px)"><g id="chatB" style="opacity:0"><path class="w" d="M-13-11h26a6 6 0 0 1 6 6v9a6 6 0 0 1-6 6h-16l-8 7v-7h-2a6 6 0 0 1-6-6v-9a6 6 0 0 1 6-6z"/><rect x="-11" y="-5.500" width="22" height="3.600" rx="1.800" fill="#f2b08f"/><rect x="-11" y="1" width="14" height="3.600" rx="1.800" fill="#f2b08f"/></g></g></g></svg>
+      <h1>ClodHopper</h1>
+      <div class="sub">Switch accounts, keep your chats</div>
+    </div>
+    <div id="info" class="info" role="status" hidden></div>
+    <h2>Accounts</h2>
+    <div id="accounts"></div>
+    <div class="card"><svg viewBox="0 0 20 20"><circle cx="8" cy="6" r="3.2"/><path d="M2 17c0-3.5 2.6-5.6 6-5.6 1 0 1.900.2 2.700.5M15 11.500v6M12 14.500h6"/></svg><div>Add another account<div class="sub">You sign in to it once in Claude. After that, switching takes one click.</div></div><button class="btn" id="add">Add account</button></div>
+    <div class="sub tip">Tip: switch accounts here instead of using Sign out in Claude. Signing out ends the saved sign-in.</div>
+    <h2>Code-tab chats</h2>
+    <div class="card" id="syncCard"></div>
+    <div class="card" id="deletedCard" hidden></div>
+    <button class="card row" id="openCopy" disabled><svg viewBox="0 0 20 20"><rect x="7" y="2.500" width="10" height="11.500" rx="2"/><path d="M4.500 6A1.500 1.500 0 0 0 3 7.500V15a2.500 2.500 0 0 0 2.500 2.500H11a1.500 1.500 0 0 0 1.500-1"/></svg><div>Copy chats to another account<div class="sub">One way: only the account you copy to changes</div></div><svg class="chev" viewBox="0 0 20 20"><path d="M7 4l6 6-6 6"/></svg></button>
+    <div class="card" id="undoCard" hidden><svg viewBox="0 0 20 20"><path d="M7 4L3 8l4 4M3.500 8H12a4.500 4.500 0 0 1 0 9H8"/></svg><div>Undo last sync<div class="sub">Puts the chat lists back the way they were. Messages sent since are kept.</div></div><button class="btn" id="undo">Undo</button></div>
+    <div class="card"><svg viewBox="0 0 20 20"><path d="M4 7h12M13 4l3 3-3 3M16 13H4M7 10l-3 3 3 3"/></svg><div>Sync chats when switching<div class="sub" id="modeText"></div></div><button class="btn pick" id="mode" aria-haspopup="menu"><span id="modeName"></span><svg viewBox="0 0 20 20" stroke-width="2.400"><path d="M4 7l6 6 6-6"/></svg></button></div>
+    <div class="sub tip">Unofficial, not made by Anthropic</div>
+  </div>
+  <footer><i class="dot" id="dot"></i><span id="claude"></span><button class="link" id="report" title="Copies technical details to send if something doesn't work. No sign-ins, names or chats.">Copy report</button><button class="link" id="claudeBtn"></button></footer>
+</div>
+<div class="page sheet" id="sync">
+  <div class="head"><button class="icon back" aria-label="Back"><svg viewBox="0 0 20 20"><path d="M9 4l-6 6 6 6M3.500 10H17"/></svg></button><h1>Sync specific chats</h1></div>
+  <p>These chats are different between accounts. Tick the ones to sync; each ends up in every account, with every message.</p>
+  <div class="list" id="syncList"></div>
+  <div class="end"><button class="link" id="syncAllTick">Select all</button><button class="btn back">Cancel</button><button class="btn main" id="syncGo">Sync</button></div>
+</div>
+<div class="page sheet" id="copy">
+  <div class="head"><button class="icon back" aria-label="Back"><svg viewBox="0 0 20 20"><path d="M9 4l-6 6 6 6M3.500 10H17"/></svg></button><h1>Copy chats to another account</h1></div>
+  <b style="font-weight:600;margin-top:14px">Copy from</b><div class="chips" id="from" role="radiogroup" aria-label="Copy from"></div>
+  <b style="font-weight:600">To</b><div class="chips" id="to" role="radiogroup" aria-label="To"></div>
+  <p id="copyText" style="margin-top:0"></p>
+  <div class="list" id="copyList"></div>
+  <div class="end"><button class="link" id="copyAllTick">Clear selection</button><button class="btn back">Cancel</button><button class="btn main" id="copyGo">Copy</button></div>
+</div>
+<div class="page sheet" id="deleted">
+  <div class="head"><button class="icon back" aria-label="Back"><svg viewBox="0 0 20 20"><path d="M9 4l-6 6 6 6M3.500 10H17"/></svg></button><h1>Deleted in some accounts</h1></div>
+  <p>Each of these chats was deleted in one account but is still in another. Bring it back to put it in every account again, or delete it everywhere.</p>
+  <div class="list" id="deletedList"></div>
+  <div class="end"><button class="btn back" style="margin-left:auto">Done</button></div>
+</div>
+<dialog id="ask"><form method="dialog"><div class="body"><h3 id="askTitle"></h3><p id="askText"></p>
+  <label class="sw" id="askSw"><div>Sync chats first<div class="sub" id="askSwText"></div></div><input type="checkbox" role="switch" id="askSwitch"></label>
+  <p class="sub" id="askNote" style="font-size:13px"></p>
+  <input type="text" id="askInput" maxlength="40" autocomplete="off" spellcheck="false"></div>
+  <div class="foot"><button class="btn" value="no" id="askNo" type="button"></button><button class="btn main" value="yes" id="askYes"></button></div></form></dialog>
+<dialog id="busy"><div class="body"><h3 id="busyTitle"></h3><p id="busyText" class="sub" style="font-size:14px"></p><div class="bar" style="margin:16px 0 4px"><i></i></div></div></dialog>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const I = {
+  list: '<path d="M2.500 5l1.300 1.300L6 4M2.500 10l1.300 1.300L6 9M2.500 15l1.300 1.300L6 14M9 5.300h8.500M9 10.300h8.500M9 15.300h8.500"/>',
+  person: '<circle cx="10" cy="6.500" r="3.500"/><path d="M3.500 17.500c0-3.600 2.900-5.500 6.500-5.500s6.500 1.900 6.500 5.500"/>',
+  check: '<path d="M4 10.500l4 4 8-9"/>', done: '<circle cx="10" cy="10" r="7.500"/><path d="M6.500 10.300l2.400 2.400 4.700-5"/>',
+  sync: '<path d="M16.500 8A7 7 0 0 0 4 6M3.500 12A7 7 0 0 0 16 14M4 2.500V6h3.500M16 17.500V14h-3.500"/>',
+  warn: '<path d="M10 3L2.500 16.500h15zM10 8v4M10 14.300v.1"/>', x: '<path d="M5 5l10 10M15 5L5 15"/>',
+  trash: '<path d="M3.500 5.500h13M8 5V3h4v2M5 5.500l.800 11.500h8.400L15 5.500M8.300 8.500v5.500M11.700 8.500v5.500"/>',
+  more: '<g fill="currentColor" stroke="none"><circle cx="4" cy="10" r="1.500"/><circle cx="10" cy="10" r="1.500"/><circle cx="16" cy="10" r="1.500"/></g>',
+  pen: '<path d="M12.500 4.500l3 3L7 16l-3.500.500L4 13z"/>', key: '<circle cx="7" cy="13" r="3.500"/><path d="M9.500 10.500L16.500 3.500M13.500 6.500l2.500 2.500"/>',
+};
+const svg = (n) => `<svg viewBox="0 0 20 20" aria-hidden="true">${I[n]}</svg>`;
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+const count = (n, one, many) => n === 1 ? `1 ${one}` : `${n} ${many}`;
+const chats = (n) => count(n, 'chat', 'chats');
+const join = (a) => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+
+let st = null, data = null, checkedAt = 0, checkError = '', opening = 0, busyOn = false, back = '';
+const nameOf = (id) => (st.names && st.names[id]) || 'Account ' + id.slice(0, 8);
+const has = (r, ...k) => Object.values(r.status).some((v) => k.includes(v));
+const isDeleted = (r) => has(r, 'deleted');
+const differs = (r) => has(r, 'behind', 'missing', 'split');
+
+async function get(path) { const r = await fetch(path); return (await r.json()).result; }
+async function run(op, body) {
+  let r;
+  try { r = await (await fetch('do/' + op, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) })).json(); }
+  catch { throw new Error('ClodHopper has closed. Open it again.'); }
+  if (r.error) throw new Error(r.error);
+  return r.result;
+}
+
+// ---- Cover ----
+// The burst rises when the window opens. Then, and after something was done,
+// chats fly from one account to the other and back; after that it all rests.
+const calm = matchMedia('(prefers-reduced-motion:reduce)');
+let coverUntil = 0, sunAt = 0;
+function cover(rise) {
+  if (calm.matches || Date.now() < coverUntil || !document.body.animate) return;
+  const wait = rise ? 2200 : 0, mid = 'cubic-bezier(.45,0,.55,1)', up = 'cubic-bezier(.2,.7,.5,1)', down = 'cubic-bezier(.5,0,.8,.3)';
+  coverUntil = Date.now() + wait + 12000;
+  // Each step: seconds, value, easing on the way to the next one.
+  const go = (id, make, steps, secs, delay = wait) => $(id).animate(steps.map(([at, v, easing = mid]) => ({ offset: at / secs, easing, ...make(v) })), { duration: secs * 1000, delay, fill: 'backwards' });
+  const x = (v) => ({ transform: `translateX(${v}px)` }), y = (v) => ({ transform: `translateY(${v}px)` }), size = (v) => ({ transform: `scale(${v})` });
+  if (rise) {
+    go('sunUp', y, [[0, 100, up], [1.8, 0]], 1.8, 0);
+    go('cardL', y, [[0, 90], [.5, 90, up], [1.4, 0]], 1.4, 0);
+    go('cardR', y, [[0, 90], [.7, 90, up], [1.6, 0]], 1.6, 0);
+  }
+  const turn = (v) => ({ transform: `rotate(${v}deg)` });
+  go('sun', turn, [[0, sunAt], [12, sunAt + 80]], 12); sunAt += 80; $('sun').style.transform = `rotate(${sunAt}deg)`;
+  if (rise) $('sun').animate([turn(0), turn(0)], wait);
+  const fade = (o, s) => ({ opacity: o, transform: `scale(${s})` }), f = (v) => fade(v, .5 + v / 2);
+  go('chatAX', x, [[0, 142, 'ease-in'], [3.6, 253, 'steps(1)'], [8, 31, 'ease-out'], [11.8, 142], [12, 142]], 12);
+  go('chatAY', y, [[0, 22, down], [3.6, 84, 'steps(1)'], [8, 92, up], [11.8, 22], [12, 22]], 12);
+  go('chatA', f, [[0, 1], [2.9, 1], [3.6, 0], [8, 0], [8.8, 1], [12, 1]], 12);
+  if (rise) $('chatA').animate([{ opacity: 0 }, { opacity: 0, offset: .6 }, { opacity: 1 }], wait);
+  go('chatBX', x, [[0, 253], [3, 253, mid], [8.6, 31], [12, 31]], 12);
+  go('chatBY', y, [[0, 84], [3, 84, up], [5.8, 22, down], [8.6, 92], [12, 92]], 12);
+  go('chatB', f, [[0, 0], [3, 0], [3.8, 1], [7.9, 1], [8.6, 0], [12, 0]], 12);
+  $('cardL').style.transformOrigin = $('cardR').style.transformOrigin = '27px 80px';
+  go('cardR', size, [[0, 1], [3.3, 1], [3.65, 1.06], [4.2, 1], [12, 1]], 12).effect.updateTiming({ fill: 'none' });
+  go('cardL', size, [[0, 1], [8.3, 1], [8.65, 1.06], [9.2, 1], [12, 1]], 12).effect.updateTiming({ fill: 'none' });
+}
+$('cover').onmouseenter = () => cover();
+
+// ---- Dialogs ----
+function ask({ title, text = '', yes = 'OK', no = 'Cancel', danger = false, input = null, sync = null, note = '' }) {
+  return new Promise((done) => {
+    const d = $('ask'), before = document.activeElement;
+    $('askTitle').textContent = title;
+    $('askText').textContent = text; $('askText').hidden = !text;
+    $('askNote').textContent = note; $('askNote').hidden = !note;
+    $('askInput').hidden = input === null; $('askInput').value = input || '';
+    $('askSw').hidden = sync === null; $('askSwitch').checked = !!sync; swText();
+    $('askYes').textContent = yes; $('askYes').classList.toggle('bad', danger);
+    $('askNo').textContent = no || ''; $('askNo').hidden = !no;
+    let answered = false;
+    const finish = (ok) => {
+      if (answered) return; answered = true;
+      if (d.open) d.close();
+      if (before && before.focus) before.focus({ focusVisible: false });
+      done(ok ? { text: $('askInput').value, sync: $('askSwitch').checked } : null);
+    };
+    $('askYes').onclick = (e) => { e.preventDefault(); finish(true); };
+    $('askNo').onclick = () => finish(false);
+    d.oncancel = (e) => { e.preventDefault(); finish(false); };  // Escape
+    d.showModal();
+    if (input !== null) $('askInput').select(); else $('askYes').focus({ focusVisible: false });
+  });
+}
+const swText = () => { $('askSwText').textContent = $('askSwitch').checked ? 'Every account gets every chat, with every message' : "Your newest messages here won't show in the other account until you sync"; };
+$('askSwitch').onchange = swText;
+$('ask').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.repeat) e.preventDefault(); });  // a key still held down doesn't confirm
+const tell = (title, text) => ask({ title, text, no: '' });
+function busy(title, text = 'Starting...') { busyOn = true; $('busyTitle').textContent = title; $('busyText').textContent = text; if (!$('busy').open) $('busy').showModal(); }
+function idle() { busyOn = false; if ($('busy').open) $('busy').close(); }
+$('busy').addEventListener('cancel', (e) => e.preventDefault());
+
+function info(text, warn) {
+  const b = $('info'); b.hidden = !text; if (!text) return;
+  b.className = 'info' + (warn ? ' warn' : '');
+  b.innerHTML = `${svg(warn ? 'warn' : 'done')}<span>${esc(text)}</span><button class="icon" aria-label="Dismiss">${svg('x')}</button>`;
+  b.lastChild.onclick = () => info('');
+  $('homeScroll').scrollTo({ top: 0 });
+  if (!warn) cover();
+}
+function show(page) {
+  for (const p of document.querySelectorAll('.page')) { p.classList.toggle('back', page === 'home'); p.classList.toggle('on', p.id === page); }
+}
+for (const b of document.querySelectorAll('.back')) if (b.tagName === 'BUTTON') b.onclick = () => show('home');
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { if (menuEl) closeMenu(); else show('home'); } });
+
+// ---- Menus ----
+let menuEl = null, menuBtn = null;
+function closeMenu(focus) { if (!menuEl) return; menuEl.remove(); menuEl = null; menuBtn.classList.remove('lit'); if (focus) menuBtn.focus({ focusVisible: false }); }
+function menu(btn, items) {
+  const again = menuBtn === btn && menuEl; closeMenu(); if (again) return;
+  menuBtn = btn; btn.classList.add('lit');
+  menuEl = document.createElement('div'); menuEl.className = 'menu'; menuEl.setAttribute('role', 'menu');
+  for (const i of items) {
+    if (!i) { menuEl.append(document.createElement('hr')); continue; }
+    const b = document.createElement('button'); b.setAttribute('role', 'menuitem'); if (i.red) b.className = 'red';
+    b.innerHTML = (i.icon ? svg(i.icon) : '<svg></svg>') + esc(i.text);
+    b.onclick = () => { closeMenu(true); i.go(); };
+    menuEl.append(b);
+  }
+  document.body.append(menuEl);
+  const r = btn.getBoundingClientRect(), m = menuEl.getBoundingClientRect();
+  menuEl.style.left = Math.max(8, Math.min(r.right - m.width, innerWidth - m.width - 8)) + 'px';
+  menuEl.style.top = (r.bottom + m.height + 10 > innerHeight ? r.top - m.height - 5 : r.bottom + 5) + 'px';
+  menuEl.onkeydown = (e) => {
+    const all = [...menuEl.querySelectorAll('button')], n = all.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') all[(n + 1) % all.length].focus(); else if (e.key === 'ArrowUp') all[(n - 1 + all.length) % all.length].focus();
+    else if (e.key === 'Tab') closeMenu(true); else return;
+    e.preventDefault();
+  };
+  menuEl.tabIndex = -1; menuEl.focus();
+}
+addEventListener('mousedown', (e) => { if (menuEl && !menuEl.contains(e.target) && !menuBtn.contains(e.target)) closeMenu(); });
+$('homeScroll').addEventListener('scroll', () => closeMenu());
+addEventListener('resize', () => closeMenu());
+
+// ---- Home ----
+const MODES = {
+  ask: ['Ask each time', 'You choose in the box that opens when you switch'],
+  always: ['Always', 'Every account gets every chat before Claude switches'],
+  never: ['Never', 'Chats stay as they are until you sync them yourself'],
+};
+function draw() {
+  const list = st.accounts.map((id) => ({ id, here: id === st.signedIn, saved: !!st.saved[id], named: !!st.names[id], name: nameOf(id) }))
+    .sort((a, b) => (b.here - a.here) || (b.saved - a.saved) || (b.named - a.named) || a.name.localeCompare(b.name));
+  const box = $('accounts'); box.replaceChildren();
+  for (const a of list) {
+    const c = document.createElement('div'); c.className = 'card';
+    const sub = data ? `<div class="sub">${!a.here && !a.saved ? 'Not set up yet \u00b7 ' : ''}${(a.id in data.counts ? chats(data.counts[a.id]) : 'Open its Code tab in Claude once, so chats can be synced to it')}</div>` : (checkError ? '' : '<div class="skel"></div>');
+    c.innerHTML = `${svg('person')}<div><div class="name">${esc(a.name)}</div>${sub}</div>` +
+      (a.here ? `<span class="here">${svg('check')}Signed in</span>` : `<button class="btn go">${a.saved ? 'Switch' : 'Set up'}</button>`) +
+      `<button class="icon more" aria-label="More options for ${esc(a.name)}" aria-haspopup="menu" style="margin:0 -6px 0 -8px">${svg('more')}</button>`;
+    if (!a.here) c.querySelector('.go').onclick = () => a.saved ? switchTo(a) : addAccount(a.name);
+    c.querySelector('.more').onclick = (e) => menu(e.currentTarget, [
+      { text: 'Rename', icon: 'pen', go: () => rename(a) },
+      ...(a.saved && !a.here ? [{ text: 'Forget saved sign-in', icon: 'key', go: () => forget(a) }] : []), null,
+      { text: 'Remove account', icon: 'x', red: 1, go: () => remove(a, false) },
+      { text: 'Remove and delete its chats', icon: 'trash', red: 1, go: () => remove(a, true) }]);
+    box.append(c);
+  }
+  $('modeName').textContent = MODES[st.settings.SwitchSync][0]; $('modeText').textContent = MODES[st.settings.SwitchSync][1];
+  drawClaude(); drawChats();
+}
+function drawClaude() {
+  if (st.running || Date.now() > opening) opening = 0;
+  $('dot').className = 'dot' + (st.running ? ' open' : opening ? ' wait' : '');
+  $('claude').textContent = st.running ? 'Claude is open' : opening ? 'Opening Claude...' : 'Claude is closed';
+  $('claudeBtn').textContent = st.running ? 'Quit Claude' : 'Open Claude'; $('claudeBtn').disabled = !!opening;
+}
+function setOpening() { opening = Date.now() + 20000; drawClaude(); setTimeout(drawClaude, 20100); }
+function drawChats() {
+  const c = $('syncCard');
+  $('openCopy').disabled = !data;
+  $('undoCard').hidden = !(data && data.canUndo);
+  if (!data) {
+    c.innerHTML = checkError ? `${svg('warn')}<div>Couldn't check your chats<div class="sub">${esc(checkError)}</div></div><button class="btn">Check again</button>`
+      : `${svg('sync')}<div>Checking your chats<div class="sub" id="checking">Comparing every account. This takes a few seconds.</div><div class="bar"><i></i></div></div>`;
+    if (checkError) c.querySelector('button').onclick = () => check();
+    return;
+  }
+  const nd = data.rows.filter(isDeleted).length, n = data.rows.filter(differs).length, stuck = data.rows.filter((r) => has(r, 'stuck')).length;
+  const stuckText = stuck ? ` ${chats(stuck)} went on separately in two accounts and can't be joined; each account keeps its own messages.` : '';
+  if (n) {
+    c.innerHTML = `${svg('sync')}<div>${n === 1 ? '1 chat is' : n + ' chats are'} different between accounts<div class="sub">Sync all gives every account every chat, with every message. Nothing is deleted.${stuckText}</div></div><span class="split"><button class="btn main">Sync all</button><button class="btn main" aria-label="More ways to sync" title="More ways to sync" aria-haspopup="menu"><svg viewBox="0 0 20 20" stroke-width="2.400"><path d="M4 7l6 6 6-6"/></svg></button></span>`;
+    c.querySelector('button').onclick = () => sync({}, { title: 'Sync all accounts?', text: 'Every account gets every chat, with every message. Nothing is deleted, and you can undo it.', yes: 'Sync' });
+    c.querySelector('.split').lastChild.onclick = (e) => menu(e.currentTarget, [{ text: 'Sync specific chats', icon: 'list', go: openSync }]);
+  } else {
+    const at = new Date(checkedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    c.innerHTML = `${svg('done')}<div>${stuck || nd ? 'Everything that can be synced is synced' : 'Every account has the same chats'}<div class="sub">${chats(data.rows.length)}, all up to date. Checked at ${at}.${stuckText}</div></div><button class="btn">Check again</button>`;
+    c.firstChild.style.color = 'var(--ok)'; c.querySelector('button').onclick = () => check();
+  }
+  const d = $('deletedCard'); d.hidden = !nd;
+  d.innerHTML = `${svg('trash')}<div>${nd === 1 ? '1 chat was deleted in one account but is still in another' : nd + ' chats were deleted in one account but are still in another'}<div class="sub">Syncing doesn't put them back where they were deleted. Bring each one back, or delete it everywhere.</div></div><button class="btn">Review</button>`;
+  d.querySelector('button').onclick = () => { drawDeleted(); show('deleted'); };
+}
+
+async function load() { st = await get('state'); if (st.found) draw(); }
+async function check(quiet) {
+  if (!quiet && data) busy('Checking chats'); else if (!data) { checkError = ''; draw(); }
+  try { data = await run('check'); checkedAt = Date.now(); checkError = ''; await load(); }
+  catch (e) { if (!data) checkError = e.message; draw(); if (!quiet) { idle(); await tell("Couldn't read your chats", e.message); } }
+  if (!quiet) idle();
+}
+
+// ---- Actions ----
+function result(r) {
+  let p = [];
+  if (r.Joined) p.push(`joined ${count(r.Joined, 'split chat', 'split chats')}`);
+  if (r.Updated) p.push(`brought ${chats(r.Updated)} up to date`);
+  if (r.ChatsBack) p = [`brought back ${count(r.ChatsBack, 'deleted chat', 'deleted chats')}`];
+  if (r.ChatsDeleted) p.push(`deleted ${chats(r.ChatsDeleted)} everywhere`);
+  if (r.Added && !r.ChatsBack) p.push(`added ${chats(r.Added)}`);
+  const bad = r.Failed ? `${chats(r.Failed)} couldn't be synced and ${r.Failed === 1 ? 'was left as it was' : 'were left as they were'}; no messages are missing.` : '';
+  const s = join(p);
+  return [s ? s[0].toUpperCase() + s.slice(1) + '.' : '', bad].filter(Boolean).join(' ') || 'Nothing needed changing.';
+}
+const held = (n) => !n ? '' : n === 1 ? " 1 chat wasn't put back in the account where it was deleted. To change that, use Review." : ` ${n} chats weren't put back in the accounts where they were deleted. To change that, use Review.`;
+const CLOSES = 'Claude will close while this happens and open again afterwards.';
+
+async function sync(what, q, page) {
+  await load();
+  const was = st.running;
+  if ((was || q.text) && !await ask({ ...q, note: was ? CLOSES : '' })) return;
+  busy(q.title.replace(/\?$/, ''));
+  let msg, warn = false;
+  try { const r = await run('sync', what); msg = result(r) + held(r.Held); warn = r.Failed > 0; }
+  catch (e) { msg = 'Stopped: ' + e.message; warn = true; }
+  if (was) setOpening();
+  await check(true);
+  if (page === 'deleted' && data && data.rows.some(isDeleted)) { drawDeleted(); show('deleted'); } else show('home');
+  idle(); info(msg, warn);
+}
+$('undo').onclick = async () => {
+  await load(); const was = st.running;
+  if (!await ask({ title: 'Undo the last sync?', text: "Chats it added are removed again and chats it changed go back to how they were. Messages you've sent since are kept.", yes: 'Undo', note: was ? CLOSES : '' })) return;
+  busy('Undoing last sync');
+  let msg = 'The last sync was undone.', warn = false;
+  try {
+    const r = await run('undo');
+    if (r.KeptInUse) msg = `The last sync was undone, except for ${count(r.KeptInUse, 'change', 'changes')} to chats you've used since. Those were left as they are, so nothing you said since goes missing.`;
+    if (r.Problems) { msg += ` ${count(r.Problems, 'joined chat', 'joined chats')} couldn't be split back and stay joined; no messages are missing.`; warn = true; }
+  } catch (e) { msg = 'Undo stopped: ' + e.message; warn = true; }
+  if (was) setOpening();
+  await check(true); idle(); info(msg, warn);
+};
+
+// Asks before switching (or adding an account); with "ask", the box has a switch for syncing.
+async function confirmSwitch(title, text, yes, always) {
+  await load();
+  const m = st.settings.SwitchSync;
+  if (m !== 'ask' && !st.running && !always) return { sync: m === 'always' };
+  const first = m === 'always' ? 'Your chats are synced first, so nothing is left behind.' : m === 'never' ? "Your chats aren't synced first; you set that to Never." : '';
+  const a = await ask({ title, text: [text, first].filter(Boolean).join('\n\n'), yes, sync: m === 'ask' ? st.settings.LastSync : null, note: st.running ? CLOSES : '' });
+  if (!a) return null;
+  if (m !== 'ask') return { sync: m === 'always' };
+  if (a.sync !== st.settings.LastSync) await run('settings', { Mode: m, Sync: a.sync }).catch(() => {});
+  return { sync: a.sync };
+}
+const sameAgain = () => `Claude signed in to ${nameOf(st.signedIn)} again, not a different account. If your browser did that, sign out of claude.ai there first, then use Add account again.`;
+let addingFrom = '';  // the account signed in when Add account was used
+async function doSwitch(id, name, wantSync) {
+  addingFrom = id ? '' : st.signedIn;
+  const was = st.running;
+  busy(id ? `Switching to ${name}` : 'Getting the sign-in screen ready');
+  let msg, warn = false, fail = '';
+  try {
+    const r = await run('switch', { Id: id, Sync: wantSync });
+    if (r.OpenError) { msg = (id ? `Switched to ${name}. ` : 'Claude is ready for you to sign in. ') + r.OpenError; warn = true; }
+    else { setOpening(); msg = id ? `Claude is opening, signed in to ${name}.` : 'Claude is opening on its sign-in screen. Sign in there, and the account will show up here.'; }
+    if (!wantSync) msg += " Chats weren't synced.";
+    else if (r.Sync) {
+      const s = r.Sync;
+      if (s.Joined + s.Added + s.Updated + s.Failed) { const t = result(s); msg += ' Chats were synced first: ' + t[0].toLowerCase() + t.slice(1); }
+      msg += held(s.Held); warn = warn || s.Failed > 0;
+    }
+  } catch (e) { fail = e.message; if (was) setOpening(); }
+  await check(true); idle();
+  if (!fail && !id && addingFrom && st.signedIn === addingFrom) { addingFrom = ''; msg = sameAgain(); warn = true; }
+  if (fail) await tell("Couldn't switch", fail); else info(msg, warn);
+}
+async function switchTo(a) { const go = await confirmSwitch(`Switch to ${a.name}?`, '', 'Switch'); if (go) await doSwitch(a.id, a.name, go.sync); }
+async function addAccount(who) {
+  const here = st.signedIn ? ` ${nameOf(st.signedIn)} stays saved here, so you can switch back any time.` : '';
+  const go = await confirmSwitch(who ? `Set up ${who}` : 'Add another account', `Claude will open on its sign-in screen. Sign in with ${who ? who + "'s account" : 'the other account'} there, just this once. If a browser opens, make sure it uses that account too.${here}`, 'Continue', true);
+  if (go) await doSwitch('', '', go.sync);
+}
+$('add').onclick = () => addAccount();
+async function attempt(title, fn) { try { await fn(); return true; } catch (e) { await tell(title, e.message); return false; } }
+async function rename(a) {
+  const r = await ask({ title: 'Rename account', text: `The name is only used in this window. Account ID ${a.id.slice(0, 8)}.`, input: st.names[a.id] || '', yes: 'Save' });
+  if (r) await attempt("Couldn't rename it", async () => { await run('rename', { Id: a.id, Name: r.text }); await load(); });
+}
+async function forget(a) {
+  if (await ask({ title: `Forget ${a.name}'s saved sign-in?`, text: "You'd need to set it up again to switch to it. Its chats aren't affected.", yes: 'Forget', danger: true }))
+    await attempt("Couldn't forget it", async () => { await run('forget', { Id: a.id }); await load(); });
+}
+async function remove(a, withData) {
+  await load();
+  if (a.id === st.signedIn) return tell(`Claude is signed in to ${a.name}`, 'Switch to another account first, then remove this one.');
+  const q = withData ? { title: `Remove ${a.name} and delete its chats?`, text: 'Its Code-tab chat list on this Mac goes to the Trash, and its saved sign-in is forgotten.\n\nYour other accounts keep every chat they have. Nothing changes on claude.ai.', yes: 'Remove and delete' }
+    : { title: `Remove ${a.name}?`, text: "It won't show here and won't be synced any more, and its saved sign-in is forgotten. Its chats stay on this Mac.\n\nTo bring it back, sign in to it in Claude again.", yes: 'Remove' };
+  if (!await ask({ ...q, danger: true })) return;
+  busy(`Removing ${a.name}`);
+  let fail = '';
+  try { await run('remove', { Id: a.id, Data: withData }); } catch (e) { fail = e.message; }
+  await check(true); idle();
+  if (fail) return tell(`Couldn't remove ${a.name}`, fail);
+  info(withData ? `Removed ${a.name} and moved its chat list to the Trash.` : `Removed ${a.name}. Its chats are still on this Mac.`);
+}
+$('mode').onclick = () => menu($('mode'), Object.keys(MODES).map((k) => ({ text: MODES[k][0], icon: k === st.settings.SwitchSync ? 'check' : '',
+  go: () => attempt("Couldn't save that", async () => { await run('settings', { Mode: k, Sync: st.settings.LastSync }); await load(); }) })));
+$('claudeBtn').onclick = async () => {
+  if (!st.running) { setOpening(); if (!await attempt("Couldn't open Claude", () => run('open'))) { opening = 0; drawClaude(); } return; }
+  if (!await ask({ title: 'Quit Claude?', text: 'Your chats are saved.', yes: 'Quit' })) return;
+  busy('Closing Claude', 'Waiting for Claude to close...');
+  let fail = ''; try { await run('quit'); } catch (e) { fail = e.message; }
+  await load(); idle(); if (fail) await tell("Claude didn't close", fail);
+};
+$('report').onclick = () => attempt("Couldn't copy the report", async () => { await run('report'); $('report').textContent = 'Copied'; setTimeout(() => { $('report').textContent = 'Copy report'; }, 1600); });
+
+// ---- Lists ----
+function when(ms) {
+  if (!(ms > 0)) return '';
+  const t = new Date(ms), now = new Date(), m = (now - t) / 60000, day = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const days = Math.round((day(now) - day(t)) / 864e5);
+  if (m < 1) return 'Just now'; if (m < 60) return Math.floor(m) + ' min ago';
+  if (days === 0) return t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  if (days === 1) return 'Yesterday'; if (days < 7) return t.toLocaleDateString([], { weekday: 'long' });
+  return t.toLocaleDateString([], { day: 'numeric', month: 'short' });
+}
+const who = (r, ...k) => Object.keys(r.status).filter((id) => k.includes(r.status[id]) && st.accounts.includes(id)).map(nameOf).sort();
+function detail(r) {
+  const s = who(r, 'split'), b = who(r, 'behind'), m = who(r, 'missing');
+  return [s.length && `Continued separately in ${join(s)}`, b.length && `Out of date in ${join(b)}`, m.length > 2 ? `Not in ${m.length} accounts` : m.length && `Not in ${join(m)}`, isDeleted(r) && `Stays out of ${join(who(r, 'deleted'))}, deleted there`].filter(Boolean).join('  \u00b7  ');
+}
+function ticks(box, rows, all, go, verb, none) {
+  box.innerHTML = rows.length ? '' : `<div class="none">${esc(none)}</div>`;
+  const upd = () => {
+    const n = rows.filter((r) => r.on).length;
+    go.textContent = n ? `${verb} ${chats(n)}` : verb; go.disabled = !n;
+    all.textContent = n && n === rows.length ? 'Clear selection' : 'Select all'; all.style.visibility = rows.length ? '' : 'hidden';
+  };
+  for (const r of rows) {
+    const l = document.createElement('label'); l.className = 'item';
+    l.innerHTML = `<input type="checkbox" class="tick"><div><div class="name" title="${esc(r.title)}">${esc(r.title)}</div><div class="sub">${esc(r.detail)}</div></div><span class="sub">${when(r.progress)}</span>`;
+    r.box = l.firstChild; r.box.checked = r.on; r.box.onchange = () => { r.on = r.box.checked; upd(); };
+    box.append(l);
+  }
+  all.onclick = () => { const v = rows.some((r) => !r.on); for (const r of rows) r.on = r.box.checked = v; upd(); };
+  upd();
+}
+function openSync() {
+  const rows = data.rows.filter(differs).map((r) => ({ key: r.key, title: r.title, progress: r.progress, detail: detail(r), on: false }));
+  ticks($('syncList'), rows, $('syncAllTick'), $('syncGo'), 'Sync', 'Every chat is already the same in every account.');
+  $('syncGo').onclick = () => { const k = rows.filter((r) => r.on).map((r) => r.key); sync({ Keys: k }, { title: `Sync ${chats(k.length)}`, yes: 'Sync' }); };
+  show('sync');
+}
+let from = '', to = '';
+$('openCopy').onclick = () => {
+  const ids = Object.keys(data.counts);
+  if (ids.length < 2) return tell('Only one account so far', 'Copying needs two accounts with Code-tab chats. Add another account first.');
+  if (!ids.includes(from)) from = ids.includes(st.signedIn) ? st.signedIn : ids[0];
+  if (!ids.includes(to) || to === from) to = ids.filter((i) => i !== from).sort((a, b) => !!st.names[b] - !!st.names[a])[0];
+  drawCopy(); show('copy');
+};
+function drawCopy(focus) {
+  const ids = Object.keys(data.counts).sort((a, b) => ((b === st.signedIn) - (a === st.signedIn)) || (!!st.names[b] - !!st.names[a]) || nameOf(a).localeCompare(nameOf(b)));
+  for (const side of ['from', 'to']) {
+    $(side).replaceChildren(...ids.map((id) => {
+      const b = document.createElement('button'), cur = side === 'from' ? from : to;
+      b.className = 'chip'; b.textContent = nameOf(id); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', id === cur);
+      // Picking the account that's on the other side swaps the two.
+      b.onclick = () => { if (side === 'from') { if (id === to) to = from; from = id; } else { if (id === from) from = to; to = id; } drawCopy([side, id]); };
+      return b;
+    }));
+  }
+  if (focus) [...$(focus[0]).children][ids.indexOf(focus[1])].focus({ focusVisible: false });
+  const F = nameOf(from), T = nameOf(to), rows = [];
+  for (const r of data.rows) {
+    const sf = r.status[from], s = r.status[to];
+    if (!sf || ['missing', 'gone', 'deleted'].includes(sf) || !['missing', 'behind', 'split'].includes(s)) continue;
+    if (s === 'behind' && sf === 'behind') { const a = r.reach[from], b = r.reach[to]; if (a && b && (a.leaf === b.leaf || a.progress <= b.progress)) continue; }
+    rows.push({ key: r.key, title: r.title, progress: r.progress, on: true, detail: { missing: `Not in ${T} yet`, behind: `Out of date in ${T}`, split: 'Continued separately in both; copying joins them' }[s] });
+  }
+  $('copyText').textContent = rows.length ? `${chats(rows.length)} from ${F} ${rows.length === 1 ? 'is' : 'are'} missing or out of date in ${T}. Only ${T} changes.` : '';
+  ticks($('copyList'), rows, $('copyAllTick'), $('copyGo'), 'Copy', `${T} already has every chat from ${F}, up to date.`);
+  $('copyGo').onclick = () => { const k = rows.filter((r) => r.on).map((r) => r.key); sync({ From: from, To: to, Keys: k }, { title: `Copy ${chats(k.length)} to ${T}`, yes: 'Copy' }); };
+}
+function drawDeleted() {
+  const box = $('deletedList'), rows = data.rows.filter(isDeleted);
+  box.innerHTML = rows.length ? '' : '<div class="none">Nothing left to decide.</div>';
+  for (const r of rows) {
+    const inn = Object.keys(r.deletedAt).sort((a, b) => nameOf(a).localeCompare(nameOf(b))), still = who(r, 'ok', 'behind', 'split', 'stuck');
+    const parts = inn.map((id) => `Deleted in ${nameOf(id)} on ${new Date(r.deletedAt[id]).toLocaleDateString([], { day: 'numeric', month: 'short' })}`);
+    if (still.length) parts.push(`Still in ${join(still)}`);
+    const d = document.createElement('div'); d.className = 'item del';
+    d.innerHTML = `<div><div class="name" title="${esc(r.title)}">${esc(r.title)}</div><div class="sub">${esc(parts.join('  \u00b7  '))}</div></div><button class="btn">Bring back</button><button class="btn red">Delete everywhere</button>`;
+    const t = r.title.length > 48 ? r.title.slice(0, 46) + '...' : r.title, [b, x] = d.querySelectorAll('button');
+    b.onclick = () => sync({ Keys: [r.key], Decide: { [r.key]: 'restore' } }, { title: `Bring back "${t}"?`, text: `It goes back into ${join(inn.map(nameOf))}, with every message, and into any other account that doesn't have it.`, yes: 'Bring back' }, 'deleted');
+    x.onclick = () => sync({ Keys: [r.key], Decide: { [r.key]: 'delete' } }, { title: `Delete "${t}" everywhere?`, text: `It comes off the chat list in ${join(still)} too, the same as deleting it in Claude. Its conversation file stays on this Mac, and Undo last sync can bring it back.`, yes: 'Delete everywhere', danger: true }, 'deleted');
+    box.append(d);
+  }
+}
+
+// ---- Start ----
+const events = new EventSource('events');
+events.onmessage = async (m) => {
+  const e = JSON.parse(m.data);
+  if (e.progress) { if (busyOn) $('busyText').textContent = e.progress; else if ($('checking')) $('checking').textContent = e.progress; }
+  if (e.changed && st && !busyOn && !menuEl) { const was = st.signedIn; await load(); if (st.signedIn && st.signedIn !== was) { check(true); const same = st.signedIn === addingFrom; addingFrom = ''; if (same) info(sameAgain(), true); } }
+};
+// Coming back after a while: check again, quietly.
+addEventListener('focus', () => { if (data && !busyOn && !document.querySelector('dialog[open]') && $('home').classList.contains('on') && Date.now() - checkedAt > 3e5) check(true); });
+(async () => {
+  await load();
+  cover(true);
+  if (!st.found) { document.querySelectorAll('h2,.card,.tip').forEach((e) => e.remove()); $('claudeBtn').remove(); info("Claude hasn't been opened on this Mac yet. Open it once, then open ClodHopper again.", true); return; }
+  check(true);
+})();
+</script>
+</body>
+</html>

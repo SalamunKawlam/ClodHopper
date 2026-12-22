@@ -1,0 +1,18 @@
+# Finished builds go on the Releases page, not in the repository
+/dist/
+*.exe
+*.zip
+
+# Leftovers
+/Microsoft/
+*.log
+*.tmp
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Never publish these: saved sign-ins and chat data
+ClaudeAccountSwitcher/
+claude-code-sessions*/
+login.json
+.claude/

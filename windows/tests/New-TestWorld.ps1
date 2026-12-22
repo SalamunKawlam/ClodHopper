@@ -1,0 +1,38 @@
+# Makes a pretend PC for one test: three accounts, three chats, and a copy of the
+# app whose close, stop and start functions are replaced, so a test never
+# touches the real Claude or your real chats.
+param($W)
+if (Test-Path $W) { Remove-Item $W -Recurse -Force }
+$A='aaaaaaaa-0000-0000-0000-000000000001'; $B='bbbbbbbb-0000-0000-0000-000000000002'; $C='cccccccc-0000-0000-0000-000000000003'; $O='0rg00000-0000-0000-0000-000000000000'
+$cs="$W\appdata\Claude\claude-code-sessions"; $proj="$W\home\.claude\projects\D--test"
+New-Item -ItemType Directory "$cs\$A\$O","$cs\$B\$O","$cs\$C\$O",$proj,"$W\local","$W\appdata\Claude\Network" -Force | Out-Null
+$NL = [string][char]10
+function Guid { [guid]::NewGuid().ToString() }
+$cli1='11111111-0000-0000-0000-000000000001'
+$i=@{}; foreach ($k in 'u1','a1','u2','a2','u3','a3') { $i[$k]=Guid }
+function Msg($p, $type, $u) { if ($p) { return '{"parentUuid":"' + $p + '","type":"' + $type + '","uuid":"' + $u + '"}' } else { return '{"parentUuid":null,"type":"' + $type + '","uuid":"' + $u + '"}' } }
+$l = @((Msg $null user $i.u1), (Msg $i.u1 assistant $i.a1), (Msg $i.a1 user $i.u2), (Msg $i.u2 assistant $i.a2), (Msg $i.a1 user $i.u3), (Msg $i.u3 assistant $i.a3))
+[IO.File]::WriteAllText("$proj\$cli1.jsonl", [string]::Join($NL, $l) + $NL)
+$cli2='22222222-0000-0000-0000-000000000002'; $x2=Guid; [IO.File]::WriteAllText("$proj\$cli2.jsonl", '{"parentUuid":null,"type":"user","uuid":"'+$x2+'"}'+$NL)
+$cli3='33333333-0000-0000-0000-000000000003'; $x3=Guid; [IO.File]::WriteAllText("$proj\$cli3.jsonl", '{"parentUuid":null,"type":"user","uuid":"'+$x3+'"}'+$NL)
+function Card($acct,$sid,$cli,$leaf,$title,$t) { [IO.File]::WriteAllText("$cs\$acct\$O\$sid.json", '{"sessionId":"'+$sid+'","cliSessionId":"'+$cli+'","lastAssistantUuid":"'+$leaf+'","title":"'+$title+'","lastActivityAt":'+$t+',"isStarred":true}') }
+Card $A local_s1 $cli1 $i.a2 'Split chat' 1700000000000; Card $B local_s1 $cli1 $i.a3 'Split chat' 1700000100000
+Card $A local_s2 $cli2 $x2 'Only in A' 1700000200000
+Card $C local_s3 $cli3 $x3 'Only in C' 1700000300000
+[IO.File]::WriteAllText("$W\appdata\Claude\config.json", '{"oauth:tokenCache":"TOKEN-A","lastKnownAccountUuid":"'+$A+'","keepMe":{"x":[1,[2,3]]}}')
+[IO.File]::WriteAllText("$W\appdata\Claude\Network\Cookies", 'cookie-A')
+[IO.File]::WriteAllText("$W\appdata\Claude\claude-code-sessions_account-names.json", '{"'+$A+'":"Alex","'+$B+'":"Sam"}')
+$i | ConvertTo-Json | Set-Content "$W\ids.json"
+foreach ($f in 'ClaudeAccountsCore.ps1','Claude-Accounts.ps1','ClaudeAccountsWorker.ps1') {
+  $src = Get-Content "$(Split-Path $PSScriptRoot)\$f" -Raw
+  $src = $src.Replace('return ((Get-ClaudeProcesses).Desktop.Count -gt 0)', 'return [bool]$env:FAKE_CLAUDE_RUNNING')
+  $src = $src.Replace('function Request-ClaudeClose {', 'function Request-ClaudeClose { Add-Content "$env:USERPROFILE\claude-actions.txt" close; return')
+  $src = $src.Replace('function Stop-ClaudeDesktop {', 'function Stop-ClaudeDesktop { Add-Content "$env:USERPROFILE\claude-actions.txt" forcequit; return')
+  $src = $src.Replace('function Start-ClaudeDesktop {', 'function Start-ClaudeDesktop { Add-Content "$env:USERPROFILE\claude-actions.txt" start; return')
+  $src = $src.Replace("function Show-Message([string]`$Text, [string]`$Icon = 'Information', [string]`$Buttons = 'OK') {",
+    "function Show-Message([string]`$Text, [string]`$Icon = 'Information', [string]`$Buttons = 'OK') {`n    Add-Content `"`$env:USERPROFILE\dialogs.txt`" (`"[`$Buttons] `" + `$Text.Replace([string][char]10,' ')); if (`$env:DLG_NO -and `$Text -like `"*`$env:DLG_NO*`") { return 'Cancel' }; if (`$Buttons -eq 'YesNo') { return 'Yes' }; return 'OK'")
+  [IO.File]::WriteAllText("$W\$f", $src, (New-Object Text.UTF8Encoding $true))
+}
+$all = (Get-Content "$W\ClaudeAccountsCore.ps1","$W\Claude-Accounts.ps1" -Raw) -join ''
+foreach ($p in 'Request-ClaudeClose { Add-Content','Stop-ClaudeDesktop { Add-Content','Start-ClaudeDesktop { Add-Content','return [bool]$env:FAKE_CLAUDE_RUNNING') { if (-not $all.Contains($p)) { throw "stub missing: $p" } }
+"world ready, transcript lines: $((Get-Content "$proj\$cli1.jsonl").Count)"

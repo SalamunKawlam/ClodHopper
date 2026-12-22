@@ -1,0 +1,60 @@
+CLODHOPPER FOR MAC - test version (earlier names: "Claude Accounts", "Threadhop")
+
+Switches the Claude desktop app between accounts without signing out, and
+keeps the Code-tab chats of those accounts the same. Unofficial: not made by
+Anthropic. It is an early test version.
+
+Needs macOS 12 or newer. Works on Apple silicon and Intel.
+
+
+OPENING IT THE FIRST TIME (and after replacing it with a newer version)
+
+1. Drag "ClodHopper" into your Applications folder. If you have the older
+   "Claude Accounts" or "Threadhop" app, quit it and move it to the Trash. Your accounts and
+   their names carry over.
+2. macOS blocks apps from developers it doesn't know. To allow this one app,
+   open Terminal, paste this line and press Return:
+
+   xattr -cr "/Applications/ClodHopper.app" && open "/Applications/ClodHopper.app"
+
+   Only do this if you trust the person who sent it to you.
+   After that, open it like any other app.
+
+
+WHAT TO TRY, IN THIS ORDER
+
+Before you start, let any running Claude chat finish. The app closes Claude
+for a moment whenever it changes something, and opens it again.
+
+1. Does the window open, and are your account and chat count right?
+   You can rename the account with the "..." button.
+2. Click "Add account", then sign in to a second account in Claude. When you
+   come back, does the second account show up?
+3. Click "Switch" to go back to the first account. This is the part most
+   likely to fail on a Mac. Does Claude open already signed in, or does it
+   ask you to sign in?
+4. Open a chat in Claude's Code tab, then click "Sync all". Is the chat there
+   after you switch to the other account, with all its messages?
+5. Click "Undo last sync". Do the chat lists go back?
+
+
+IF SOMETHING GOES WRONG
+
+- Click "Copy report" at the bottom of the window and paste it in a message,
+  with a screenshot and what you clicked. It has folder names, chat counts
+  and error messages. It has no sign-ins, account names or chat content.
+- If the window doesn't open at all, send this file instead:
+  Library/Application Support/ClaudeAccountSwitcher/log.txt
+  (in Finder, press Cmd+Shift+G and paste ~/Library/Application Support/ClaudeAccountSwitcher)
+- If Claude asks you to sign in after a switch, just sign in as usual. Chats
+  are stored separately and are not affected.
+- A copy of the chat lists is kept before every sync, in
+  ~/Library/Application Support/Claude, in folders whose names start with
+  "claude-code-sessions_backup_".
+
+
+REMOVING IT
+
+Delete the app, and the folder
+~/Library/Application Support/ClaudeAccountSwitcher
+That folder holds the saved sign-ins. Never send it to anyone.

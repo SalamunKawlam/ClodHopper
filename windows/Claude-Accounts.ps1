@@ -1,0 +1,2724 @@
+#requires -Version 5.1
+<#
+  ClodHopper: switch Claude Desktop between your accounts without
+  signing out, and keep their Code-tab chats the same in every account.
+  Open "ClodHopper.exe" (Build-Exe.ps1 makes it from these scripts).
+
+  Built with WPF, which ships with Windows; Windows PowerShell 5.1 runs it.
+  Unofficial. Not made or supported by Anthropic.
+#>
+param(
+    # For testing: draw the window to a PNG instead of showing it.
+    [string]$RenderTo,
+    [ValidateSet('home', 'sync', 'copy', 'dialog', 'busy', 'deleted', 'deletedialog', 'loading', 'homeend', 'states')]
+    [string]$RenderScene = 'home'
+)
+
+$ErrorActionPreference = 'Stop'
+
+# Sharp text and icons at any display scaling: tell Windows this window draws
+# itself at the monitor's real scale (otherwise Windows stretches a 100% image,
+# which blurs it). Must happen before WPF loads.
+try {
+    [AppContext]::SetSwitch('Switch.System.Windows.DoNotScaleForDpiChanges', $false)
+    if (-not ('ClaudeAccounts.Dpi' -as [type])) {
+        Add-Type -Namespace ClaudeAccounts -Name Dpi -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(System.IntPtr value); [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int processId);'
+    }
+    [void][ClaudeAccounts.Dpi]::SetProcessDpiAwarenessContext([IntPtr](-4))   # per monitor, v2
+} catch { }
+
+Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
+trap {
+    [void][System.Windows.MessageBox]::Show("Something went wrong:`n`n$($_.Exception.Message)", 'ClodHopper', 'OK', 'Error')
+    exit 1
+}
+$CorePath = Join-Path $PSScriptRoot 'ClaudeAccountsCore.ps1'
+. $CorePath
+
+$script:Root = Get-ClaudeDataRoot
+if (-not $script:Root) {
+    [void][System.Windows.MessageBox]::Show("Claude Desktop hasn't been opened on this PC yet. Install it and open it once, then open ClodHopper again.", 'ClodHopper', 'OK', 'Information')
+    exit 1
+}
+Initialize-SyncCore $script:Root
+
+$Dot = [string][char]0x00B7
+
+# ---------------------------------------------------------------------------
+# Layout. Follows Windows 11 conventions: settings-style cards, the system
+# accent colour for the one main action per screen, in-window dialogs.
+# ---------------------------------------------------------------------------
+# Hinting stays "Animated": "Fixed" smooths letters only sideways, so curves look jagged.
+[xml]$xaml = @'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="ClodHopper" Width="680" Height="900" MinWidth="560" MinHeight="560"
+        WindowStartupLocation="CenterScreen" Background="#F3F3F3"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" Foreground="#1B1B1B"
+        UseLayoutRounding="True" SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="ClearType" TextOptions.TextHintingMode="Animated">
+  <Window.Resources>
+    <FontFamily x:Key="Icons">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+    <SolidColorBrush x:Key="Accent" Color="#005FB8"/>
+    <SolidColorBrush x:Key="Secondary" Color="#5F5F5F"/>
+    <SolidColorBrush x:Key="Stroke" Color="#E5E5E5"/>
+
+    <Style x:Key="Glyph" TargetType="TextBlock">
+      <Setter Property="FontFamily" Value="{StaticResource Icons}"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="FontSize" Value="16"/>
+    </Style>
+    <Style x:Key="Caption" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Foreground" Value="{StaticResource Secondary}"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style x:Key="SectionTitle" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Margin" Value="2,28,0,8"/>
+    </Style>
+    <!-- Where a part moves or grows, each state lists its own animations with
+         this easing: WPF's automatic transitions skip moves and jump to the end. -->
+    <CubicEase x:Key="Glide" EasingMode="EaseOut"/>
+    <!-- Arrows are drawn shapes: text sits on whole pixels, so it can't glide -->
+    <Style x:Key="Arrow" TargetType="Path">
+      <Setter Property="Stroke" Value="#1B1B1B"/>
+      <Setter Property="StrokeThickness" Value="1.3"/>
+      <Setter Property="StrokeStartLineCap" Value="Round"/>
+      <Setter Property="StrokeEndLineCap" Value="Round"/>
+      <Setter Property="StrokeLineJoin" Value="Round"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
+      <Setter Property="SnapsToDevicePixels" Value="False"/>
+      <Setter Property="UseLayoutRounding" Value="False"/>
+    </Style>
+    <!-- Grey placeholder that gently pulses while something loads -->
+    <Style x:Key="Skeleton" TargetType="Border">
+      <Setter Property="Height" Value="10"/>
+      <Setter Property="CornerRadius" Value="5"/>
+      <Setter Property="Background" Value="#E3E3E3"/>
+      <Setter Property="HorizontalAlignment" Value="Left"/>
+      <Style.Triggers>
+        <Trigger Property="IsVisible" Value="True">
+          <Trigger.EnterActions>
+            <BeginStoryboard x:Name="pulse">
+              <Storyboard RepeatBehavior="Forever" AutoReverse="True">
+                <DoubleAnimation Storyboard.TargetProperty="Opacity" From="1" To="0.45" Duration="0:0:0.8"/>
+              </Storyboard>
+            </BeginStoryboard>
+          </Trigger.EnterActions>
+          <Trigger.ExitActions><RemoveStoryboard BeginStoryboardName="pulse"/></Trigger.ExitActions>
+        </Trigger>
+      </Style.Triggers>
+    </Style>
+    <!-- A button in a group overrides this to square off its inner corners. -->
+    <CornerRadius x:Key="BtnCorner">4</CornerRadius>
+    <Style x:Key="Card" TargetType="Border">
+      <Setter Property="Background" Value="#FFFFFF"/>
+      <Setter Property="BorderBrush" Value="{StaticResource Stroke}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="Padding" Value="16,12"/>
+      <Setter Property="Margin" Value="0,0,0,4"/>
+      <Setter Property="MinHeight" Value="64"/>
+    </Style>
+
+    <!-- Keyboard focus ring. WPF only shows it when the keyboard is being used,
+         so a mouse click never leaves a ring behind. -->
+    <Style x:Key="FocusRing">
+      <Setter Property="Control.Template">
+        <Setter.Value>
+          <ControlTemplate><Border BorderBrush="#1B1B1B" BorderThickness="2" CornerRadius="6" Margin="-3" SnapsToDevicePixels="True"/></ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="FocusRingInside">
+      <Setter Property="Control.Template">
+        <Setter.Value>
+          <ControlTemplate><Border BorderBrush="#1B1B1B" BorderThickness="2" CornerRadius="5" Margin="4,1" SnapsToDevicePixels="True"/></ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <!-- Buttons. "ov" is a tint that fades in on hover and deepens on press;
+         the label dims slightly while pressed. -->
+    <Style x:Key="Btn" TargetType="Button">
+      <Setter Property="Background" Value="#FDFDFD"/>
+      <Setter Property="Foreground" Value="#1B1B1B"/>
+      <Setter Property="BorderBrush" Value="#D6D6D6"/>
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="Padding" Value="14,0"/>
+      <Setter Property="Height" Value="32"/>
+      <Setter Property="MinWidth" Value="96"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Grid x:Name="all">
+              <VisualStateManager.VisualStateGroups>
+                <VisualStateGroup x:Name="CommonStates">
+                  <VisualStateGroup.Transitions>
+                    <VisualTransition GeneratedDuration="0:0:0.12"/>
+                    <VisualTransition To="Pressed" GeneratedDuration="0:0:0.04"/>
+                  </VisualStateGroup.Transitions>
+                  <VisualState x:Name="Normal"/>
+                  <VisualState x:Name="MouseOver">
+                    <Storyboard><DoubleAnimation Storyboard.TargetName="ov" Storyboard.TargetProperty="Opacity" To="0.04" Duration="0"/></Storyboard>
+                  </VisualState>
+                  <VisualState x:Name="Pressed">
+                    <Storyboard>
+                      <DoubleAnimation Storyboard.TargetName="ov" Storyboard.TargetProperty="Opacity" To="0.08" Duration="0"/>
+                      <DoubleAnimation Storyboard.TargetName="cp" Storyboard.TargetProperty="Opacity" To="0.65" Duration="0"/>
+                    </Storyboard>
+                  </VisualState>
+                  <VisualState x:Name="Disabled">
+                    <Storyboard><DoubleAnimation Storyboard.TargetName="all" Storyboard.TargetProperty="Opacity" To="0.45" Duration="0"/></Storyboard>
+                  </VisualState>
+                </VisualStateGroup>
+              </VisualStateManager.VisualStateGroups>
+              <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="4"/>
+              <Border x:Name="ov" Background="#000000" Opacity="0" CornerRadius="4"/>
+              <ContentPresenter x:Name="cp" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="AccentBtn" TargetType="Button" BasedOn="{StaticResource Btn}">
+      <Setter Property="Background" Value="{StaticResource Accent}"/>
+      <Setter Property="Foreground" Value="#FFFFFF"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Grid>
+              <VisualStateManager.VisualStateGroups>
+                <VisualStateGroup x:Name="CommonStates">
+                  <VisualStateGroup.Transitions>
+                    <VisualTransition GeneratedDuration="0:0:0.12"/>
+                    <VisualTransition To="Pressed" GeneratedDuration="0:0:0.04"/>
+                  </VisualStateGroup.Transitions>
+                  <VisualState x:Name="Normal"/>
+                  <VisualState x:Name="MouseOver">
+                    <Storyboard><DoubleAnimation Storyboard.TargetName="ov" Storyboard.TargetProperty="Opacity" To="0.1" Duration="0"/></Storyboard>
+                  </VisualState>
+                  <VisualState x:Name="Pressed">
+                    <Storyboard>
+                      <DoubleAnimation Storyboard.TargetName="ov" Storyboard.TargetProperty="Opacity" To="0.2" Duration="0"/>
+                      <DoubleAnimation Storyboard.TargetName="cp" Storyboard.TargetProperty="Opacity" To="0.75" Duration="0"/>
+                    </Storyboard>
+                  </VisualState>
+                  <VisualState x:Name="Disabled">
+                    <Storyboard><DoubleAnimation Storyboard.TargetName="off" Storyboard.TargetProperty="Opacity" To="1" Duration="0"/></Storyboard>
+                  </VisualState>
+                </VisualStateGroup>
+              </VisualStateManager.VisualStateGroups>
+              <Border Background="{TemplateBinding Background}" CornerRadius="{DynamicResource BtnCorner}"/>
+              <Border x:Name="ov" Background="#FFFFFF" Opacity="0" CornerRadius="{DynamicResource BtnCorner}"/>
+              <Border x:Name="off" Background="#C5C5C5" Opacity="0" CornerRadius="{DynamicResource BtnCorner}"/>
+              <ContentPresenter x:Name="cp" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="LinkBtn" TargetType="Button">
+      <Setter Property="Foreground" Value="{StaticResource Accent}"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Padding" Value="8,5"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Grid x:Name="all">
+              <VisualStateManager.VisualStateGroups>
+                <VisualStateGroup x:Name="CommonStates">
+                  <VisualStateGroup.Transitions>
+                    <VisualTransition GeneratedDuration="0:0:0.12"/>
+                    <VisualTransition To="Pressed" GeneratedDuration="0:0:0.04"/>
+                  </VisualStateGroup.Transitions>
+                  <VisualState x:Name="Normal"/>
+                  <VisualState x:Name="MouseOver">
+                    <Storyboard><DoubleAnimation Storyboard.TargetName="ov" Storyboard.TargetProperty="Opacity" To="0.05" Duration="0"/></Storyboard>
+                  </VisualState>
+                  <VisualState x:Name="Pressed">
+                    <Storyboard>
+                      <DoubleAnimation Storyboard.TargetName="ov" Storyboard.TargetProperty="Opacity" To="0.09" Duration="0"/>
+                      <DoubleAnimation Storyboard.TargetName="cp" Storyboard.TargetProperty="Opacity" To="0.65" Duration="0"/>
+                    </Storyboard>
+                  </VisualState>
+                  <VisualState x:Name="Disabled">
+                    <Storyboard><DoubleAnimation Storyboard.TargetName="all" Storyboard.TargetProperty="Opacity" To="0.45" Duration="0"/></Storyboard>
+                  </VisualState>
+                </VisualStateGroup>
+              </VisualStateManager.VisualStateGroups>
+              <Border Background="{TemplateBinding Background}" CornerRadius="4"/>
+              <Border x:Name="ov" Background="#000000" Opacity="0" CornerRadius="4"/>
+              <ContentPresenter x:Name="cp" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="IconBtn" TargetType="Button" BasedOn="{StaticResource LinkBtn}">
+      <Setter Property="Foreground" Value="#1B1B1B"/>
+      <Setter Property="Width" Value="32"/>
+      <Setter Property="Height" Value="32"/>
+      <Setter Property="Padding" Value="0"/>
+    </Style>
+    <!-- A whole card that opens another page; its arrow moves a little on hover -->
+    <Style x:Key="RowBtn" TargetType="Button">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Margin" Value="0,0,0,4"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Grid x:Name="all">
+              <VisualStateManager.VisualStateGroups>
+                <VisualStateGroup x:Name="CommonStates">
+                  <VisualState x:Name="Normal">
+                    <Storyboard>
+                      <DoubleAnimation Storyboard.TargetName="ov" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.25" EasingFunction="{StaticResource Glide}"/>
+                      <DoubleAnimation Storyboard.TargetName="go" Storyboard.TargetProperty="X" To="0" Duration="0:0:0.25" EasingFunction="{StaticResource Glide}"/>
+                      <DoubleAnimation Storyboard.TargetName="cp" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.25" EasingFunction="{StaticResource Glide}"/>
+                    </Storyboard>
+                  </VisualState>
+                  <VisualState x:Name="MouseOver">
+                    <Storyboard>
+                      <DoubleAnimation Storyboard.TargetName="ov" Storyboard.TargetProperty="Opacity" To="0.025" Duration="0:0:0.25" EasingFunction="{StaticResource Glide}"/>
+                      <DoubleAnimation Storyboard.TargetName="go" Storyboard.TargetProperty="X" To="4" Duration="0:0:0.25" EasingFunction="{StaticResource Glide}"/>
+                      <DoubleAnimation Storyboard.TargetName="cp" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.25" EasingFunction="{StaticResource Glide}"/>
+                    </Storyboard>
+                  </VisualState>
+                  <VisualState x:Name="Pressed">
+                    <Storyboard>
+                      <DoubleAnimation Storyboard.TargetName="ov" Storyboard.TargetProperty="Opacity" To="0.05" Duration="0:0:0.06" EasingFunction="{StaticResource Glide}"/>
+                      <DoubleAnimation Storyboard.TargetName="go" Storyboard.TargetProperty="X" To="4" Duration="0:0:0.06" EasingFunction="{StaticResource Glide}"/>
+                      <DoubleAnimation Storyboard.TargetName="cp" Storyboard.TargetProperty="Opacity" To="0.75" Duration="0:0:0.06" EasingFunction="{StaticResource Glide}"/>
+                    </Storyboard>
+                  </VisualState>
+                  <VisualState x:Name="Disabled">
+                    <Storyboard>
+                      <DoubleAnimation Storyboard.TargetName="ov" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" EasingFunction="{StaticResource Glide}"/>
+                      <DoubleAnimation Storyboard.TargetName="go" Storyboard.TargetProperty="X" To="0" Duration="0:0:0.12" EasingFunction="{StaticResource Glide}"/>
+                      <DoubleAnimation Storyboard.TargetName="cp" Storyboard.TargetProperty="Opacity" To="0.45" Duration="0:0:0.12" EasingFunction="{StaticResource Glide}"/>
+                    </Storyboard>
+                  </VisualState>
+                </VisualStateGroup>
+              </VisualStateManager.VisualStateGroups>
+              <Border Background="#FFFFFF" BorderBrush="#E5E5E5" BorderThickness="1" CornerRadius="6" MinHeight="64"/>
+              <Border x:Name="ov" Background="#000000" Opacity="0" CornerRadius="6"/>
+              <Grid x:Name="cp" Margin="17,13">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <ContentPresenter VerticalAlignment="Center"/>
+                <Path Grid.Column="1" Style="{StaticResource Arrow}" Data="M0,0 L4.5,4.5 L0,9" Margin="0,0,7,0">
+                  <Path.RenderTransform><TranslateTransform x:Name="go"/></Path.RenderTransform>
+                </Path>
+              </Grid>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <!-- Check box (a whole row can be one) -->
+    <Style x:Key="Check" TargetType="CheckBox">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInside}"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="CheckBox">
+            <Grid Background="Transparent">
+              <VisualStateManager.VisualStateGroups>
+                <VisualStateGroup x:Name="CommonStates">
+                  <VisualState x:Name="Normal">
+                    <Storyboard>
+                      <DoubleAnimation Storyboard.TargetName="ov" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.15" EasingFunction="{StaticResource Glide}"/>
+                      <DoubleAnimation Storyboard.TargetName="boxScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.15" EasingFunction="{StaticResource Glide}"/>
+                      <DoubleAnimation Storyboard.TargetName="boxScale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.15" EasingFunction="{StaticResource Glide}"/>
+                    </Storyboard>
+                  </VisualState>
+                  <VisualState x:Name="MouseOver">
+                    <Storyboard>
+                      <DoubleAnimation Storyboard.TargetName="ov" Storyboard.TargetProperty="Opacity" To="0.035" Duration="0:0:0.15" EasingFunction="{StaticResource Glide}"/>
+                      <DoubleAnimation Storyboard.TargetName="boxScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.15" EasingFunction="{StaticResource Glide}"/>
+                      <DoubleAnimation Storyboard.TargetName="boxScale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.15" EasingFunction="{StaticResource Glide}"/>
+                    </Storyboard>
+                  </VisualState>
+                  <VisualState x:Name="Pressed">
+                    <Storyboard>
+                      <DoubleAnimation Storyboard.TargetName="ov" Storyboard.TargetProperty="Opacity" To="0.06" Duration="0:0:0.06" EasingFunction="{StaticResource Glide}"/>
+                      <DoubleAnimation Storyboard.TargetName="boxScale" Storyboard.TargetProperty="ScaleX" To="0.9" Duration="0:0:0.06" EasingFunction="{StaticResource Glide}"/>
+                      <DoubleAnimation Storyboard.TargetName="boxScale" Storyboard.TargetProperty="ScaleY" To="0.9" Duration="0:0:0.06" EasingFunction="{StaticResource Glide}"/>
+                    </Storyboard>
+                  </VisualState>
+                  <VisualState x:Name="Disabled">
+                    <Storyboard>
+                      <DoubleAnimation Storyboard.TargetName="ov" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" EasingFunction="{StaticResource Glide}"/>
+                      <DoubleAnimation Storyboard.TargetName="boxScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.12" EasingFunction="{StaticResource Glide}"/>
+                      <DoubleAnimation Storyboard.TargetName="boxScale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.12" EasingFunction="{StaticResource Glide}"/>
+                    </Storyboard>
+                  </VisualState>
+                </VisualStateGroup>
+                <VisualStateGroup x:Name="CheckStates">
+                  <VisualState x:Name="Unchecked">
+                    <Storyboard>
+                      <DoubleAnimation Storyboard.TargetName="fill" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" EasingFunction="{StaticResource Glide}"/>
+                      <DoubleAnimation Storyboard.TargetName="markScale" Storyboard.TargetProperty="ScaleX" To="0.4" Duration="0:0:0.12" EasingFunction="{StaticResource Glide}"/>
+                      <DoubleAnimation Storyboard.TargetName="markScale" Storyboard.TargetProperty="ScaleY" To="0.4" Duration="0:0:0.12" EasingFunction="{StaticResource Glide}"/>
+                    </Storyboard>
+                  </VisualState>
+                  <VisualState x:Name="Indeterminate">
+                    <Storyboard>
+                      <DoubleAnimation Storyboard.TargetName="fill" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" EasingFunction="{StaticResource Glide}"/>
+                      <DoubleAnimation Storyboard.TargetName="markScale" Storyboard.TargetProperty="ScaleX" To="0.4" Duration="0:0:0.12" EasingFunction="{StaticResource Glide}"/>
+                      <DoubleAnimation Storyboard.TargetName="markScale" Storyboard.TargetProperty="ScaleY" To="0.4" Duration="0:0:0.12" EasingFunction="{StaticResource Glide}"/>
+                    </Storyboard>
+                  </VisualState>
+                  <VisualState x:Name="Checked">
+                    <Storyboard>
+                      <DoubleAnimation Storyboard.TargetName="fill" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.18" EasingFunction="{StaticResource Glide}"/>
+                      <DoubleAnimation Storyboard.TargetName="markScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.18" EasingFunction="{StaticResource Glide}"/>
+                      <DoubleAnimation Storyboard.TargetName="markScale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.18" EasingFunction="{StaticResource Glide}"/>
+                    </Storyboard>
+                  </VisualState>
+                </VisualStateGroup>
+              </VisualStateManager.VisualStateGroups>
+              <Border x:Name="ov" Background="#000000" Opacity="0" CornerRadius="4" Margin="4,1"/>
+              <Grid Margin="{TemplateBinding Padding}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto"/>
+                  <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid Width="20" Height="20" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                  <Grid.RenderTransform><ScaleTransform x:Name="boxScale"/></Grid.RenderTransform>
+                  <Border CornerRadius="4" BorderThickness="1" BorderBrush="#8A8A8A" Background="#FFFFFF"/>
+                  <Border x:Name="fill" CornerRadius="4" Background="{StaticResource Accent}" Opacity="0">
+                    <TextBlock FontFamily="{StaticResource Icons}" Text="&#xE73E;" FontSize="12" Foreground="#FFFFFF" RenderTransformOrigin="0.5,0.5"
+                               HorizontalAlignment="Center" VerticalAlignment="Center">
+                      <TextBlock.RenderTransform><ScaleTransform x:Name="markScale" ScaleX="0.4" ScaleY="0.4"/></TextBlock.RenderTransform>
+                    </TextBlock>
+                  </Border>
+                </Grid>
+                <ContentPresenter Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center"/>
+              </Grid>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <!-- On/off switch with its label on the left (the whole row toggles it) -->
+    <Style x:Key="Switch" TargetType="CheckBox">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="CheckBox">
+            <Grid>
+              <VisualStateManager.VisualStateGroups>
+                <VisualStateGroup x:Name="CommonStates">
+                  <VisualState x:Name="Normal">
+                    <Storyboard>
+                      <DoubleAnimation Storyboard.TargetName="ov" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.15" EasingFunction="{StaticResource Glide}"/>
+                      <DoubleAnimation Storyboard.TargetName="knobSize" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.15" EasingFunction="{StaticResource Glide}"/>
+                      <DoubleAnimation Storyboard.TargetName="knobSize" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.15" EasingFunction="{StaticResource Glide}"/>
+                    </Storyboard>
+                  </VisualState>
+                  <VisualState x:Name="MouseOver">
+                    <Storyboard>
+                      <DoubleAnimation Storyboard.TargetName="ov" Storyboard.TargetProperty="Opacity" To="0.025" Duration="0:0:0.15" EasingFunction="{StaticResource Glide}"/>
+                      <DoubleAnimation Storyboard.TargetName="knobSize" Storyboard.TargetProperty="ScaleX" To="1.17" Duration="0:0:0.15" EasingFunction="{StaticResource Glide}"/>
+                      <DoubleAnimation Storyboard.TargetName="knobSize" Storyboard.TargetProperty="ScaleY" To="1.17" Duration="0:0:0.15" EasingFunction="{StaticResource Glide}"/>
+                    </Storyboard>
+                  </VisualState>
+                  <VisualState x:Name="Pressed">
+                    <Storyboard>
+                      <DoubleAnimation Storyboard.TargetName="ov" Storyboard.TargetProperty="Opacity" To="0.05" Duration="0:0:0.08" EasingFunction="{StaticResource Glide}"/>
+                      <DoubleAnimation Storyboard.TargetName="knobSize" Storyboard.TargetProperty="ScaleX" To="1.4" Duration="0:0:0.08" EasingFunction="{StaticResource Glide}"/>
+                      <DoubleAnimation Storyboard.TargetName="knobSize" Storyboard.TargetProperty="ScaleY" To="1.17" Duration="0:0:0.08" EasingFunction="{StaticResource Glide}"/>
+                    </Storyboard>
+                  </VisualState>
+                  <VisualState x:Name="Disabled">
+                    <Storyboard>
+                      <DoubleAnimation Storyboard.TargetName="ov" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" EasingFunction="{StaticResource Glide}"/>
+                      <DoubleAnimation Storyboard.TargetName="knobSize" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.12" EasingFunction="{StaticResource Glide}"/>
+                      <DoubleAnimation Storyboard.TargetName="knobSize" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.12" EasingFunction="{StaticResource Glide}"/>
+                    </Storyboard>
+                  </VisualState>
+                </VisualStateGroup>
+                <VisualStateGroup x:Name="CheckStates">
+                  <VisualState x:Name="Unchecked">
+                    <Storyboard>
+                      <DoubleAnimation Storyboard.TargetName="on" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.2" EasingFunction="{StaticResource Glide}"/>
+                      <DoubleAnimation Storyboard.TargetName="knobOn" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.2" EasingFunction="{StaticResource Glide}"/>
+                      <DoubleAnimation Storyboard.TargetName="knobMove" Storyboard.TargetProperty="X" To="0" Duration="0:0:0.2" EasingFunction="{StaticResource Glide}"/>
+                    </Storyboard>
+                  </VisualState>
+                  <VisualState x:Name="Indeterminate">
+                    <Storyboard>
+                      <DoubleAnimation Storyboard.TargetName="on" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.2" EasingFunction="{StaticResource Glide}"/>
+                      <DoubleAnimation Storyboard.TargetName="knobOn" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.2" EasingFunction="{StaticResource Glide}"/>
+                      <DoubleAnimation Storyboard.TargetName="knobMove" Storyboard.TargetProperty="X" To="0" Duration="0:0:0.2" EasingFunction="{StaticResource Glide}"/>
+                    </Storyboard>
+                  </VisualState>
+                  <VisualState x:Name="Checked">
+                    <Storyboard>
+                      <DoubleAnimation Storyboard.TargetName="on" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.2" EasingFunction="{StaticResource Glide}"/>
+                      <DoubleAnimation Storyboard.TargetName="knobOn" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.2" EasingFunction="{StaticResource Glide}"/>
+                      <DoubleAnimation Storyboard.TargetName="knobMove" Storyboard.TargetProperty="X" To="20" Duration="0:0:0.2" EasingFunction="{StaticResource Glide}"/>
+                    </Storyboard>
+                  </VisualState>
+                </VisualStateGroup>
+              </VisualStateManager.VisualStateGroups>
+              <Border Background="#F7F7F7" BorderBrush="#E5E5E5" BorderThickness="1" CornerRadius="6"/>
+              <Border x:Name="ov" Background="#000000" Opacity="0" CornerRadius="6"/>
+              <Grid Margin="14,11">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <ContentPresenter VerticalAlignment="Center" Margin="0,0,16,0"/>
+                <Grid Grid.Column="1" Width="40" Height="20" VerticalAlignment="Center">
+                  <Border CornerRadius="10" BorderThickness="1" BorderBrush="#8A8A8A" Background="#FFFFFF"/>
+                  <Border x:Name="on" CornerRadius="10" Background="{StaticResource Accent}" Opacity="0"/>
+                  <Grid Width="12" Height="12" HorizontalAlignment="Left" Margin="4,0,0,0" RenderTransformOrigin="0.5,0.5">
+                    <Grid.RenderTransform>
+                      <TransformGroup>
+                        <ScaleTransform x:Name="knobSize"/>
+                        <TranslateTransform x:Name="knobMove"/>
+                      </TransformGroup>
+                    </Grid.RenderTransform>
+                    <Border CornerRadius="6" Background="#5F5F5F"/>
+                    <Border x:Name="knobOn" CornerRadius="6" Background="#FFFFFF" Opacity="0"/>
+                  </Grid>
+                </Grid>
+              </Grid>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <!-- Account chips on the copy page -->
+    <Style x:Key="Chip" TargetType="RadioButton">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Margin" Value="0,0,8,8"/>
+      <Setter Property="FocusVisualStyle">
+        <Setter.Value>
+          <Style>
+            <Setter Property="Control.Template">
+              <Setter.Value>
+                <ControlTemplate><Border BorderBrush="#1B1B1B" BorderThickness="2" CornerRadius="19" Margin="-3"/></ControlTemplate>
+              </Setter.Value>
+            </Setter>
+          </Style>
+        </Setter.Value>
+      </Setter>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Grid>
+              <VisualStateManager.VisualStateGroups>
+                <VisualStateGroup x:Name="CommonStates">
+                  <VisualStateGroup.Transitions>
+                    <VisualTransition GeneratedDuration="0:0:0.12"/>
+                    <VisualTransition To="Pressed" GeneratedDuration="0:0:0.04"/>
+                  </VisualStateGroup.Transitions>
+                  <VisualState x:Name="Normal"/>
+                  <VisualState x:Name="MouseOver">
+                    <Storyboard><DoubleAnimation Storyboard.TargetName="ov" Storyboard.TargetProperty="Opacity" To="0.05" Duration="0"/></Storyboard>
+                  </VisualState>
+                  <VisualState x:Name="Pressed">
+                    <Storyboard><DoubleAnimation Storyboard.TargetName="ov" Storyboard.TargetProperty="Opacity" To="0.1" Duration="0"/></Storyboard>
+                  </VisualState>
+                  <VisualState x:Name="Disabled"/>
+                </VisualStateGroup>
+                <VisualStateGroup x:Name="CheckStates">
+                  <VisualStateGroup.Transitions><VisualTransition GeneratedDuration="0:0:0.12"/></VisualStateGroup.Transitions>
+                  <VisualState x:Name="Unchecked"/>
+                  <VisualState x:Name="Indeterminate"/>
+                  <VisualState x:Name="Checked">
+                    <Storyboard><DoubleAnimation Storyboard.TargetName="fill" Storyboard.TargetProperty="Opacity" To="1" Duration="0"/></Storyboard>
+                  </VisualState>
+                </VisualStateGroup>
+              </VisualStateManager.VisualStateGroups>
+              <Border Background="#FFFFFF" BorderBrush="#D6D6D6" BorderThickness="1" CornerRadius="16"/>
+              <Border x:Name="fill" Background="{StaticResource Accent}" CornerRadius="16" Opacity="0"/>
+              <Border x:Name="ov" Background="#000000" CornerRadius="16" Opacity="0"/>
+              <ContentPresenter x:Name="cp" Margin="15,7" TextElement.Foreground="#1B1B1B"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsChecked" Value="True"><Setter TargetName="cp" Property="TextElement.Foreground" Value="#FFFFFF"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="Field" TargetType="TextBox">
+      <Setter Property="Height" Value="32"/>
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="MaxLength" Value="40"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="SelectionBrush" Value="{StaticResource Accent}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="TextBox">
+            <Grid>
+              <Border x:Name="bg" Background="#FFFFFF" BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="4"/>
+              <Border Height="1" Background="#8A8A8A" VerticalAlignment="Bottom" Margin="2,0"/>
+              <Border x:Name="line" Height="2" Background="{StaticResource Accent}" CornerRadius="1" VerticalAlignment="Bottom" Margin="1,0" RenderTransformOrigin="0.5,0.5" Opacity="0">
+                <Border.RenderTransform><ScaleTransform x:Name="grow" ScaleX="0.6"/></Border.RenderTransform>
+              </Border>
+              <ScrollViewer x:Name="PART_ContentHost" Margin="10,0" VerticalAlignment="Center"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="bg" Property="Background" Value="#F9F9F9"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="bg" Property="Background" Value="#FFFFFF"/>
+                <Trigger.EnterActions>
+                  <BeginStoryboard>
+                    <Storyboard>
+                      <DoubleAnimation Storyboard.TargetName="line" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.08"/>
+                      <DoubleAnimation Storyboard.TargetName="grow" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.16"/>
+                    </Storyboard>
+                  </BeginStoryboard>
+                </Trigger.EnterActions>
+                <Trigger.ExitActions>
+                  <BeginStoryboard>
+                    <Storyboard>
+                      <DoubleAnimation Storyboard.TargetName="line" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.1"/>
+                      <DoubleAnimation Storyboard.TargetName="grow" Storyboard.TargetProperty="ScaleX" To="0.6" Duration="0:0:0.1"/>
+                    </Storyboard>
+                  </BeginStoryboard>
+                </Trigger.ExitActions>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <!-- Menu -->
+    <Style x:Key="Menu" TargetType="ContextMenu">
+      <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI"/>
+      <Setter Property="TextOptions.TextRenderingMode" Value="ClearType"/>
+      <Setter Property="TextOptions.TextHintingMode" Value="Animated"/>
+      <Setter Property="Foreground" Value="#1B1B1B"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ContextMenu">
+            <Border x:Name="box" Background="#FFFFFF" BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="8" Padding="4" Margin="0,4,10,12">
+              <Border.Effect><DropShadowEffect BlurRadius="12" ShadowDepth="3" Direction="270" Opacity="0.14"/></Border.Effect>
+              <Border.RenderTransform><TranslateTransform x:Name="drop"/></Border.RenderTransform>
+              <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+                <BeginStoryboard>
+                  <Storyboard>
+                    <DoubleAnimation Storyboard.TargetName="box" Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="0:0:0.1"/>
+                    <DoubleAnimation Storyboard.TargetName="drop" Storyboard.TargetProperty="Y" From="-8" To="0" Duration="0:0:0.16">
+                      <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                    </DoubleAnimation>
+                  </Storyboard>
+                </BeginStoryboard>
+              </EventTrigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="MenuEntry" TargetType="MenuItem">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="MenuItem">
+            <Grid Background="Transparent" MinWidth="164">
+              <Border x:Name="ov" Background="#000000" Opacity="0" CornerRadius="4"/>
+              <Grid x:Name="cp" Margin="12,7,14,7">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto"/>
+                  <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Style="{StaticResource Glyph}" Text="{TemplateBinding Icon}" FontSize="14" Width="26" x:Name="ic"/>
+                <ContentPresenter Grid.Column="1" ContentSource="Header" TextElement.FontSize="14"/>
+              </Grid>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsHighlighted" Value="True">
+                <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="ov" Storyboard.TargetProperty="Opacity" To="0.05" Duration="0:0:0.08"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+                <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="ov" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="cp" Property="Opacity" Value="0.7"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <!-- Slim scroll bar: gets wider and darker under the mouse; clicking beside
+         the handle moves a page. -->
+    <Style x:Key="ScrollPage" TargetType="RepeatButton">
+      <Setter Property="Focusable" Value="False"/>
+      <Setter Property="IsTabStop" Value="False"/>
+      <Setter Property="Template">
+        <Setter.Value><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate></Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="ScrollBar">
+      <Setter Property="Width" Value="12"/>
+      <Setter Property="MinWidth" Value="12"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ScrollBar">
+            <Grid Background="Transparent">
+              <Track x:Name="PART_Track" IsDirectionReversed="True">
+                <Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource ScrollPage}" Command="ScrollBar.PageUpCommand"/></Track.DecreaseRepeatButton>
+                <Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource ScrollPage}" Command="ScrollBar.PageDownCommand"/></Track.IncreaseRepeatButton>
+                <Track.Thumb>
+                  <Thumb MinHeight="28">
+                    <Thumb.Template>
+                      <ControlTemplate TargetType="Thumb">
+                        <Grid Background="Transparent">
+                          <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                              <VisualStateGroup.Transitions><VisualTransition GeneratedDuration="0:0:0.12"/></VisualStateGroup.Transitions>
+                              <VisualState x:Name="Normal"/>
+                              <VisualState x:Name="MouseOver">
+                                <Storyboard>
+                                  <DoubleAnimation Storyboard.TargetName="bar" Storyboard.TargetProperty="Width" To="6" Duration="0"/>
+                                  <DoubleAnimation Storyboard.TargetName="bar" Storyboard.TargetProperty="Opacity" To="0.45" Duration="0"/>
+                                </Storyboard>
+                              </VisualState>
+                              <VisualState x:Name="Pressed">
+                                <Storyboard>
+                                  <DoubleAnimation Storyboard.TargetName="bar" Storyboard.TargetProperty="Width" To="6" Duration="0"/>
+                                  <DoubleAnimation Storyboard.TargetName="bar" Storyboard.TargetProperty="Opacity" To="0.6" Duration="0"/>
+                                </Storyboard>
+                              </VisualState>
+                              <VisualState x:Name="Disabled"/>
+                            </VisualStateGroup>
+                          </VisualStateManager.VisualStateGroups>
+                          <Border x:Name="bar" Width="3" CornerRadius="3" Background="#1B1B1B" Opacity="0.28" Margin="0,2" HorizontalAlignment="Center"/>
+                        </Grid>
+                      </ControlTemplate>
+                    </Thumb.Template>
+                  </Thumb>
+                </Track.Thumb>
+              </Track>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="ToolTip">
+      <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI"/>
+      <Setter Property="TextOptions.TextRenderingMode" Value="ClearType"/>
+      <Setter Property="TextOptions.TextHintingMode" Value="Animated"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Foreground" Value="#1B1B1B"/>
+      <Setter Property="HasDropShadow" Value="False"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ToolTip">
+            <Border Background="#FFFFFF" BorderBrush="#DCDCDC" BorderThickness="1" CornerRadius="4" Padding="9,5,9,6" MaxWidth="380">
+              <ContentPresenter>
+                <ContentPresenter.Resources><Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/></Style></ContentPresenter.Resources>
+              </ContentPresenter>
+            </Border>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </Window.Resources>
+
+  <Grid x:Name="RootGrid" Background="#F3F3F3">
+
+    <!-- ============ Home ============ -->
+    <Grid x:Name="HomePage">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="*"/>
+        <RowDefinition Height="Auto"/>
+      </Grid.RowDefinitions>
+      <ScrollViewer x:Name="HomeScroll" VerticalScrollBarVisibility="Auto" Focusable="False">
+        <!-- The scroll bar lies over the page, so the cover reaches the window's edge. -->
+        <ScrollViewer.Template>
+          <ControlTemplate TargetType="ScrollViewer">
+            <Grid>
+              <ScrollContentPresenter x:Name="PART_ScrollContentPresenter"/>
+              <ScrollBar x:Name="PART_VerticalScrollBar" HorizontalAlignment="Right" Minimum="0" Maximum="{TemplateBinding ScrollableHeight}" ViewportSize="{TemplateBinding ViewportHeight}"
+                         Value="{Binding VerticalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}" Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"/>
+            </Grid>
+          </ControlTemplate>
+        </ScrollViewer.Template>
+        <StackPanel>
+          <!-- Cover: a burst rises behind the hills while two accounts pass
+               chats over it. It plays once when the window opens and after
+               something was done (Start-Cover), then rests. -->
+          <Grid x:Name="Cover" Height="160" Background="#FFEDE2" ClipToBounds="True" SnapsToDevicePixels="False" UseLayoutRounding="False">
+            <Grid.Resources>
+              <PathGeometry x:Key="FlyRight" Figures="M142,22 C205,22 253,42 253,84"/>
+              <PathGeometry x:Key="FlyLeft" Figures="M253,84 C253,42 205,22 142,22 C79,22 31,46 31,92"/>
+              <PathGeometry x:Key="FlyHome" Figures="M31,92 C31,46 79,22 142,22"/>
+              <Storyboard x:Key="CoverPlay" FillBehavior="Stop">
+                  <DoubleAnimationUsingPath Storyboard.TargetName="BubbleAMove" Storyboard.TargetProperty="X" Source="X" PathGeometry="{StaticResource FlyRight}" BeginTime="0:0:0" Duration="0:0:3.6" AccelerationRatio="0.45" DecelerationRatio="0.15"/>
+                  <DoubleAnimationUsingPath Storyboard.TargetName="BubbleAMove" Storyboard.TargetProperty="Y" Source="Y" PathGeometry="{StaticResource FlyRight}" BeginTime="0:0:0" Duration="0:0:3.6" AccelerationRatio="0.45" DecelerationRatio="0.15"/>
+                  <DoubleAnimationUsingPath Storyboard.TargetName="BubbleAMove" Storyboard.TargetProperty="X" Source="X" PathGeometry="{StaticResource FlyHome}" BeginTime="0:0:8" Duration="0:0:3.8" AccelerationRatio="0.15" DecelerationRatio="0.6"/>
+                  <DoubleAnimationUsingPath Storyboard.TargetName="BubbleAMove" Storyboard.TargetProperty="Y" Source="Y" PathGeometry="{StaticResource FlyHome}" BeginTime="0:0:8" Duration="0:0:3.8" AccelerationRatio="0.15" DecelerationRatio="0.6"/>
+                  <DoubleAnimationUsingPath Storyboard.TargetName="BubbleBMove" Storyboard.TargetProperty="X" Source="X" PathGeometry="{StaticResource FlyLeft}" BeginTime="0:0:3" Duration="0:0:5.6" AccelerationRatio="0.25" DecelerationRatio="0.25"/>
+                  <DoubleAnimationUsingPath Storyboard.TargetName="BubbleBMove" Storyboard.TargetProperty="Y" Source="Y" PathGeometry="{StaticResource FlyLeft}" BeginTime="0:0:3" Duration="0:0:5.6" AccelerationRatio="0.25" DecelerationRatio="0.25"/>
+                  <DoubleAnimationUsingKeyFrames Storyboard.TargetName="BubbleA" Storyboard.TargetProperty="Opacity">
+                    <DiscreteDoubleKeyFrame KeyTime="0:0:0" Value="1"/>
+                    <EasingDoubleKeyFrame KeyTime="0:0:3.1" Value="1"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                    <EasingDoubleKeyFrame KeyTime="0:0:3.6" Value="0"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                    <EasingDoubleKeyFrame KeyTime="0:0:8" Value="0"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                    <EasingDoubleKeyFrame KeyTime="0:0:8.5" Value="1"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                  </DoubleAnimationUsingKeyFrames>
+                  <DoubleAnimationUsingKeyFrames Storyboard.TargetName="BubbleASize" Storyboard.TargetProperty="ScaleX">
+                    <DiscreteDoubleKeyFrame KeyTime="0:0:0" Value="1"/>
+                    <EasingDoubleKeyFrame KeyTime="0:0:2.8" Value="1"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                    <EasingDoubleKeyFrame KeyTime="0:0:3.6" Value="0.5"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                    <EasingDoubleKeyFrame KeyTime="0:0:8" Value="0.5"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                    <EasingDoubleKeyFrame KeyTime="0:0:9" Value="1"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                  </DoubleAnimationUsingKeyFrames>
+                  <DoubleAnimationUsingKeyFrames Storyboard.TargetName="BubbleASize" Storyboard.TargetProperty="ScaleY">
+                    <DiscreteDoubleKeyFrame KeyTime="0:0:0" Value="1"/>
+                    <EasingDoubleKeyFrame KeyTime="0:0:2.8" Value="1"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                    <EasingDoubleKeyFrame KeyTime="0:0:3.6" Value="0.5"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                    <EasingDoubleKeyFrame KeyTime="0:0:8" Value="0.5"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                    <EasingDoubleKeyFrame KeyTime="0:0:9" Value="1"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                  </DoubleAnimationUsingKeyFrames>
+                  <DoubleAnimationUsingKeyFrames Storyboard.TargetName="BubbleB" Storyboard.TargetProperty="Opacity">
+                    <DiscreteDoubleKeyFrame KeyTime="0:0:0" Value="0"/>
+                    <EasingDoubleKeyFrame KeyTime="0:0:3" Value="0"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                    <EasingDoubleKeyFrame KeyTime="0:0:3.5" Value="1"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                    <EasingDoubleKeyFrame KeyTime="0:0:8.1" Value="1"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                    <EasingDoubleKeyFrame KeyTime="0:0:8.6" Value="0"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                  </DoubleAnimationUsingKeyFrames>
+                  <DoubleAnimationUsingKeyFrames Storyboard.TargetName="BubbleBSize" Storyboard.TargetProperty="ScaleX">
+                    <DiscreteDoubleKeyFrame KeyTime="0:0:0" Value="0.5"/>
+                    <EasingDoubleKeyFrame KeyTime="0:0:3" Value="0.5"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                    <EasingDoubleKeyFrame KeyTime="0:0:4" Value="1"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                    <EasingDoubleKeyFrame KeyTime="0:0:7.8" Value="1"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                    <EasingDoubleKeyFrame KeyTime="0:0:8.6" Value="0.5"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                  </DoubleAnimationUsingKeyFrames>
+                  <DoubleAnimationUsingKeyFrames Storyboard.TargetName="BubbleBSize" Storyboard.TargetProperty="ScaleY">
+                    <DiscreteDoubleKeyFrame KeyTime="0:0:0" Value="0.5"/>
+                    <EasingDoubleKeyFrame KeyTime="0:0:3" Value="0.5"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                    <EasingDoubleKeyFrame KeyTime="0:0:4" Value="1"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                    <EasingDoubleKeyFrame KeyTime="0:0:7.8" Value="1"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                    <EasingDoubleKeyFrame KeyTime="0:0:8.6" Value="0.5"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                  </DoubleAnimationUsingKeyFrames>
+                  <DoubleAnimationUsingKeyFrames Storyboard.TargetName="RightSize" Storyboard.TargetProperty="ScaleX">
+                    <DiscreteDoubleKeyFrame KeyTime="0:0:0" Value="1"/>
+                    <EasingDoubleKeyFrame KeyTime="0:0:3.3" Value="1"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                    <EasingDoubleKeyFrame KeyTime="0:0:3.65" Value="1.06"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                    <EasingDoubleKeyFrame KeyTime="0:0:4.2" Value="1"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                  </DoubleAnimationUsingKeyFrames>
+                  <DoubleAnimationUsingKeyFrames Storyboard.TargetName="RightSize" Storyboard.TargetProperty="ScaleY">
+                    <DiscreteDoubleKeyFrame KeyTime="0:0:0" Value="1"/>
+                    <EasingDoubleKeyFrame KeyTime="0:0:3.3" Value="1"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                    <EasingDoubleKeyFrame KeyTime="0:0:3.65" Value="1.06"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                    <EasingDoubleKeyFrame KeyTime="0:0:4.2" Value="1"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                  </DoubleAnimationUsingKeyFrames>
+                  <DoubleAnimationUsingKeyFrames Storyboard.TargetName="LeftSize" Storyboard.TargetProperty="ScaleX">
+                    <DiscreteDoubleKeyFrame KeyTime="0:0:0" Value="1"/>
+                    <EasingDoubleKeyFrame KeyTime="0:0:8.3" Value="1"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                    <EasingDoubleKeyFrame KeyTime="0:0:8.65" Value="1.06"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                    <EasingDoubleKeyFrame KeyTime="0:0:9.2" Value="1"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                  </DoubleAnimationUsingKeyFrames>
+                  <DoubleAnimationUsingKeyFrames Storyboard.TargetName="LeftSize" Storyboard.TargetProperty="ScaleY">
+                    <DiscreteDoubleKeyFrame KeyTime="0:0:0" Value="1"/>
+                    <EasingDoubleKeyFrame KeyTime="0:0:8.3" Value="1"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                    <EasingDoubleKeyFrame KeyTime="0:0:8.65" Value="1.06"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                    <EasingDoubleKeyFrame KeyTime="0:0:9.2" Value="1"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                  </DoubleAnimationUsingKeyFrames>
+              </Storyboard>
+              <Storyboard x:Key="CoverRise" FillBehavior="Stop">
+                  <DoubleAnimationUsingKeyFrames Storyboard.TargetName="SunMove" Storyboard.TargetProperty="Y">
+                    <DiscreteDoubleKeyFrame KeyTime="0:0:0" Value="100"/>
+                    <EasingDoubleKeyFrame KeyTime="0:0:1.8" Value="0"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                  </DoubleAnimationUsingKeyFrames>
+                  <DoubleAnimationUsingKeyFrames Storyboard.TargetName="LeftMove" Storyboard.TargetProperty="Y">
+                    <DiscreteDoubleKeyFrame KeyTime="0:0:0" Value="90"/>
+                    <EasingDoubleKeyFrame KeyTime="0:0:0.5" Value="90"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                    <EasingDoubleKeyFrame KeyTime="0:0:1.4" Value="0"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                  </DoubleAnimationUsingKeyFrames>
+                  <DoubleAnimationUsingKeyFrames Storyboard.TargetName="RightMove" Storyboard.TargetProperty="Y">
+                    <DiscreteDoubleKeyFrame KeyTime="0:0:0" Value="90"/>
+                    <EasingDoubleKeyFrame KeyTime="0:0:0.7" Value="90"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                    <EasingDoubleKeyFrame KeyTime="0:0:1.6" Value="0"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                  </DoubleAnimationUsingKeyFrames>
+                  <DoubleAnimationUsingKeyFrames Storyboard.TargetName="BubbleA" Storyboard.TargetProperty="Opacity">
+                    <DiscreteDoubleKeyFrame KeyTime="0:0:0" Value="0"/>
+                    <EasingDoubleKeyFrame KeyTime="0:0:1.4" Value="0"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                    <EasingDoubleKeyFrame KeyTime="0:0:2.2" Value="1"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                  </DoubleAnimationUsingKeyFrames>
+              </Storyboard>
+            </Grid.Resources>
+            <Canvas Width="284" HorizontalAlignment="Right" Margin="0,0,28,0">
+              <Path Canvas.Left="142" Canvas.Top="125" Fill="#D9623B" Data="F1 M-5.1,0.2 L-10.9,-65 A8.6,8.6 0 0 1 6.3,-65.6 L5.1,-0.2Z M-4.3,-2.8 L25.6,-55.2 A8.6,8.6 0 0 1 40,-45.8 L4.3,2.8Z M-2.3,-4.6 L54.3,-37.4 A8.6,8.6 0 0 1 62.2,-22 L2.3,4.6Z M0.4,-5.1 L59.7,-4.5 A8.6,8.6 0 0 1 58.5,12.7 L-0.4,5.1Z M3,-4.2 L58,31.4 A8.6,8.6 0 0 1 47.8,45.4 L-3,4.2Z M4.8,-1.8 L28.7,53.6 A8.6,8.6 0 0 1 12.5,59.5 L-4.8,1.8Z M5,1 L-4,65.8 A8.6,8.6 0 0 1 -20.9,62.5 L-5,-1Z M3.7,3.6 L-36.3,50.1 A8.6,8.6 0 0 1 -48.8,38.1 L-3.7,-3.6Z M1.2,5 L-61.7,23.1 A8.6,8.6 0 0 1 -65.6,6.3 L-1.2,-5Z M-1.7,4.9 L-58.8,-11.1 A8.6,8.6 0 0 1 -53.2,-27.4 L1.7,-4.9Z M-4,3.2 L-45.8,-44.6 A8.6,8.6 0 0 1 -32.2,-55.2 L4,-3.2Z">
+                <Path.RenderTransform>
+                  <TransformGroup><RotateTransform x:Name="SunTurn"/><TranslateTransform x:Name="SunMove"/></TransformGroup>
+                </Path.RenderTransform>
+              </Path>
+            </Canvas>
+            <Path Fill="#FFD5BF" Stretch="Fill" Height="62" VerticalAlignment="Bottom" Margin="0,0,0,-1" Data="M0,160 L0,138 C110,124 220,118 330,116 C450,113 560,126 664,98 L664,160 Z"/>
+            <Canvas Width="284" HorizontalAlignment="Right" Margin="0,0,28,0">
+                  <Canvas Canvas.Left="4" Canvas.Top="80">
+                    <Canvas.RenderTransform>
+                      <TransformGroup><ScaleTransform x:Name="LeftSize" CenterX="27" CenterY="80"/><TranslateTransform x:Name="LeftMove"/></TransformGroup>
+                    </Canvas.RenderTransform>
+                    <Border Width="54" Height="110" CornerRadius="9" Background="#FFFFFF"/>
+                    <Path Canvas.Left="27" Canvas.Top="20" Fill="#D9623B" Data="M-5.5,-6 a5.5,5.5 0 1 1 11,0 a5.5,5.5 0 1 1 -11,0 z M-10,11 a10,8.5 0 0 1 20,0 q0,2 -2,2 h-16 q-2,0 -2,-2 z"/>
+                    <Border Canvas.Left="10" Canvas.Top="42" Width="34" Height="5" CornerRadius="2.5" Background="#FFD5BF"/>
+                    <Border Canvas.Left="10" Canvas.Top="52" Width="24" Height="5" CornerRadius="2.5" Background="#FFD5BF"/>
+                  </Canvas>
+                  <Canvas Canvas.Left="226" Canvas.Top="68">
+                    <Canvas.RenderTransform>
+                      <TransformGroup><ScaleTransform x:Name="RightSize" CenterX="27" CenterY="80"/><TranslateTransform x:Name="RightMove"/></TransformGroup>
+                    </Canvas.RenderTransform>
+                    <Border Width="54" Height="110" CornerRadius="9" Background="#FFFFFF"/>
+                    <Path Canvas.Left="27" Canvas.Top="20" Fill="#D9623B" Data="M-5.5,-6 a5.5,5.5 0 1 1 11,0 a5.5,5.5 0 1 1 -11,0 z M-10,11 a10,8.5 0 0 1 20,0 q0,2 -2,2 h-16 q-2,0 -2,-2 z"/>
+                    <Border Canvas.Left="10" Canvas.Top="42" Width="34" Height="5" CornerRadius="2.5" Background="#FFD5BF"/>
+                    <Border Canvas.Left="10" Canvas.Top="52" Width="24" Height="5" CornerRadius="2.5" Background="#FFD5BF"/>
+                  </Canvas>
+            </Canvas>
+            <Path Fill="#F3F3F3" Stretch="Fill" Height="34" VerticalAlignment="Bottom" Margin="0,0,0,-1" Data="M0,160 L0,150 C150,138 260,156 390,146 C500,138 590,124 664,132 L664,160 Z"/>
+            <Canvas Width="284" HorizontalAlignment="Right" Margin="0,0,28,0">
+                  <Canvas x:Name="BubbleA" Opacity="1">
+                    <Canvas.RenderTransform>
+                      <TransformGroup><ScaleTransform x:Name="BubbleASize"/><TranslateTransform x:Name="BubbleAMove" X="142" Y="22"/></TransformGroup>
+                    </Canvas.RenderTransform>
+                    <Path Fill="#FFFFFF" Data="M-13,-11 h26 a6,6 0 0 1 6,6 v9 a6,6 0 0 1 -6,6 h-16 l-8,7 v-7 h-2 a6,6 0 0 1 -6,-6 v-9 a6,6 0 0 1 6,-6 z"/>
+                    <Border Canvas.Left="-11" Canvas.Top="-5.5" Width="22" Height="3.6" CornerRadius="1.8" Background="#F2B08F"/>
+                    <Border Canvas.Left="-11" Canvas.Top="1" Width="14" Height="3.6" CornerRadius="1.8" Background="#F2B08F"/>
+                  </Canvas>
+                  <Canvas x:Name="BubbleB" Opacity="0">
+                    <Canvas.RenderTransform>
+                      <TransformGroup><ScaleTransform x:Name="BubbleBSize"/><TranslateTransform x:Name="BubbleBMove" X="142" Y="22"/></TransformGroup>
+                    </Canvas.RenderTransform>
+                    <Path Fill="#FFFFFF" Data="M-13,-11 h26 a6,6 0 0 1 6,6 v9 a6,6 0 0 1 -6,6 h-16 l-8,7 v-7 h-2 a6,6 0 0 1 -6,-6 v-9 a6,6 0 0 1 6,-6 z"/>
+                    <Border Canvas.Left="-11" Canvas.Top="-5.5" Width="22" Height="3.6" CornerRadius="1.8" Background="#F2B08F"/>
+                    <Border Canvas.Left="-11" Canvas.Top="1" Width="14" Height="3.6" CornerRadius="1.8" Background="#F2B08F"/>
+                  </Canvas>
+            </Canvas>
+            <StackPanel Margin="36,40,0,0" HorizontalAlignment="Left">
+              <TextBlock Text="ClodHopper" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="28" FontWeight="SemiBold"/>
+              <TextBlock Margin="1,2,0,0" FontSize="13" Foreground="#5C463C" Text="Switch accounts, keep your chats"/>
+            </StackPanel>
+          </Grid>
+        <StackPanel Margin="36,0,36,16">
+
+          <!-- Result of the last action -->
+          <Border x:Name="InfoBar" CornerRadius="6" BorderThickness="1" Padding="14,10" Margin="0,16,0,0" Visibility="Collapsed">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+              </Grid.ColumnDefinitions>
+              <TextBlock x:Name="InfoIcon" Style="{StaticResource Glyph}" Margin="0,0,12,0"/>
+              <TextBlock x:Name="InfoText" Grid.Column="1" TextWrapping="Wrap" VerticalAlignment="Center"/>
+              <Button x:Name="InfoClose" Grid.Column="2" Style="{StaticResource IconBtn}" Width="28" Height="28" Margin="8,-4,-6,-4" ToolTip="Dismiss" AutomationProperties.Name="Dismiss">
+                <TextBlock Style="{StaticResource Glyph}" Text="&#xE711;" FontSize="12"/>
+              </Button>
+            </Grid>
+          </Border>
+
+          <!-- Accounts -->
+          <TextBlock Style="{StaticResource SectionTitle}" Text="Accounts" Margin="2,16,0,8"/>
+          <ItemsControl x:Name="AccountList" Focusable="False">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border Style="{StaticResource Card}">
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto"/>
+                      <ColumnDefinition Width="*"/>
+                      <ColumnDefinition Width="Auto"/>
+                      <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Style="{StaticResource Glyph}" Text="&#xE77B;" FontSize="20"/>
+                    <StackPanel Grid.Column="1" Margin="16,0,12,0" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                      <TextBlock Text="{Binding Sub}" Style="{StaticResource Caption}" Margin="0,1,0,0" Visibility="{Binding SubVis}"/>
+                      <Border Style="{StaticResource Skeleton}" Width="72" Margin="0,5,0,2" Visibility="{Binding SkelVis}"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding HereVis}">
+                      <TextBlock Style="{StaticResource Glyph}" Text="&#xE73E;" FontSize="14" Foreground="#0F7B0F" Margin="0,0,8,0"/>
+                      <TextBlock Text="Signed in" Foreground="#5F5F5F"/>
+                    </StackPanel>
+                    <Button Grid.Column="2" Tag="go" Style="{StaticResource Btn}" Content="{Binding Action}" Visibility="{Binding GoVis}" ToolTip="{Binding GoTip}"/>
+                    <Button Grid.Column="3" Tag="more" Style="{StaticResource IconBtn}" Margin="6,0,-6,0" ToolTip="More options" AutomationProperties.Name="More options">
+                      <TextBlock Style="{StaticResource Glyph}" Text="&#xE712;" FontSize="14"/>
+                    </Button>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Border Style="{StaticResource Card}">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Style="{StaticResource Glyph}" Text="&#xE8FA;" FontSize="20"/>
+              <StackPanel Grid.Column="1" Margin="16,0,12,0" VerticalAlignment="Center">
+                <TextBlock Text="Add another account"/>
+                <TextBlock Style="{StaticResource Caption}" Text="You sign in to it once in Claude. After that, switching takes one click."/>
+              </StackPanel>
+              <Button x:Name="AddBtn" Grid.Column="2" Style="{StaticResource Btn}" Content="Add account"/>
+            </Grid>
+          </Border>
+          <TextBlock Style="{StaticResource Caption}" Margin="2,6,0,0"
+                     Text="Tip: switch accounts here instead of using Sign out in Claude. Signing out ends the saved sign-in."/>
+
+          <!-- Chats -->
+          <TextBlock Style="{StaticResource SectionTitle}" Text="Code-tab chats"/>
+          <Border Style="{StaticResource Card}">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+              </Grid.ColumnDefinitions>
+              <TextBlock x:Name="SyncIcon" Style="{StaticResource Glyph}" Text="&#xE895;" FontSize="20"/>
+              <StackPanel Grid.Column="1" Margin="16,0,12,0" VerticalAlignment="Center">
+                <TextBlock x:Name="SyncTitle" TextWrapping="Wrap" Text="Checking your chats"/>
+                <TextBlock x:Name="SyncText" Style="{StaticResource Caption}" Margin="0,1,0,0" Text="Comparing every account. This takes a few seconds."/>
+                <Border x:Name="SyncProgress" Height="3" CornerRadius="1.5" Background="#E0E0E0" ClipToBounds="True" Margin="0,10,0,2">
+                  <Rectangle Width="90" Height="3" RadiusX="1.5" RadiusY="1.5" Fill="#005FB8" HorizontalAlignment="Left">
+                    <Rectangle.RenderTransform><TranslateTransform/></Rectangle.RenderTransform>
+                    <Rectangle.Style>
+                      <Style TargetType="Rectangle">
+                        <Style.Triggers>
+                          <Trigger Property="IsVisible" Value="True">
+                            <Trigger.EnterActions>
+                              <BeginStoryboard x:Name="run">
+                                <Storyboard RepeatBehavior="Forever">
+                                  <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)" From="-90" To="520" Duration="0:0:1.6"/>
+                                </Storyboard>
+                              </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions><RemoveStoryboard BeginStoryboardName="run"/></Trigger.ExitActions>
+                          </Trigger>
+                        </Style.Triggers>
+                      </Style>
+                    </Rectangle.Style>
+                  </Rectangle>
+                </Border>
+              </StackPanel>
+              <!-- Split button: sync everything, or open a menu with the other way. -->
+              <StackPanel x:Name="SyncSplit" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
+                <Button x:Name="SyncAllBtn" Style="{StaticResource AccentBtn}" Content="Sync all">
+                  <Button.Resources><CornerRadius x:Key="BtnCorner">4,0,0,4</CornerRadius></Button.Resources>
+                </Button>
+                <Border Width="1" Background="#004F9A"/>
+                <Button x:Name="SyncMoreBtn" Style="{StaticResource AccentBtn}" MinWidth="0" Width="32" Padding="0"
+                        ToolTip="More ways to sync" AutomationProperties.Name="More ways to sync">
+                  <Button.Resources><CornerRadius x:Key="BtnCorner">0,4,4,0</CornerRadius></Button.Resources>
+                  <Path x:Name="SyncArrow" Style="{StaticResource Arrow}" Stroke="#FFFFFF" Data="M0,0 L4,4 L8,0" Margin="0,1,0,0"/>
+                </Button>
+              </StackPanel>
+              <Button x:Name="CheckBtn" Grid.Column="2" Style="{StaticResource Btn}" Content="Check again" Visibility="Collapsed"/>
+            </Grid>
+          </Border>
+          <Border x:Name="DeletedCard" Style="{StaticResource Card}" Visibility="Collapsed">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Style="{StaticResource Glyph}" Text="&#xE74D;" FontSize="20"/>
+              <StackPanel Grid.Column="1" Margin="16,0,12,0" VerticalAlignment="Center">
+                <TextBlock x:Name="DeletedTitle" TextWrapping="Wrap"/>
+                <TextBlock Style="{StaticResource Caption}" Margin="0,1,0,0" TextWrapping="Wrap" Text="Syncing doesn't put them back where they were deleted. Bring each one back, or delete it everywhere."/>
+              </StackPanel>
+              <Button x:Name="DeletedBtn" Grid.Column="2" Style="{StaticResource Btn}" Content="Review"/>
+            </Grid>
+          </Border>
+          <Button x:Name="OpenCopyPage" Style="{StaticResource RowBtn}">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Style="{StaticResource Glyph}" Text="&#xE8C8;" FontSize="20"/>
+              <StackPanel Grid.Column="1" Margin="16,0,12,0">
+                <TextBlock Text="Copy chats to another account"/>
+                <TextBlock Style="{StaticResource Caption}" Text="One way: only the account you copy to changes"/>
+              </StackPanel>
+            </Grid>
+          </Button>
+          <Border x:Name="UndoCard" Style="{StaticResource Card}" Visibility="Collapsed">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Style="{StaticResource Glyph}" Text="&#xE7A7;" FontSize="20"/>
+              <StackPanel Grid.Column="1" Margin="16,0,12,0" VerticalAlignment="Center">
+                <TextBlock Text="Undo last sync"/>
+                <TextBlock Style="{StaticResource Caption}" Text="Puts the chat lists back the way they were. Messages sent since are kept."/>
+              </StackPanel>
+              <Button x:Name="UndoBtn" Grid.Column="2" Style="{StaticResource Btn}" Content="Undo"/>
+            </Grid>
+          </Border>
+          <Border Style="{StaticResource Card}">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Style="{StaticResource Glyph}" Text="&#xE8AB;" FontSize="20"/>
+              <StackPanel Grid.Column="1" Margin="16,0,12,0" VerticalAlignment="Center">
+                <TextBlock Text="Sync chats when switching"/>
+                <TextBlock x:Name="ModeText" Style="{StaticResource Caption}" Margin="0,1,0,0"/>
+              </StackPanel>
+              <Button x:Name="ModeBtn" Grid.Column="2" Style="{StaticResource Btn}" Padding="12,0">
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock x:Name="ModeName"/>
+                  <Path x:Name="ModeArrow" Style="{StaticResource Arrow}" Data="M0,0 L4,4 L8,0" Margin="12,2,0,0"/>
+                </StackPanel>
+              </Button>
+            </Grid>
+          </Border>
+          <TextBlock Style="{StaticResource Caption}" Margin="2,8,0,0" Text="Unofficial, not made by Anthropic"/>
+        </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- Footer -->
+      <Border Grid.Row="1" BorderBrush="#E5E5E5" BorderThickness="0,1,0,0" Padding="36,8">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+          </Grid.ColumnDefinitions>
+          <Ellipse x:Name="ClaudeDot" Width="8" Height="8" VerticalAlignment="Center"/>
+          <TextBlock x:Name="ClaudeState" Grid.Column="1" Style="{StaticResource Caption}" FontSize="13" Margin="8,0,0,0" VerticalAlignment="Center"/>
+          <Button x:Name="ClaudeBtn" Grid.Column="2" Style="{StaticResource LinkBtn}" Margin="0,0,-8,0"/>
+        </Grid>
+      </Border>
+    </Grid>
+
+    <!-- ============ Sync specific chats ============ -->
+    <Grid x:Name="SyncPage" Visibility="Collapsed" Margin="36,24,36,20">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="*"/>
+        <RowDefinition Height="Auto"/>
+      </Grid.RowDefinitions>
+      <StackPanel Orientation="Horizontal">
+        <Button x:Name="SyncBack" Style="{StaticResource IconBtn}" Margin="-8,0,8,0" ToolTip="Back" AutomationProperties.Name="Back">
+          <TextBlock Style="{StaticResource Glyph}" Text="&#xE72B;" FontSize="14"/>
+        </Button>
+        <TextBlock Text="Sync specific chats" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center"/>
+      </StackPanel>
+      <TextBlock Grid.Row="1" Style="{StaticResource Caption}" FontSize="14" Margin="0,8,0,16"
+                 Text="These chats are different between accounts. Tick the ones to sync; each ends up in every account, with every message."/>
+      <Border Grid.Row="2" Style="{StaticResource Card}" Padding="0" Margin="0">
+        <Grid>
+          <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,4">
+            <ItemsControl x:Name="SyncList" Focusable="False"/>
+          </ScrollViewer>
+          <TextBlock x:Name="SyncEmpty" Style="{StaticResource Caption}" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"
+                     Text="Every chat is already the same in every account." Visibility="Collapsed"/>
+        </Grid>
+      </Border>
+      <Grid Grid.Row="3" Margin="0,16,0,0">
+        <Button x:Name="SyncSelectAll" Style="{StaticResource LinkBtn}" HorizontalAlignment="Left" Margin="-8,0,0,0" Content="Select all"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+          <Button x:Name="SyncCancel" Style="{StaticResource Btn}" Content="Cancel" Margin="0,0,8,0"/>
+          <Button x:Name="SyncGo" Style="{StaticResource AccentBtn}" Content="Sync"/>
+        </StackPanel>
+      </Grid>
+    </Grid>
+
+    <!-- ============ Copy chats ============ -->
+    <Grid x:Name="CopyPage" Visibility="Collapsed" Margin="36,24,36,20">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="*"/>
+        <RowDefinition Height="Auto"/>
+      </Grid.RowDefinitions>
+      <StackPanel Orientation="Horizontal">
+        <Button x:Name="CopyBack" Style="{StaticResource IconBtn}" Margin="-8,0,8,0" ToolTip="Back" AutomationProperties.Name="Back">
+          <TextBlock Style="{StaticResource Glyph}" Text="&#xE72B;" FontSize="14"/>
+        </Button>
+        <TextBlock Text="Copy chats to another account" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center"/>
+      </StackPanel>
+      <StackPanel Grid.Row="1" Margin="0,16,0,0">
+        <TextBlock Text="Copy from" FontWeight="SemiBold" Margin="0,0,0,8"/>
+        <WrapPanel x:Name="FromChips"/>
+        <TextBlock Text="To" FontWeight="SemiBold" Margin="0,8,0,8"/>
+        <WrapPanel x:Name="ToChips"/>
+      </StackPanel>
+      <TextBlock x:Name="CopySummary" Grid.Row="2" Style="{StaticResource Caption}" FontSize="14" Margin="0,8,0,12"/>
+      <Border Grid.Row="3" Style="{StaticResource Card}" Padding="0" Margin="0">
+        <Grid>
+          <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,4">
+            <ItemsControl x:Name="CopyList" Focusable="False"/>
+          </ScrollViewer>
+          <TextBlock x:Name="CopyEmpty" Style="{StaticResource Caption}" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"
+                     TextAlignment="Center" Margin="24" Visibility="Collapsed"/>
+        </Grid>
+      </Border>
+      <Grid Grid.Row="4" Margin="0,16,0,0">
+        <Button x:Name="CopySelectAll" Style="{StaticResource LinkBtn}" HorizontalAlignment="Left" Margin="-8,0,0,0" Content="Select all"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+          <Button x:Name="CopyCancel" Style="{StaticResource Btn}" Content="Cancel" Margin="0,0,8,0"/>
+          <Button x:Name="CopyGo" Style="{StaticResource AccentBtn}" Content="Copy"/>
+        </StackPanel>
+      </Grid>
+    </Grid>
+
+    <!-- ============ Chats deleted in some accounts ============ -->
+    <Grid x:Name="DeletedPage" Visibility="Collapsed" Margin="36,24,36,20">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="*"/>
+        <RowDefinition Height="Auto"/>
+      </Grid.RowDefinitions>
+      <StackPanel Orientation="Horizontal">
+        <Button x:Name="DeletedBack" Style="{StaticResource IconBtn}" Margin="-8,0,8,0" ToolTip="Back" AutomationProperties.Name="Back">
+          <TextBlock Style="{StaticResource Glyph}" Text="&#xE72B;" FontSize="14"/>
+        </Button>
+        <TextBlock Text="Deleted in some accounts" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center"/>
+      </StackPanel>
+      <TextBlock Grid.Row="1" Style="{StaticResource Caption}" FontSize="14" Margin="0,8,0,16"
+                 Text="Each of these chats was deleted in one account but is still in another. Bring it back to put it in every account again, or delete it everywhere."/>
+      <Border Grid.Row="2" Style="{StaticResource Card}" Padding="0" Margin="0">
+        <Grid>
+          <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+            <ItemsControl x:Name="DeletedList" Focusable="False">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border BorderBrush="#EBEBEB" BorderThickness="0,0,0,1" Padding="16,12">
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                      </Grid.ColumnDefinitions>
+                      <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}"/>
+                        <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" Margin="0,1,0,0"/>
+                      </StackPanel>
+                      <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                        <Button Tag="restore" Style="{StaticResource Btn}" Content="Bring back" Margin="0,0,8,0"/>
+                        <Button Tag="delete" Style="{StaticResource Btn}" Content="Delete everywhere" Foreground="#C42B1C"/>
+                      </StackPanel>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+          <TextBlock x:Name="DeletedEmpty" Style="{StaticResource Caption}" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"
+                     Text="Nothing left to decide." Visibility="Collapsed"/>
+        </Grid>
+      </Border>
+      <Button x:Name="DeletedDone" Grid.Row="3" Style="{StaticResource Btn}" Content="Done" HorizontalAlignment="Right" Margin="0,16,0,0"/>
+    </Grid>
+
+    <!-- ============ Working ============ -->
+    <Grid x:Name="Busy" Background="#66000000" Visibility="Collapsed">
+      <Border x:Name="BusyCard" Width="400" Background="#FFFFFF" CornerRadius="8" Padding="24,22,24,26" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <Border.Effect><DropShadowEffect BlurRadius="32" ShadowDepth="8" Opacity="0.2"/></Border.Effect>
+        <StackPanel>
+          <TextBlock x:Name="BusyTitle" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="20" FontWeight="SemiBold"/>
+          <TextBlock x:Name="BusyText" Foreground="#5F5F5F" Margin="0,8,0,18" TextWrapping="Wrap"/>
+          <Border Height="3" CornerRadius="1.5" Background="#E0E0E0" ClipToBounds="True">
+            <Rectangle Width="100" Height="3" RadiusX="1.5" RadiusY="1.5" Fill="#005FB8" HorizontalAlignment="Left">
+              <Rectangle.RenderTransform><TranslateTransform/></Rectangle.RenderTransform>
+              <Rectangle.Style>
+                <Style TargetType="Rectangle">
+                  <Style.Triggers>
+                    <Trigger Property="IsVisible" Value="True">
+                      <Trigger.EnterActions>
+                        <BeginStoryboard x:Name="run">
+                          <Storyboard RepeatBehavior="Forever">
+                            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)" From="-100" To="352" Duration="0:0:1.5"/>
+                          </Storyboard>
+                        </BeginStoryboard>
+                      </Trigger.EnterActions>
+                      <Trigger.ExitActions><RemoveStoryboard BeginStoryboardName="run"/></Trigger.ExitActions>
+                    </Trigger>
+                  </Style.Triggers>
+                </Style>
+              </Rectangle.Style>
+            </Rectangle>
+          </Border>
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- ============ Dialog ============ -->
+    <Grid x:Name="DialogLayer" Background="#66000000" Visibility="Collapsed"
+          KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.ControlTabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Cycle">
+      <Border x:Name="DialogCard" Width="440" Background="#FFFFFF" CornerRadius="8" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <Border.Effect><DropShadowEffect BlurRadius="32" ShadowDepth="8" Opacity="0.2"/></Border.Effect>
+        <StackPanel>
+          <StackPanel Margin="24,22,24,24">
+            <TextBlock x:Name="DlgTitle" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            <TextBlock x:Name="DlgText" Margin="0,12,0,0" TextWrapping="Wrap" LineHeight="20"/>
+            <CheckBox x:Name="DlgSwitch" Style="{StaticResource Switch}" Margin="0,16,0,0" Visibility="Collapsed" AutomationProperties.Name="Sync chats first">
+              <StackPanel>
+                <TextBlock Text="Sync chats first"/>
+                <TextBlock x:Name="DlgSwitchText" Style="{StaticResource Caption}" Margin="0,1,0,0"/>
+              </StackPanel>
+            </CheckBox>
+            <TextBlock x:Name="DlgNote" Style="{StaticResource Caption}" FontSize="13" Margin="0,14,0,0" Visibility="Collapsed"/>
+            <TextBox x:Name="DlgInput" Style="{StaticResource Field}" Margin="0,16,0,0" Visibility="Collapsed"/>
+          </StackPanel>
+          <Border Background="#F3F3F3" BorderBrush="#E5E5E5" BorderThickness="0,1,0,0" CornerRadius="0,0,8,8" Padding="24">
+            <UniformGrid x:Name="DlgButtons" Rows="1">
+              <Button x:Name="DlgPrimary" Style="{StaticResource AccentBtn}" Margin="0,0,4,0"/>
+              <Button x:Name="DlgSecondary" Style="{StaticResource Btn}" Margin="4,0,0,0"/>
+            </UniformGrid>
+          </Border>
+        </StackPanel>
+      </Border>
+    </Grid>
+  </Grid>
+</Window>
+'@
+
+$script:Win = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
+$iconPath = Join-Path $PSScriptRoot 'ClaudeAccounts.ico'
+if (Test-Path -LiteralPath $iconPath) {
+    try { $script:Win.Icon = [System.Windows.Media.Imaging.BitmapFrame]::Create([Uri]$iconPath) } catch { }
+}
+$ui = @{}
+foreach ($n in 'RootGrid','HomePage','HomeScroll','Cover','SunTurn','SunMove','LeftMove','RightMove','BubbleA','ModeArrow','SyncArrow','ModeText','ModeBtn','ModeName','BusyCard','DialogCard','DlgSwitch','DlgSwitchText','DlgNote','InfoBar','InfoIcon','InfoText','InfoClose','AccountList','AddBtn',
+               'SyncIcon','SyncTitle','SyncText','SyncProgress','SyncAllBtn','CheckBtn','SyncSplit', 'SyncMoreBtn','OpenCopyPage','UndoCard','UndoBtn',
+               'DeletedCard','DeletedTitle','DeletedBtn','DeletedPage','DeletedBack','DeletedList','DeletedEmpty','DeletedDone',
+               'ClaudeDot','ClaudeState','ClaudeBtn',
+               'SyncPage','SyncBack','SyncList','SyncEmpty','SyncSelectAll','SyncCancel','SyncGo',
+               'CopyPage','CopyBack','FromChips','ToChips','CopySummary','CopyList','CopyEmpty','CopySelectAll','CopyCancel','CopyGo',
+               'Busy','BusyTitle','BusyText','DialogLayer','DlgTitle','DlgText','DlgInput','DlgButtons','DlgPrimary','DlgSecondary') {
+    $ui[$n] = $script:Win.FindName($n)
+}
+$script:Win.Height = [Math]::Min($script:Win.Height, [Math]::Max($script:Win.MinHeight, [System.Windows.SystemParameters]::WorkArea.Height - 24))   # fits small screens
+$BrushConv = New-Object System.Windows.Media.BrushConverter
+function Get-Brush([string]$Hex) { return $BrushConv.ConvertFrom($Hex) }
+
+# Row template for the chat lists: a whole row is one check box.
+$ChatRowTemplate = [Windows.Markup.XamlReader]::Parse(@'
+<DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+  <CheckBox IsChecked="{Binding Ticked, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Padding="16,10">
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*"/>
+        <ColumnDefinition Width="Auto"/>
+      </Grid.ColumnDefinitions>
+      <StackPanel>
+        <TextBlock Text="{Binding Title}" FontSize="14" Foreground="#1B1B1B" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}"/>
+        <TextBlock Text="{Binding Detail}" FontSize="12" Foreground="#5F5F5F" Margin="0,1,0,0" TextTrimming="CharacterEllipsis"/>
+      </StackPanel>
+      <TextBlock Grid.Column="1" Text="{Binding When}" FontSize="12" Foreground="#5F5F5F" Margin="12,0,0,0" VerticalAlignment="Center"/>
+    </Grid>
+  </CheckBox>
+</DataTemplate>
+'@)
+$checkStyle = $script:Win.FindResource('Check')
+foreach ($list in $ui.SyncList, $ui.CopyList) {
+    $list.ItemTemplate = $ChatRowTemplate
+    $list.Resources.Add([System.Windows.Controls.CheckBox], $checkStyle)
+}
+
+$script:State = $null
+$script:Names = Read-AccountNames
+$script:Job = $null
+$script:LastSignedIn = '?'
+$script:LastRunning = $null
+$script:SyncRows = @()
+$script:CopyRows = @()
+$script:CopyFrom = $null
+$script:CopyTo = $null
+$script:TestAnswer = $null      # tests only: answers dialogs instead of showing them
+$script:Settings = Read-AppSettings
+$script:BusyOn = $false         # the "working" overlay is up
+$script:Closed = $false
+$script:LastCheck = Get-Date
+$script:OpeningUntil = $null    # Claude was just started: say so until it shows up
+
+# ---------------------------------------------------------------------------
+# Motion: short fades and slides. Off when Windows' animation effects are off,
+# and for the test renders.
+# ---------------------------------------------------------------------------
+$script:Motion = [bool]([System.Windows.SystemParameters]::ClientAreaAnimation) -and -not $RenderTo
+
+function New-Anim([double]$To, [int]$Ms, $From = $null) {
+    $a = New-Object System.Windows.Media.Animation.DoubleAnimation
+    if ($null -ne $From) { $a.From = [double]$From }
+    $a.To = $To
+    $a.Duration = New-Object System.Windows.Duration ([TimeSpan]::FromMilliseconds($Ms))
+    $ease = New-Object System.Windows.Media.Animation.CubicEase
+    $ease.EasingMode = 'EaseOut'
+    $a.EasingFunction = $ease
+    return $a
+}
+$OpacityProp = [System.Windows.UIElement]::OpacityProperty
+$VisibilityProp = [System.Windows.UIElement]::VisibilityProperty
+
+# Shows $El, fading it in; $Card (optional) grows into place.
+function Show-Layer($El, $Card) {
+    $fresh = ($El.Visibility -ne 'Visible')
+    $El.BeginAnimation($VisibilityProp, $null)
+    $El.Visibility = 'Visible'
+    $El.IsHitTestVisible = $true
+    if (-not $script:Motion) { return }
+    if ($fresh) { $El.BeginAnimation($OpacityProp, (New-Anim 1 150 0)) } else { $El.BeginAnimation($OpacityProp, (New-Anim 1 120)) }
+    if ($Card -and $fresh) {
+        $scale = New-Object System.Windows.Media.ScaleTransform
+        $Card.RenderTransformOrigin = '0.5,0.5'
+        $Card.RenderTransform = $scale
+        foreach ($p in [System.Windows.Media.ScaleTransform]::ScaleXProperty, [System.Windows.Media.ScaleTransform]::ScaleYProperty) {
+            $scale.BeginAnimation($p, (New-Anim 1 200 1.05))
+        }
+    }
+}
+
+# Hides $El, fading it out. It counts as hidden (and can't be clicked) at once.
+function Hide-Layer($El) {
+    if ($El.Visibility -ne 'Visible') { return }
+    $El.IsHitTestVisible = $false
+    $El.Visibility = 'Collapsed'
+    if (-not $script:Motion) { return }
+    # Keep it on screen just long enough to fade.
+    $keep = New-Object System.Windows.Media.Animation.ObjectAnimationUsingKeyFrames
+    $keep.Duration = New-Object System.Windows.Duration ([TimeSpan]::FromMilliseconds(110))
+    $keep.FillBehavior = 'Stop'
+    [void]$keep.KeyFrames.Add((New-Object System.Windows.Media.Animation.DiscreteObjectKeyFrame ([System.Windows.Visibility]::Visible, [System.Windows.Media.Animation.KeyTime]::FromTimeSpan([TimeSpan]::Zero))))
+    $El.BeginAnimation($VisibilityProp, $keep)
+    $El.BeginAnimation($OpacityProp, (New-Anim 0 100))
+}
+
+# Fades $El in while it slides into place from $X, $Y.
+function Start-SlideIn($El, [double]$X, [double]$Y) {
+    if (-not $script:Motion) { return }
+    $move = New-Object System.Windows.Media.TranslateTransform
+    $El.RenderTransform = $move
+    if ($X) { $move.BeginAnimation([System.Windows.Media.TranslateTransform]::XProperty, (New-Anim 0 200 $X)) }
+    if ($Y) { $move.BeginAnimation([System.Windows.Media.TranslateTransform]::YProperty, (New-Anim 0 200 $Y)) }
+    $El.BeginAnimation($OpacityProp, (New-Anim 1 160 0))
+}
+
+# The cover: chats fly from one account to the other and back while the burst
+# turns a little. Then everything rests, so nothing moves while you read.
+$script:CoverUntil = [DateTime]::MinValue
+function Start-Cover {
+    if (-not $script:Motion -or $script:Closed -or (Get-Date) -lt $script:CoverUntil) { return }
+    $script:CoverUntil = (Get-Date).AddSeconds(12)
+    $turn = New-Object System.Windows.Media.Animation.DoubleAnimation
+    $turn.By = 80
+    $turn.Duration = New-Object System.Windows.Duration ([TimeSpan]::FromSeconds(12))
+    $turn.EasingFunction = New-Object System.Windows.Media.Animation.SineEase -Property @{ EasingMode = 'EaseInOut' }
+    $ui.SunTurn.BeginAnimation([System.Windows.Media.RotateTransform]::AngleProperty, $turn)
+    $ui.Cover.Resources['CoverPlay'].Begin($ui.Cover)
+}
+# When the window opens the burst rises first. Until then it waits below.
+if ($script:Motion) {
+    $ui.SunMove.Y = 100; $ui.LeftMove.Y = 90; $ui.RightMove.Y = 90; $ui.BubbleA.Opacity = 0
+    $script:CoverUntil = [DateTime]::MaxValue
+    $ui.Cover.Resources['CoverRise'].Add_Completed({ $script:CoverUntil = [DateTime]::MinValue; Start-Cover })
+    $script:Win.Add_ContentRendered({
+        $ui.Cover.Resources['CoverRise'].Begin($ui.Cover)
+        $ui.SunMove.Y = 0; $ui.LeftMove.Y = 0; $ui.RightMove.Y = 0; $ui.BubbleA.Opacity = 1
+    })
+    $ui.Cover.Add_MouseEnter({ Start-Cover })
+}
+
+# ---------------------------------------------------------------------------
+# Dialogs (in the window, like Windows 11's own)
+# ---------------------------------------------------------------------------
+function Set-DialogContent([string]$Title, [string]$Text, [string]$Primary, [string]$Secondary, $InputText, [switch]$Danger, $Switch = $null, [string]$Note) {
+    $ui.DlgTitle.Text = $Title
+    $ui.DlgText.Text = $Text
+    $ui.DlgText.Visibility = $(if ($Text) { 'Visible' } else { 'Collapsed' })
+    $ui.DlgPrimary.Content = $Primary
+    if ($Danger) { $ui.DlgPrimary.Background = Get-Brush '#C42B1C' }
+    else { $ui.DlgPrimary.ClearValue([System.Windows.Controls.Control]::BackgroundProperty) }
+    if ($Secondary) { $ui.DlgSecondary.Content = $Secondary; $ui.DlgSecondary.Visibility = 'Visible'; $ui.DlgButtons.Columns = 2 }
+    else { $ui.DlgSecondary.Visibility = 'Collapsed'; $ui.DlgButtons.Columns = 1 }
+    if ($null -ne $InputText) { $ui.DlgInput.Text = $InputText; $ui.DlgInput.Visibility = 'Visible' }
+    else { $ui.DlgInput.Visibility = 'Collapsed' }
+    if ($null -ne $Switch) { $ui.DlgSwitch.IsChecked = [bool]$Switch; $ui.DlgSwitch.Visibility = 'Visible'; Update-DialogSwitch }
+    else { $ui.DlgSwitch.Visibility = 'Collapsed' }
+    $ui.DlgNote.Text = $Note
+    $ui.DlgNote.Visibility = $(if ($Note) { 'Visible' } else { 'Collapsed' })
+    Show-Layer $ui.DialogLayer $ui.DialogCard
+}
+
+# What the sync switch in the dialog means, as it's set now.
+function Update-DialogSwitch {
+    $ui.DlgSwitchText.Text = $(if ($ui.DlgSwitch.IsChecked) { 'Every account gets every chat, with every message' }
+                               else { "Your newest messages here won't show in the other account until you sync" })
+}
+$ui.DlgSwitch.Add_Click({ Update-DialogSwitch })
+
+# Returns @{ Ok; Text; Switch }. $Switch: $null for no sync switch, else how it starts.
+function Show-Dialog {
+    param([string]$Title, [string]$Text, [string]$Primary = 'OK', [string]$Secondary, $InputText = $null, [switch]$Danger, $Switch = $null, [string]$Note)
+    if ($script:TestAnswer) { return (& $script:TestAnswer $Title $Text $InputText $Switch) }
+    if ($script:Closed -or $script:DlgFrame) { return [pscustomobject]@{ Ok = $false; Text = ''; Switch = [bool]$Switch } }
+    $focusBefore = [System.Windows.Input.Keyboard]::FocusedElement
+    Set-DialogContent $Title $Text $Primary $Secondary $InputText -Danger:$Danger -Switch $Switch -Note $Note
+    $script:DlgResult = $null
+    $script:DlgFrame = New-Object System.Windows.Threading.DispatcherFrame
+    $null = $script:Win.Dispatcher.BeginInvoke('Input', [Action]{
+        if ($ui.DlgInput.Visibility -eq 'Visible') { [void]$ui.DlgInput.Focus(); $ui.DlgInput.SelectAll() }
+        else { [void]$ui.DlgPrimary.Focus() }
+    })
+    [System.Windows.Threading.Dispatcher]::PushFrame($script:DlgFrame)
+    $script:DlgFrame = $null
+    Hide-Layer $ui.DialogLayer
+    if (-not $script:Closed -and $focusBefore -is [System.Windows.UIElement]) { [void]$focusBefore.Focus() }
+    return [pscustomobject]@{ Ok = ($script:DlgResult -eq 'primary'); Text = $ui.DlgInput.Text; Switch = [bool]$ui.DlgSwitch.IsChecked }
+}
+
+function Close-Dialog([string]$Result) {
+    if (-not $script:DlgFrame) { return }
+    $script:DlgResult = $Result
+    $script:DlgFrame.Continue = $false
+}
+$ui.DlgPrimary.Add_Click({ Close-Dialog 'primary' })
+$ui.DlgSecondary.Add_Click({ Close-Dialog 'secondary' })
+$script:Win.Add_PreviewKeyDown({
+    param($s, $e)
+    if ($script:DlgFrame) {
+        if ($e.Key -eq 'Escape') { Close-Dialog 'secondary'; $e.Handled = $true }
+        elseif ($e.Key -eq 'Return') {
+            # Enter confirms, unless Cancel is what's focused. A key still held
+            # down from opening the dialog doesn't count.
+            if (-not $e.IsRepeat) { Close-Dialog $(if ($ui.DlgSecondary.IsKeyboardFocused) { 'secondary' } else { 'primary' }) }
+            $e.Handled = $true
+        }
+    } elseif ($script:BusyOn) {
+        if ($e.Key -ne 'System') { $e.Handled = $true }   # nothing behind the overlay reacts to keys (Alt+F4 still works)
+    } elseif ($e.Key -eq 'Escape' -and $ui.HomePage.Visibility -ne 'Visible') {
+        Show-Page 'home'; $e.Handled = $true
+    }
+})
+
+function Show-Error([string]$Title, [string]$Text) { [void](Show-Dialog -Title $Title -Text $Text -Primary 'OK') }
+
+# Result line at the top of the home page.
+function Show-Info([string]$Text, [string]$Kind = 'success') {
+    if (-not $Text) { $ui.InfoBar.Visibility = 'Collapsed'; return }
+    if ($Kind -eq 'success') {
+        $ui.InfoBar.Background = Get-Brush '#DFF6DD'; $ui.InfoBar.BorderBrush = Get-Brush '#C6E7C2'
+        $ui.InfoIcon.Text = [string][char]0xE930; $ui.InfoIcon.Foreground = Get-Brush '#0F7B0F'
+    } else {
+        $ui.InfoBar.Background = Get-Brush '#FFF4CE'; $ui.InfoBar.BorderBrush = Get-Brush '#F2E2A8'
+        $ui.InfoIcon.Text = [string][char]0xE7BA; $ui.InfoIcon.Foreground = Get-Brush '#9D5D00'
+    }
+    $ui.InfoText.Text = $Text
+    $ui.InfoBar.Visibility = 'Visible'
+    if ($Kind -eq 'success') { $script:CoverDue = $true }   # the cover plays once the overlay is gone
+    $ui.HomeScroll.ScrollToTop()     # it's at the top: make sure it's seen
+    Start-SlideIn $ui.InfoBar 0 -8
+}
+$ui.InfoClose.Add_Click({ Show-Info $null })
+
+function Show-Page([string]$Name) {
+    $page = @{ home = $ui.HomePage; sync = $ui.SyncPage; copy = $ui.CopyPage; deleted = $ui.DeletedPage }[$Name]
+    if ($page.Visibility -ne 'Visible') { Start-SlideIn $page $(if ($Name -eq 'home') { -24 } else { 24 }) 0 }
+    $ui.HomePage.Visibility = $(if ($Name -eq 'home') { 'Visible' } else { 'Collapsed' })
+    $ui.SyncPage.Visibility = $(if ($Name -eq 'sync') { 'Visible' } else { 'Collapsed' })
+    $ui.CopyPage.Visibility = $(if ($Name -eq 'copy') { 'Visible' } else { 'Collapsed' })
+    $ui.DeletedPage.Visibility = $(if ($Name -eq 'deleted') { 'Visible' } else { 'Collapsed' })
+}
+
+# ---------------------------------------------------------------------------
+# Background work runs in a separate hidden process. (In this one, .NET's
+# memory clean-up pauses every thread, the window's included, so a sync made
+# the progress bar stutter.)
+# ---------------------------------------------------------------------------
+$script:WorkerPath = Join-Path $PSScriptRoot 'ClaudeAccountsWorker.ps1'
+$script:Inbox = Join-Path $env:TEMP ('ClaudeAccounts\' + $PID)
+$script:WorkerProc = $null
+
+function Set-Busy([string]$Title, [string]$Text) {
+    $ui.BusyTitle.Text = $Title
+    $ui.BusyText.Text = $Text
+    $script:BusyOn = $true
+    Show-Layer $ui.Busy $ui.BusyCard
+}
+function Clear-Busy {
+    $script:BusyOn = $false; Hide-Layer $ui.Busy
+    if ($script:CoverDue) { $script:CoverDue = $false; Start-Cover }
+}
+
+# $true while something is being changed. (A quiet background check doesn't
+# count: work started meanwhile waits for it, see Start-Work.)
+function Test-Working { return ($script:BusyOn -or ($script:Job -and -not $script:Job.Quiet)) }
+
+# Lets a quiet background check finish, showing that something is happening.
+function Wait-QuietJob([string]$Title) {
+    Set-Busy $Title 'Finishing the chat check...'
+    $script:CheckFrame = New-Object System.Windows.Threading.DispatcherFrame
+    $tm = New-Object System.Windows.Threading.DispatcherTimer
+    $tm.Interval = [TimeSpan]::FromMilliseconds(60)
+    $tm.Add_Tick({ Update-Job; if (-not $script:Job) { $script:CheckFrame.Continue = $false } })
+    $tm.Start()
+    [System.Windows.Threading.Dispatcher]::PushFrame($script:CheckFrame)
+    $tm.Stop()
+    $script:CheckFrame = $null
+    Clear-Busy
+}
+
+# $Quiet: no overlay (for the background check when the window opens).
+function Start-Work([string]$Title, [scriptblock]$Work, $Arg, [scriptblock]$Done, [switch]$Quiet) {
+    if ($script:Closed) { return }
+    if ($script:Job) {
+        if ($Quiet -or -not $script:Job.Quiet) { return }
+        Wait-QuietJob $Title
+    }
+    if (-not $Quiet) { Set-Busy $Title 'Starting...' }
+    try {
+        $proc = Start-Worker
+        $dir = Join-Path $script:Inbox ([guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $dir -Force | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $dir 'job.ps1'), $Work.ToString(), (New-Object System.Text.UTF8Encoding $false))
+        if ($null -ne $Arg) { $Arg | Export-Clixml -LiteralPath (Join-Path $dir 'arg.xml') -Depth 12 }
+        [System.IO.File]::WriteAllText((Join-Path $dir 'ready'), '')
+    } catch {
+        # Couldn't even start (say, the disk is full): don't leave the overlay up.
+        Clear-Busy
+        Show-Error "Couldn't start" $_.Exception.Message
+        return
+    }
+    $script:Job = @{ Proc = $proc; Dir = $dir; Seen = 0; Done = $Done; Quiet = [bool]$Quiet }
+}
+
+# The worker process: started once and kept running (it ends with the window).
+function Start-Worker {
+    $p = $script:WorkerProc
+    if ($p -and -not $p.HasExited) { return $p }
+    if (-not (Test-Path -LiteralPath $script:Inbox)) { New-Item -ItemType Directory -Path $script:Inbox -Force | Out-Null }
+    $si = New-Object System.Diagnostics.ProcessStartInfo
+    $psExe = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    if ($PSHOME -and (Test-Path -LiteralPath (Join-Path $PSHOME 'powershell.exe'))) { $psExe = Join-Path $PSHOME 'powershell.exe' }
+    $si.FileName = $psExe
+    $si.Arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{0}" -Inbox "{1}" -Root "{2}" -Parent {3}' -f $script:WorkerPath, $script:Inbox, $script:Root, $PID
+    $si.UseShellExecute = $false
+    $si.CreateNoWindow = $true
+    $si.WindowStyle = 'Hidden'
+    $script:WorkerProc = [System.Diagnostics.Process]::Start($si)
+    return $script:WorkerProc
+}
+
+function Stop-Worker {
+    $p = $script:WorkerProc
+    $script:WorkerProc = $null
+    if ($p) { try { if (-not $p.HasExited) { $p.Kill(); [void]$p.WaitForExit(3000) } } catch { } }
+    Remove-Item -LiteralPath $script:Inbox -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+function Update-Job {
+    $job = $script:Job
+    if (-not $job) { return }
+    # New progress lines.
+    $progress = Join-Path $job.Dir 'progress.txt'
+    if (Test-Path -LiteralPath $progress) {
+        $lines = @()
+        try {
+            $fs = New-Object System.IO.FileStream ($progress, 'Open', 'Read', 'ReadWrite')
+            $sr = New-Object System.IO.StreamReader ($fs, [System.Text.Encoding]::UTF8)
+            $lines = @($sr.ReadToEnd() -split "`n" | Where-Object { $_ })
+            $sr.Close()
+        } catch { }
+        if ($lines.Count -gt $job.Seen) {
+            $msg = $lines[$lines.Count - 1]
+            $job.Seen = $lines.Count
+            $ui.BusyText.Text = $msg
+            if (-not $script:State) { $ui.SyncText.Text = $msg }   # first check: progress on the chats card
+        }
+    }
+    $resultPath = Join-Path $job.Dir 'result.xml'
+    $finished = Test-Path -LiteralPath $resultPath
+    if (-not $finished -and -not $job.Proc.HasExited) { return }
+    $result = $null; $err = $null
+    if ($finished) {
+        try {
+            $outcome = Import-Clixml -LiteralPath $resultPath
+            $result = $outcome.Result; $err = $outcome.Error
+        } catch {
+            # Something else (a virus scanner, say) can hold a new file for a
+            # moment: look again on the next ticks before giving up.
+            $job.Tries = [int]$job.Tries + 1
+            if ($job.Tries -lt 20) { return }
+            $err = "Couldn't read the result: $($_.Exception.Message)"
+        }
+    } else {
+        $err = 'The background work stopped unexpectedly. Try again.'
+    }
+    $script:Job = $null
+    Remove-Item -LiteralPath $job.Dir -Recurse -Force -ErrorAction SilentlyContinue
+    if (-not $job.Quiet) { Clear-Busy }
+    try { & $job.Done $result $err } catch { Show-Error 'Something went wrong' $_.Exception.Message }
+}
+
+
+# Jobs run in the worker. $q takes progress lines; $a is the argument.
+$JobLoad = {
+    param($q, $a)
+    $q.Enqueue('Reading each account''s chat list...')
+    Update-TranscriptIndex
+    $accounts = Read-ClaudeAccounts
+    $q.Enqueue('Comparing chats across accounts...')
+    $rows = Get-ChatOverview $accounts
+    [pscustomobject]@{
+        Accounts = @($accounts | ForEach-Object { [pscustomobject]@{ Id = $_.Name; Chats = $_.Chats } })
+        Rows     = $rows
+        CanUndo  = (Test-CanUndoSync)
+    }
+}
+
+# $a: From / To (an account id, or $null for all), Keys (chat keys, or $null for all), Reopen
+$JobSync = {
+    param($q, $a)
+  try {
+    Update-TranscriptIndex
+    $q.Enqueue('Comparing chats...')
+    $accounts = Read-ClaudeAccounts
+    $from = $accounts; $to = $accounts
+    if ($a.From) { $from = @($accounts | Where-Object { $_.Name -eq $a.From }) }
+    if ($a.To) { $to = @($accounts | Where-Object { $_.Name -eq $a.To }) }
+    $script:skippedMissing = 0
+    $plan = Build-Plan $from $to $a.Decide
+    if ($a.Keys) {
+        $want = @{}
+        foreach ($k in $a.Keys) { $want[$k] = 1 }
+        $plan = @($plan | Where-Object { $want.ContainsKey($_.Key) })
+    }
+    $q.Enqueue('Updating your accounts...')
+    $say = { param($m, $c) $q.Enqueue($m) }.GetNewClosure()
+    $held = $(if ($a.Keys) { 0 } else { [int]$script:skippedDeleted })
+    $r = Invoke-SyncPlan $plan $say
+    $r | Add-Member -NotePropertyName HeldDeleted -NotePropertyValue $held -Force
+    $r
+  } finally {
+    # Also after a failure: Claude was open, so it comes back.
+    if ($a.Reopen) { $q.Enqueue('Opening Claude again...'); try { Start-ClaudeDesktop } catch { } }
+  }
+}
+
+$JobUndo = {
+    param($q, $a)
+    $q.Enqueue('Putting things back...')
+    $say = { param($m, $c) $q.Enqueue($m) }.GetNewClosure()
+    try { Invoke-SyncUndo $say }
+    finally { if ($a.Reopen) { $q.Enqueue('Opening Claude again...'); try { Start-ClaudeDesktop } catch { } } }
+}
+
+# $a: Mode ('switch' or 'add'), Target, Sync ($true to sync chats first), Reopen
+$JobSwitch = {
+    param($q, $a)
+    $r = [pscustomobject]@{ Sync = $null; HeldDeleted = 0; OpenError = $null }
+    try {
+        if ($a.Sync) {
+            $q.Enqueue('Syncing chats first, so nothing is left behind...')
+            Update-TranscriptIndex
+            $accounts = Read-ClaudeAccounts
+            $script:skippedMissing = 0
+            $plan = Build-Plan $accounts $accounts
+            $say = { param($m, $c) $q.Enqueue($m) }.GetNewClosure()
+            $r.HeldDeleted = [int]$script:skippedDeleted
+            $r.Sync = Invoke-SyncPlan $plan $say
+        }
+        if ($a.Mode -eq 'add') {
+            $q.Enqueue('Saving the current sign-in...')
+            Clear-ClaudeLogin
+        } else {
+            $q.Enqueue('Switching sign-in...')
+            Switch-ClaudeLogin $a.Target
+        }
+    } catch {
+        # The switch didn't happen; if Claude was open, open it again.
+        if ($a.Reopen) { try { Start-ClaudeDesktop } catch { } }
+        throw
+    }
+    $q.Enqueue('Opening Claude...')
+    try { Start-ClaudeDesktop } catch { $r.OpenError = $_.Exception.Message }
+    $r
+}
+
+# Finding and starting Claude takes a second or so: not on the window's thread.
+$JobOpen = { param($q, $a) Start-ClaudeDesktop }
+
+# ---------------------------------------------------------------------------
+# Accounts
+# ---------------------------------------------------------------------------
+function Get-Name([string]$Id) {
+    if ($script:Names.ContainsKey($Id) -and $script:Names[$Id]) { return $script:Names[$Id] }
+    return $null
+}
+
+function Get-ShortName([string]$Id) {
+    $n = Get-Name $Id
+    if ($n) { return $n }
+    if (-not $Id) { return 'this account' }
+    return ('Account ' + $Id.Substring(0, [Math]::Min(8, $Id.Length)))
+}
+
+function Format-Count([int]$N, [string]$One, [string]$Many) {
+    if ($N -eq 1) { return "1 $One" }
+    return "$N $Many"
+}
+
+function Get-KnownAccountIds {
+    $ids = New-Object System.Collections.Generic.List[string]
+    if ($script:State) { foreach ($a in $script:State.Accounts) { $ids.Add($a.Id) } }
+    foreach ($k in (Get-SavedLogins).Keys) { if (-not $ids.Contains($k)) { $ids.Add($k) } }
+    if ($script:LastSignedIn -and $script:LastSignedIn -ne '?' -and -not $ids.Contains($script:LastSignedIn)) { $ids.Add($script:LastSignedIn) }
+    return ,$ids
+}
+
+function Update-Accounts {
+    # If Claude is writing its settings right now they can't be read: keep what was known.
+    $signedIn = $(if ($script:LastSignedIn -ne '?') { $script:LastSignedIn })
+    try { $signedIn = Get-SignedInAccountId } catch { }
+    $script:LastSignedIn = $signedIn
+    $saved = Get-SavedLogins
+    $chats = @{}
+    if ($script:State) { foreach ($a in $script:State.Accounts) { $chats[$a.Id] = $a.Chats } }
+
+    $items = @()
+    foreach ($id in (Get-KnownAccountIds)) {
+        $here = ($id -eq $signedIn)
+        $isSaved = $saved.ContainsKey($id)
+        $count = 0; if ($chats.ContainsKey($id)) { $count = $chats[$id] }
+        $sub = Format-Count $count 'chat' 'chats'
+        if ($script:State -and -not $chats.ContainsKey($id)) { $sub = 'Open its Code tab in Claude once, so chats can sync' }
+        if (-not $here -and -not $isSaved) { $sub = "Not set up yet $Dot $sub" }
+        $name = Get-ShortName $id
+        $items += [pscustomobject]@{
+            Id      = $id
+            Name    = $name
+            Sub     = $sub
+            Here    = $here
+            Saved   = $isSaved
+            Action  = $(if ($isSaved) { 'Switch' } else { 'Set up' })
+            GoTip   = $(if ($isSaved) { "Open Claude signed in to $name" } else { "Sign in to $name once in Claude" })
+            # Until the first check finishes the chat counts aren't known: show a placeholder.
+            SubVis  = $(if ($script:State) { 'Visible' } else { 'Collapsed' })
+            SkelVis = $(if ($script:State) { 'Collapsed' } else { 'Visible' })
+            HereVis = $(if ($here) { 'Visible' } else { 'Collapsed' })
+            GoVis   = $(if ($here) { 'Collapsed' } else { 'Visible' })
+            Sort    = ('{0}{1}{2}{3}' -f [int](-not $here), [int](-not $isSaved), [int](-not (Get-Name $id)), $name)
+        }
+    }
+    $ui.AccountList.ItemsSource = @($items | Sort-Object Sort)
+}
+
+# ---------------------------------------------------------------------------
+# Chats
+# ---------------------------------------------------------------------------
+function Format-When([double]$Ms) {
+    if ($Ms -le 0) { return '' }
+    $t = [DateTimeOffset]::FromUnixTimeMilliseconds([long]$Ms).LocalDateTime
+    $span = (Get-Date) - $t
+    if ($span.TotalMinutes -lt 1) { return 'Just now' }
+    if ($span.TotalHours -lt 1) { return ('{0} min ago' -f [int][Math]::Floor($span.TotalMinutes)) }
+    if ($t.Date -eq (Get-Date).Date) { return $t.ToString('HH:mm') }
+    if ($t.Date -eq (Get-Date).Date.AddDays(-1)) { return 'Yesterday' }
+    if ($span.TotalDays -lt 7) { return $t.ToString('dddd') }
+    return $t.ToString('d MMM')
+}
+
+function Join-Names([string[]]$Names) {
+    if ($Names.Count -le 1) { return ($Names -join '') }
+    return (($Names[0..($Names.Count - 2)] -join ', ') + ' and ' + $Names[-1])
+}
+
+function Test-Differs($Row) {
+    foreach ($v in $Row.Status.Values) { if ($v -in 'behind', 'missing', 'split') { return $true } }
+    return $false
+}
+
+function Test-DeletedSomewhere($Row) { return ($Row.Status.Values -contains 'deleted') }
+
+function Get-DeletedDetail($Row) {
+    $parts = @()
+    foreach ($id in ($Row.DeletedAt.Keys | Sort-Object { Get-ShortName $_ })) {
+        $t = [DateTimeOffset]::FromUnixTimeMilliseconds([long]$Row.DeletedAt[$id]).LocalDateTime
+        $parts += "Deleted in $(Get-ShortName $id) on $($t.ToString('d MMM'))"
+    }
+    $still = @($Row.Status.Keys | Where-Object { $Row.Status[$_] -in 'ok', 'behind', 'split', 'stuck' } | ForEach-Object { Get-ShortName $_ } | Sort-Object)
+    if ($still.Count) { $parts += "Still in $(Join-Names $still)" }
+    return ($parts -join "  $Dot  ")
+}
+
+# One line saying how a chat differs between accounts.
+function Get-ChatDetail($Row) {
+    $behind = @(); $missing = @(); $split = @()
+    foreach ($id in $Row.Status.Keys) {
+        switch ($Row.Status[$id]) {
+            'behind'  { $behind += (Get-ShortName $id) }
+            'missing' { $missing += (Get-ShortName $id) }
+            'split'   { $split += (Get-ShortName $id) }
+        }
+    }
+    $parts = @()
+    if ($split.Count) { $parts += "Continued separately in $(Join-Names ($split | Sort-Object))" }
+    if ($behind.Count) { $parts += "Out of date in $(Join-Names ($behind | Sort-Object))" }
+    if ($missing.Count -gt 2) { $parts += "Not in $($missing.Count) accounts" }
+    elseif ($missing.Count) { $parts += "Not in $(Join-Names ($missing | Sort-Object))" }
+    if ($Row.DeletedAt.Count) { $parts += "Stays out of $(Join-Names @($Row.DeletedAt.Keys | ForEach-Object { Get-ShortName $_ } | Sort-Object)), deleted there" }
+    return ($parts -join "  $Dot  ")
+}
+
+function Update-Home {
+    $s = $script:State
+    $ui.UndoCard.Visibility = $(if ($s -and $s.CanUndo) { 'Visible' } else { 'Collapsed' })
+    # Pages that need the chat list open once it's known.
+    $ui.SyncProgress.Visibility = $(if ($s) { 'Collapsed' } else { 'Visible' })
+    $ui.OpenCopyPage.IsEnabled = [bool]$s
+    if (-not $s) { return }
+    $nd = @($s.Rows | Where-Object { Test-DeletedSomewhere $_ }).Count
+    $ui.DeletedCard.Visibility = $(if ($nd) { 'Visible' } else { 'Collapsed' })
+    $ui.DeletedTitle.Text = $(if ($nd -eq 1) { '1 chat was deleted in one account but is still in another' } else { "$nd chats were deleted in one account but are still in another" })
+    $n = @($s.Rows | Where-Object { Test-Differs $_ }).Count
+    $total = @($s.Rows).Count
+    if ($n -gt 0) {
+        $ui.SyncIcon.Text = [string][char]0xE895
+        $ui.SyncIcon.Foreground = Get-Brush '#1B1B1B'
+        $ui.SyncTitle.Text = $(if ($n -eq 1) { '1 chat is different between accounts' } else { "$n chats are different between accounts" })
+        $ui.SyncText.Text = 'Sync all gives every account every chat, with every message. Nothing is deleted.'
+        $ui.SyncSplit.Visibility = 'Visible'; $ui.CheckBtn.Visibility = 'Collapsed'
+    } else {
+        $ui.SyncIcon.Text = [string][char]0xE930
+        $ui.SyncIcon.Foreground = Get-Brush '#0F7B0F'
+        $ui.SyncTitle.Text = 'Every account has the same chats'
+        $ui.SyncText.Text = "$(Format-Count $total 'chat' 'chats'), all up to date. Checked at $((Get-Date).ToString('HH:mm'))."
+        $ui.SyncSplit.Visibility = 'Collapsed'; $ui.CheckBtn.Visibility = 'Visible'
+    }
+    # Split chats that can't be joined: don't claim they're the same everywhere.
+    $stuck = @($s.Rows | Where-Object { $_.Status.Values -contains 'stuck' }).Count
+    if (($stuck -or $nd) -and $n -eq 0) { $ui.SyncTitle.Text = 'Everything that can be synced is synced' }
+    if ($stuck) {
+        $ui.SyncText.Text += " $(Format-Count $stuck 'chat' 'chats') went on separately in two accounts and can't be joined; each account keeps its own messages."
+    }
+}
+
+# --- Sync specific chats page ---
+function Update-SyncPage {
+    $rows = @()
+    foreach ($r in $script:State.Rows) {
+        if (-not (Test-Differs $r)) { continue }
+        $rows += [pscustomobject]@{ Key = $r.Key; Ticked = $false; Title = $r.Title; Detail = (Get-ChatDetail $r); When = (Format-When $r.Progress) }
+    }
+    $script:SyncRows = $rows
+    $ui.SyncList.ItemsSource = $rows
+    $ui.SyncEmpty.Visibility = $(if ($rows.Count -eq 0) { 'Visible' } else { 'Collapsed' })
+    Update-SyncButtons
+}
+
+function Update-SyncButtons {
+    $n = @($script:SyncRows | Where-Object { $_.Ticked }).Count
+    $ui.SyncGo.Content = $(if ($n -gt 0) { "Sync $(Format-Count $n 'chat' 'chats')" } else { 'Sync' })
+    $ui.SyncGo.IsEnabled = ($n -gt 0)
+    $all = ($script:SyncRows.Count -gt 0 -and $n -eq $script:SyncRows.Count)
+    $ui.SyncSelectAll.Content = $(if ($all) { 'Clear selection' } else { 'Select all' })
+    $ui.SyncSelectAll.Visibility = $(if ($script:SyncRows.Count) { 'Visible' } else { 'Collapsed' })
+}
+
+# --- Deleted-in-some-accounts page ---
+function Update-DeletedPage {
+    $rows = @()
+    foreach ($r in $script:State.Rows) {
+        if (-not (Test-DeletedSomewhere $r)) { continue }
+        $rows += [pscustomobject]@{ Key = $r.Key; Title = $r.Title; Detail = (Get-DeletedDetail $r); Row = $r }
+    }
+    $ui.DeletedList.ItemsSource = $rows
+    $ui.DeletedEmpty.Visibility = $(if ($rows.Count -eq 0) { 'Visible' } else { 'Collapsed' })
+}
+
+function Invoke-DeletedChoice($Item, [string]$Choice) {
+    $r = $Item.Row
+    $title = $Item.Title
+    if ($title.Length -gt 48) { $title = $title.Substring(0, 46) + '...' }
+    $deletedIn = Join-Names @($r.DeletedAt.Keys | ForEach-Object { Get-ShortName $_ } | Sort-Object)
+    $stillIn = Join-Names @($r.Status.Keys | Where-Object { $r.Status[$_] -in 'ok', 'behind', 'split', 'stuck' } | ForEach-Object { Get-ShortName $_ } | Sort-Object)
+    $decide = @{ $Item.Key = $Choice }
+    if ($Choice -eq 'restore') {
+        Start-Sync $null $null @($Item.Key) "Bring back `"$title`"?" `
+            "It goes back into $deletedIn, with every message, and into any other account that doesn't have it." 'Bring back' -Decide $decide -Back 'deleted'
+    } else {
+        Start-Sync $null $null @($Item.Key) "Delete `"$title`" everywhere?" `
+            "It comes off the chat list in $stillIn too, the same as deleting it in Claude. Its conversation file stays on this PC, and Undo last sync can bring it back." `
+            'Delete everywhere' -Decide $decide -Danger -Back 'deleted'
+    }
+}
+
+# --- Copy page ---
+function New-Chips($Panel, [string]$Group, [string]$Selected) {
+    $Panel.Children.Clear()
+    $chipStyle = $script:Win.FindResource('Chip')
+    $ids = @($script:State.Accounts | ForEach-Object { $_.Id } | Sort-Object @{ Expression = { $_ -ne $script:LastSignedIn } }, @{ Expression = { -not (Get-Name $_) } }, @{ Expression = { Get-ShortName $_ } })
+    foreach ($id in $ids) {
+        $rb = New-Object System.Windows.Controls.RadioButton
+        $rb.Style = $chipStyle
+        $rb.GroupName = $Group
+        $rb.Content = Get-ShortName $id
+        $rb.Tag = $id
+        if ($id -eq $Selected) { $rb.IsChecked = $true }
+        $rb.Add_Checked({ param($s, $e) Set-CopyPick $s.GroupName $s.Tag })
+        [void]$Panel.Children.Add($rb)
+    }
+}
+
+function Set-CopyPick([string]$Group, [string]$Id) {
+    if ($script:SettingChips) { return }
+    # Picking the account that's on the other side swaps the two.
+    if ($Group -eq 'from') {
+        if ($Id -eq $script:CopyTo) { $script:CopyTo = $script:CopyFrom }
+        $script:CopyFrom = $Id
+    } else {
+        if ($Id -eq $script:CopyFrom) { $script:CopyFrom = $script:CopyTo }
+        $script:CopyTo = $Id
+    }
+    $script:SettingChips = $true
+    foreach ($rb in $ui.FromChips.Children) { $rb.IsChecked = ($rb.Tag -eq $script:CopyFrom) }
+    foreach ($rb in $ui.ToChips.Children) { $rb.IsChecked = ($rb.Tag -eq $script:CopyTo) }
+    $script:SettingChips = $false
+    Update-CopyList
+}
+
+function Open-CopyPage {
+    $ids = @($script:State.Accounts | ForEach-Object { $_.Id })
+    if ($ids.Count -lt 2) { Show-Error 'Only one account so far' 'Copying needs two accounts with Code-tab chats. Add another account first.'; return }
+    if (-not $script:CopyFrom -or $script:CopyFrom -notin $ids) { $script:CopyFrom = $(if ($script:LastSignedIn -in $ids) { $script:LastSignedIn } else { $ids[0] }) }
+    if (-not $script:CopyTo -or $script:CopyTo -notin $ids -or $script:CopyTo -eq $script:CopyFrom) {
+        $script:CopyTo = @($ids | Where-Object { $_ -ne $script:CopyFrom } | Sort-Object @{ Expression = { -not (Get-Name $_) } })[0]
+    }
+    New-Chips $ui.FromChips 'from' $script:CopyFrom
+    New-Chips $ui.ToChips 'to' $script:CopyTo
+    Set-CopyPick 'from' $script:CopyFrom
+    Show-Page 'copy'
+}
+
+function Update-CopyList {
+    $from = $script:CopyFrom; $to = $script:CopyTo
+    $rows = @()
+    if ($from -and $to -and $from -ne $to) {
+        foreach ($r in $script:State.Rows) {
+            $sf = $r.Status[$from]; $st = $r.Status[$to]
+            if (-not $sf -or $sf -in 'missing', 'gone', 'deleted') { continue }
+            if ($st -notin 'missing', 'behind', 'split') { continue }
+            # Both behind a third account: copying only helps if From got further.
+            if ($st -eq 'behind' -and $sf -eq 'behind' -and $r.Reach) {
+                $rf = $r.Reach[$from]; $rt = $r.Reach[$to]
+                if ($rf -and $rt -and ($rf.Leaf -eq $rt.Leaf -or $rf.Progress -le $rt.Progress)) { continue }
+            }
+            $detail = switch ($st) {
+                'missing' { "Not in $(Get-ShortName $to) yet" }
+                'behind'  { "Out of date in $(Get-ShortName $to)" }
+                'split'   { 'Continued separately in both; copying joins them' }
+            }
+            $rows += [pscustomobject]@{ Key = $r.Key; Ticked = $true; Title = $r.Title; Detail = $detail; When = (Format-When $r.Progress) }
+        }
+    }
+    $script:CopyRows = $rows
+    $ui.CopyList.ItemsSource = $rows
+    $fromName = Get-ShortName $from; $toName = Get-ShortName $to
+    if ($rows.Count -eq 0) {
+        $ui.CopyEmpty.Text = "$toName already has every chat from $fromName, up to date."
+        $ui.CopyEmpty.Visibility = 'Visible'
+        $ui.CopySummary.Text = ''
+    } else {
+        $ui.CopyEmpty.Visibility = 'Collapsed'
+        $verb = $(if ($rows.Count -eq 1) { 'is' } else { 'are' })
+        $ui.CopySummary.Text = "$(Format-Count $rows.Count 'chat' 'chats') from $fromName $verb missing or out of date in $toName. Only $toName changes."
+    }
+    Update-CopyButtons
+}
+
+function Update-CopyButtons {
+    $n = @($script:CopyRows | Where-Object { $_.Ticked }).Count
+    $ui.CopyGo.Content = $(if ($n -gt 0) { "Copy $(Format-Count $n 'chat' 'chats')" } else { 'Copy' })
+    $ui.CopyGo.IsEnabled = ($n -gt 0)
+    $all = ($script:CopyRows.Count -gt 0 -and $n -eq $script:CopyRows.Count)
+    $ui.CopySelectAll.Content = $(if ($all) { 'Clear selection' } else { 'Select all' })
+    $ui.CopySelectAll.Visibility = $(if ($script:CopyRows.Count) { 'Visible' } else { 'Collapsed' })
+}
+
+function Set-AllTicked($Rows, $List) {
+    $all = (@($Rows | Where-Object { $_.Ticked }).Count -eq @($Rows).Count)
+    foreach ($r in $Rows) { $r.Ticked = -not $all }
+    $List.Items.Refresh()
+}
+
+# ---------------------------------------------------------------------------
+# Claude Desktop state
+# ---------------------------------------------------------------------------
+function Update-ClaudeState([switch]$Force) {
+    $running = Test-ClaudeDesktopRunning
+    $signedIn = $script:LastSignedIn
+    try { $signedIn = Get-SignedInAccountId } catch { }
+    if ($running -or ($script:OpeningUntil -and (Get-Date) -gt $script:OpeningUntil)) {
+        if ($script:OpeningUntil) { $Force = $true }
+        $script:OpeningUntil = $null
+    }
+    if (-not $Force -and $running -eq $script:LastRunning -and $signedIn -eq $script:LastSignedIn) { return }
+    $script:LastRunning = $running
+    $ui.ClaudeBtn.IsEnabled = -not $script:OpeningUntil
+    if ($running) {
+        $ui.ClaudeDot.Fill = Get-Brush '#0F7B0F'
+        $ui.ClaudeState.Text = 'Claude is open'
+        $ui.ClaudeBtn.Content = 'Quit Claude'
+    } elseif ($script:OpeningUntil) {
+        $ui.ClaudeDot.Fill = Get-Brush '#C27C0E'
+        $ui.ClaudeState.Text = 'Opening Claude...'
+        $ui.ClaudeBtn.Content = 'Open Claude'
+    } else {
+        $ui.ClaudeDot.Fill = Get-Brush '#8A8A8A'
+        $ui.ClaudeState.Text = 'Claude is closed'
+        $ui.ClaudeBtn.Content = 'Open Claude'
+    }
+    if ($signedIn -ne $script:LastSignedIn) { Update-Accounts }
+}
+
+# Claude was just started: the footer says so until it shows up (at most 20 s).
+function Set-Opening {
+    $script:OpeningUntil = (Get-Date).AddSeconds(20)
+    Update-ClaudeState -Force
+}
+
+# Waits up to $Seconds for Claude to close. The window keeps running (and
+# animating) meanwhile: a timer checks every 300 ms; nothing sleeps.
+function Wait-ClaudeExit([int]$Seconds) {
+    if (-not (Test-ClaudeDesktopRunning)) { return $true }
+    $script:WaitUntil = (Get-Date).AddSeconds($Seconds)
+    $script:WaitClosed = $false
+    $script:WaitFrame = New-Object System.Windows.Threading.DispatcherFrame
+    $tm = New-Object System.Windows.Threading.DispatcherTimer
+    $tm.Interval = [TimeSpan]::FromMilliseconds(300)
+    $tm.Add_Tick({
+        if (-not (Test-ClaudeDesktopRunning)) { $script:WaitClosed = $true; $script:WaitFrame.Continue = $false }
+        elseif ((Get-Date) -ge $script:WaitUntil) { $script:WaitFrame.Continue = $false }
+    })
+    $tm.Start()
+    [System.Windows.Threading.Dispatcher]::PushFrame($script:WaitFrame)
+    $tm.Stop()
+    return $script:WaitClosed
+}
+
+# Closes Claude Desktop if it's open (the caller has already asked). $true once closed.
+function Close-Claude {
+    if (-not (Test-ClaudeDesktopRunning)) { return $true }
+    Set-Busy 'Closing Claude' 'Waiting for Claude to close...'
+    Request-ClaudeClose
+    $closed = Wait-ClaudeExit 4
+    if (-not $closed) {
+        # Claude often stays running in the system tray after its window
+        # closes. You've already said to go ahead, so end it now. Chats are
+        # saved as they're written, so nothing is lost.
+        $ui.BusyText.Text = 'Ending Claude...'
+        Stop-ClaudeDesktop
+        $closed = Wait-ClaudeExit 6
+    }
+    Clear-Busy
+    Update-ClaudeState -Force
+    if (-not $closed) { Show-Error "Claude didn't close" 'Quit it from its icon in the system tray (right-click, Quit), then try again.' }
+    return $closed
+}
+
+# Confirms an action (adding a note when Claude has to close), then closes
+# Claude if it's open. $true when it's fine to go ahead.
+function Confirm-Action([string]$Title, [string]$Text, [string]$Primary, [switch]$Danger) {
+    $running = Test-ClaudeDesktopRunning
+    if ($running) { $Text = ($Text + "`n`nClaude will close while this happens and open again afterwards.").Trim() }
+    if ($running -or $Text) {
+        $ans = Show-Dialog -Title $Title -Text $Text -Primary $Primary -Secondary 'Cancel' -Danger:$Danger
+        if (-not $ans.Ok) { return $false }
+    }
+    return (Close-Claude)
+}
+
+# ---------------------------------------------------------------------------
+# Actions
+# ---------------------------------------------------------------------------
+function Format-SyncResult($r) {
+    if (-not $r) { return 'Nothing needed changing.' }
+    $parts = @()
+    if ($r.Joined) { $parts += "joined $(Format-Count $r.Joined 'split chat' 'split chats')" }
+    if ($r.Updated) { $parts += "brought $(Format-Count $r.Updated 'chat' 'chats') up to date" }
+    if ($r.ChatsBack) { $parts = @("brought back $(Format-Count $r.ChatsBack 'deleted chat' 'deleted chats')") }
+    if ($r.ChatsDeleted) { $parts += "deleted $(Format-Count $r.ChatsDeleted 'chat' 'chats') everywhere" }
+    if ($r.Added -and -not $r.ChatsBack) { $parts += "added $(Format-Count $r.Added 'chat' 'chats')" }
+    $failed = ''
+    if ($r.Failed) { $failed = " $(Format-Count $r.Failed 'chat' 'chats') couldn't be synced and $(if ($r.Failed -eq 1) { 'was' } else { 'were' }) left as $(if ($r.Failed -eq 1) { 'it was' } else { 'they were' }); no messages are missing." }
+    if ($parts.Count -eq 0) { return $(if ($failed) { $failed.Trim() } else { 'Nothing needed changing.' }) }
+    $s = Join-Names $parts
+    return ($s.Substring(0, 1).ToUpper() + $s.Substring(1) + '.' + $failed)
+}
+
+# About chats a sync didn't put back in the account that deleted them.
+function Format-Held([int]$N) {
+    if ($N -eq 1) { return " 1 chat wasn't put back in the account where it was deleted. To change that, use Review." }
+    return " $N chats weren't put back in the accounts where they were deleted. To change that, use Review."
+}
+
+function Invoke-Refresh([switch]$Quiet) {
+    if (-not $script:Job) { $script:RefreshQuiet = [bool]$Quiet }
+    elseif (-not $Quiet) { $script:RefreshQuiet = $false }
+    if (-not $script:State) {
+        $ui.SyncTitle.Text = 'Checking your chats'
+        $ui.SyncProgress.Visibility = 'Visible'
+        $ui.CheckBtn.Visibility = 'Collapsed'
+    }
+    Start-Work 'Checking chats' $JobLoad $null {
+        param($result, $err)
+        if ($err) {
+            if (-not $script:State) {
+                $ui.SyncTitle.Text = "Couldn't check your chats"
+                $ui.SyncText.Text = $err
+                $ui.SyncProgress.Visibility = 'Collapsed'
+                $ui.CheckBtn.Visibility = 'Visible'
+            }
+            if (-not $script:RefreshQuiet) { Show-Error "Couldn't read your chats" $err }
+            return
+        }
+        $script:LastCheck = Get-Date
+        $first = -not $script:State
+        $script:State = $result
+        $script:Names = Read-AccountNames
+        Update-Accounts
+        Update-Home
+        # The placeholders give way softly.
+        if ($first -and $script:Motion) { $ui.AccountList.BeginAnimation($OpacityProp, (New-Anim 1 250 0.4)) }
+        # Back to the review page while there's still something to decide there.
+        $back = $script:ReturnTo; $script:ReturnTo = $null
+        if ($back -eq 'deleted' -and @($result.Rows | Where-Object { Test-DeletedSomewhere $_ }).Count) {
+            Update-DeletedPage; Show-Page 'deleted'
+        }
+    } -Quiet:$Quiet
+}
+
+# Sync or copy. $From/$To: an account id, or $null for all. $Keys: chat keys, or $null for all.
+# $Decide: chat key -> 'restore' or 'delete', for chats deleted in some accounts.
+function Start-Sync($From, $To, $Keys, [string]$Title, [string]$Text, [string]$Primary, [hashtable]$Decide, [switch]$Danger, [string]$Back) {
+    if (Test-Working) { return }
+    $wasRunning = Test-ClaudeDesktopRunning
+    if (-not (Confirm-Action $Title $Text $Primary -Danger:$Danger)) { return }
+    $arg = [pscustomobject]@{ From = $From; To = $To; Keys = $Keys; Reopen = $wasRunning; Decide = $Decide }
+    $script:ReturnTo = $Back
+    $script:WasRunning = $wasRunning
+    Start-Work $Title.TrimEnd('?') $JobSync $arg {
+        param($result, $err)
+        Show-Page 'home'
+        if ($script:WasRunning) { Set-Opening }
+        if ($err) { Show-Info "Stopped: $err" 'warning'; Invoke-Refresh; return }
+        $msg = Format-SyncResult $result
+        if ($result -and $result.HeldDeleted) { $msg += Format-Held $result.HeldDeleted }
+        Show-Info $msg $(if ($result -and $result.Failed) { 'warning' } else { 'success' })
+        Invoke-Refresh
+    }
+}
+
+$ui.DeletedBtn.Add_Click({ if ($script:State) { Update-DeletedPage; Show-Page 'deleted' } })
+$ui.DeletedBack.Add_Click({ Show-Page 'home' })
+$ui.DeletedDone.Add_Click({ Show-Page 'home' })
+$ui.DeletedList.AddHandler([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent, [System.Windows.RoutedEventHandler]{
+    param($s, $e)
+    $btn = $e.OriginalSource
+    if (-not ($btn -is [System.Windows.Controls.Button]) -or -not $btn.DataContext) { return }
+    if ($btn.Tag -in 'restore', 'delete') { Invoke-DeletedChoice $btn.DataContext $btn.Tag }
+})
+
+$ui.SyncAllBtn.Add_Click({
+    Start-Sync $null $null $null 'Sync all accounts?' 'Every account gets every chat, with every message. Nothing is deleted, and you can undo it.' 'Sync'
+})
+$ui.CheckBtn.Add_Click({ Invoke-Refresh })
+
+function Open-SyncPage { if ($script:State) { Update-SyncPage; Show-Page 'sync' } }
+$ui.SyncMoreBtn.Add_Click({
+    if (Test-MenuJustClosed $ui.SyncMoreBtn) { return }
+    $menu = New-Object System.Windows.Controls.ContextMenu
+    $menu.Style = $script:Win.FindResource('Menu')
+    [void]$menu.Items.Add((New-MenuEntry 'Sync specific chats' 'Open-SyncPage' $null -Icon ([string][char]0xE762)))
+    Open-Menu $menu $ui.SyncMoreBtn $ui.SyncSplit
+})
+$ui.SyncBack.Add_Click({ Show-Page 'home' })
+$ui.SyncCancel.Add_Click({ Show-Page 'home' })
+$ui.SyncSelectAll.Add_Click({ Set-AllTicked $script:SyncRows $ui.SyncList; Update-SyncButtons })
+$ui.SyncList.AddHandler([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent, [System.Windows.RoutedEventHandler]{ Update-SyncButtons })
+$ui.SyncGo.Add_Click({
+    $keys = @($script:SyncRows | Where-Object { $_.Ticked } | ForEach-Object { $_.Key })
+    if ($keys.Count -eq 0) { return }
+    Start-Sync $null $null $keys "Sync $(Format-Count $keys.Count 'chat' 'chats')" '' 'Sync'
+})
+
+$ui.OpenCopyPage.Add_Click({ if ($script:State) { Open-CopyPage } })
+$ui.CopyBack.Add_Click({ Show-Page 'home' })
+$ui.CopyCancel.Add_Click({ Show-Page 'home' })
+$ui.CopySelectAll.Add_Click({ Set-AllTicked $script:CopyRows $ui.CopyList; Update-CopyButtons })
+$ui.CopyList.AddHandler([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent, [System.Windows.RoutedEventHandler]{ Update-CopyButtons })
+$ui.CopyGo.Add_Click({
+    $keys = @($script:CopyRows | Where-Object { $_.Ticked } | ForEach-Object { $_.Key })
+    if ($keys.Count -eq 0) { return }
+    $title = "Copy $(Format-Count $keys.Count 'chat' 'chats') to $(Get-ShortName $script:CopyTo)"
+    Start-Sync $script:CopyFrom $script:CopyTo $keys $title '' 'Copy'
+})
+
+$ui.UndoBtn.Add_Click({
+    if (Test-Working) { return }
+    $wasRunning = Test-ClaudeDesktopRunning
+    if (-not (Confirm-Action 'Undo the last sync?' "Chats it added are removed again and chats it changed go back to how they were. Messages you've sent since are kept." 'Undo')) { return }
+    $script:WasRunning = $wasRunning
+    Start-Work 'Undoing last sync' $JobUndo ([pscustomobject]@{ Reopen = $wasRunning }) {
+        param($result, $err)
+        if ($script:WasRunning) { Set-Opening }
+        if ($err) { Show-Info "Undo stopped: $err" 'warning'; Invoke-Refresh; return }
+        $msg = 'The last sync was undone.'
+        if ($result -and $result.KeptInUse) {
+            $msg = "The last sync was undone, except for $(Format-Count $result.KeptInUse 'change' 'changes') to chats you've used since. Those were left as they are, so nothing you said since goes missing."
+        }
+        if ($result -and $result.Problems) {
+            Show-Info "$msg $(Format-Count $result.Problems 'joined chat' 'joined chats') couldn't be split back and stay joined; no messages are missing." 'warning'
+        } else {
+            Show-Info $msg
+        }
+        Invoke-Refresh
+    }
+})
+
+function Start-Switch([string]$Mode, $Target, [bool]$Sync, [bool]$Reopen) {
+    $title = $(if ($Mode -eq 'add') { 'Getting the sign-in screen ready' } else { "Switching to $(Get-ShortName $Target)" })
+    $script:Switching = @{ Mode = $Mode; Target = $Target; Sync = $Sync; Reopen = $Reopen }
+    Start-Work $title $JobSwitch ([pscustomobject]@{ Mode = $Mode; Target = $Target; Sync = $Sync; Reopen = $Reopen }) {
+        param($result, $err)
+        $sw = $script:Switching
+        if ($err) {
+            if ($sw.Reopen) { Set-Opening } else { Update-ClaudeState -Force }
+            Show-Error "Couldn't switch" $err
+            Invoke-Refresh
+            return
+        }
+        $warn = $false
+        if ($result.OpenError) {
+            Update-ClaudeState -Force
+            $warn = $true
+            $msg = $(if ($sw.Mode -eq 'add') { 'Claude is ready for you to sign in.' } else { "Switched to $(Get-ShortName $sw.Target)." }) + ' ' + $result.OpenError
+        } else {
+            Set-Opening
+            $msg = $(if ($sw.Mode -eq 'add') { 'Claude is opening on its sign-in screen. Sign in there, and the account will show up here.' }
+                     else { "Claude is opening, signed in to $(Get-ShortName $sw.Target)." })
+        }
+        if (-not $sw.Sync) { $msg += " Chats weren't synced." }
+        elseif ($result.Sync -and ($result.Sync.Joined + $result.Sync.Added + $result.Sync.Updated + $result.Sync.Failed) -gt 0) {
+            $done = Format-SyncResult $result.Sync
+            $msg += ' Chats were synced first: ' + $done.Substring(0, 1).ToLower() + $done.Substring(1)
+            if ($result.Sync.Failed) { $warn = $true }
+        }
+        if ($result.HeldDeleted) { $msg += Format-Held $result.HeldDeleted }
+        Show-Info $msg $(if ($warn) { 'warning' } else { 'success' })
+        Invoke-Refresh
+    }
+}
+
+# --- Sync chats when switching: ask / always / never ---
+$SwitchModes = [ordered]@{
+    ask    = @{ Name = 'Ask each time'; Text = 'You choose in the box that opens when you switch' }
+    always = @{ Name = 'Always';        Text = 'Every account gets every chat before Claude switches' }
+    never  = @{ Name = 'Never';         Text = 'Chats stay as they are until you sync them yourself' }
+}
+function Update-ModeCard {
+    $m = $SwitchModes[$script:Settings.SwitchSync]
+    $ui.ModeName.Text = $m.Name
+    $ui.ModeText.Text = $m.Text
+    [System.Windows.Automation.AutomationProperties]::SetName($ui.ModeBtn, "Sync chats when switching: $($m.Name)")
+}
+function Set-SwitchMode([string]$Mode) {
+    $script:Settings.SwitchSync = $Mode
+    Update-ModeCard
+    Save-AppSettings $script:Settings
+}
+$ui.ModeBtn.Add_Click({
+    if (Test-MenuJustClosed $ui.ModeBtn) { return }
+    $menu = New-Object System.Windows.Controls.ContextMenu
+    $menu.Style = $script:Win.FindResource('Menu')
+    foreach ($k in $SwitchModes.Keys) {
+        [void]$menu.Items.Add((New-MenuEntry $SwitchModes[$k].Name 'Set-SwitchMode' $k -Icon $(if ($k -eq $script:Settings.SwitchSync) { [string][char]0xE73E } else { ' ' })))
+    }
+    Open-Menu $menu $ui.ModeBtn
+})
+
+# Asks before switching (or adding an account), then closes Claude. Returns
+# $null for no, else @{ Sync }. With "ask", the box has a switch for syncing;
+# otherwise it says what will happen.
+function Confirm-Switch([string]$Title, [string]$Text, [string]$Primary, [switch]$AlwaysAsk) {
+    $mode = $script:Settings.SwitchSync
+    $running = Test-ClaudeDesktopRunning
+    $sync = ($mode -eq 'always')
+    if ($mode -eq 'ask' -or $running -or $AlwaysAsk) {
+        $first = $(if ($mode -eq 'always') { 'Your chats are synced first, so nothing is left behind.' } elseif ($mode -eq 'never') { "Your chats aren't synced first; you set that to Never." })
+        $body = (@($Text, $first) | Where-Object { $_ }) -join "`n`n"
+        $note = $(if ($running) { 'Claude will close while this happens and open again afterwards.' })
+        $start = $(if ($mode -eq 'ask') { [bool]$script:Settings.LastSync })
+        $ans = Show-Dialog -Title $Title -Text $body -Primary $Primary -Secondary 'Cancel' -Switch $start -Note $note
+        if (-not $ans.Ok) { return $null }
+        if ($mode -eq 'ask') {
+            $sync = $start
+            if ($null -ne $ans.PSObject.Properties['Switch'] -and $null -ne $ans.Switch) { $sync = [bool]$ans.Switch }
+            if ($sync -ne $script:Settings.LastSync) {
+                $script:Settings.LastSync = $sync
+                try { Save-AppSettings $script:Settings } catch { }
+            }
+        }
+    }
+    if (-not (Close-Claude)) { return $null }
+    return [pscustomobject]@{ Sync = $sync; Reopen = $running }
+}
+
+function Invoke-AddAccount([string]$Who) {
+    if (Test-Working) { return }
+    $title = $(if ($Who) { "Set up $Who" } else { 'Add another account' })
+    $text = "Claude will open on its sign-in screen. Sign in with " + $(if ($Who) { "$Who's account" } else { 'the other account' }) + " there, just this once."
+    if ($script:LastSignedIn) { $text += " $(Get-ShortName $script:LastSignedIn) stays saved here, so you can switch back any time." }
+    $go = Confirm-Switch $title $text 'Continue' -AlwaysAsk
+    if ($go) { Start-Switch 'add' $null $go.Sync $go.Reopen }
+}
+
+function Invoke-SwitchTo($Item) {
+    if (-not $Item -or (Test-Working)) { return }
+    if (-not $Item.Saved) { Invoke-AddAccount $Item.Name; return }
+    $go = Confirm-Switch "Switch to $($Item.Name)?" '' 'Switch'
+    if ($go) { Start-Switch 'switch' $Item.Id $go.Sync $go.Reopen }
+}
+
+function Invoke-Rename($Item) {
+    $current = Get-Name $Item.Id
+    if (-not $current) { $current = '' }
+    $ans = Show-Dialog -Title 'Rename account' -Text "The name is only used in this window. Account ID $($Item.Id.Substring(0, 8))." `
+        -InputText $current -Primary 'Save' -Secondary 'Cancel'
+    if (-not $ans.Ok) { return }
+    $new = ([string]$ans.Text).Trim()
+    $script:Names = Read-AccountNames
+    if ($new) { $script:Names[$Item.Id] = $new } else { $script:Names.Remove($Item.Id) }
+    Save-AccountNames $script:Names
+    Update-Accounts
+}
+
+function Invoke-Forget($Item) {
+    $ans = Show-Dialog -Title "Forget $($Item.Name)'s saved sign-in?" `
+        -Text "You'd need to set it up again to switch to it. Its chats aren't affected." -Primary 'Forget' -Secondary 'Cancel' -Danger
+    if (-not $ans.Ok) { return }
+    Remove-SavedLogin $Item.Id
+    Update-Accounts
+}
+
+function Test-CanRemove($Item) {
+    if (Test-Working) { return $false }
+    if ($Item.Id -eq $script:LastSignedIn) {
+        Show-Error "Claude is signed in to $($Item.Name)" 'Switch to another account first, then remove this one.'
+        return $false
+    }
+    return $true
+}
+
+# Hides the account here and stops syncing to it. Nothing is deleted.
+function Invoke-RemoveAccount($Item) {
+    if (-not (Test-CanRemove $Item)) { return }
+    $ans = Show-Dialog -Title "Remove $($Item.Name)?" `
+        -Text "It won't show here and won't be synced any more, and its saved sign-in is forgotten. Its chats stay on this PC.`n`nTo bring it back, sign in to it in Claude again." `
+        -Primary 'Remove' -Secondary 'Cancel' -Danger
+    if (-not $ans.Ok) { return }
+    try {
+        Remove-SavedLogin $Item.Id
+        Set-AccountRemoved $Item.Id $true
+    } catch { Show-Error "Couldn't remove $($Item.Name)" $_.Exception.Message; return }
+    Show-Info "Removed $($Item.Name). Its chats are still on this PC."
+    Invoke-Refresh
+}
+
+# Also sends the account's Code-tab chat list to the Recycle Bin.
+function Invoke-DeleteAccount($Item) {
+    if (-not (Test-CanRemove $Item)) { return }
+    $ans = Show-Dialog -Title "Remove $($Item.Name) and delete its chats?" `
+        -Text "Its Code-tab chat list on this PC goes to the Recycle Bin, and its saved sign-in is forgotten.`n`nYour other accounts keep every chat they have. Nothing changes on claude.ai." `
+        -Primary 'Remove and delete' -Secondary 'Cancel' -Danger
+    if (-not $ans.Ok) { return }
+    try {
+        Remove-AccountData $Item.Id
+        $script:Names = Read-AccountNames
+        if ($script:Names.ContainsKey($Item.Id)) { $script:Names.Remove($Item.Id); Save-AccountNames $script:Names }
+    } catch { Show-Error "Couldn't delete $($Item.Name)'s chats" $_.Exception.Message; Invoke-Refresh; return }
+    Show-Info "Removed $($Item.Name) and moved its chat list to the Recycle Bin."
+    Invoke-Refresh
+}
+
+# A menu entry that calls function $Action with the account. (The account
+# rides on the entry's Tag: a closure would run where this script's functions
+# can't be seen once the script runs inside ClodHopper.exe.)
+function New-MenuEntry([string]$Header, [string]$Action, $Item, [switch]$Danger, [string]$Icon) {
+    $mi = New-Object System.Windows.Controls.MenuItem
+    $mi.Style = $script:Win.FindResource('MenuEntry')
+    $mi.Header = $Header
+    $mi.Icon = $Icon
+    $mi.Tag = [pscustomobject]@{ Action = $Action; Item = $Item }
+    if ($Danger) { $mi.Foreground = Get-Brush '#C42B1C' }
+    $mi.Add_Click({
+        param($s, $e)
+        try { & $s.Tag.Action $s.Tag.Item }
+        catch { Show-Error 'Something went wrong' $_.Exception.Message }
+    })
+    return $mi
+}
+
+# Turns a menu button's arrow over while its menu is open.
+function Set-ArrowTurn($Btn, [double]$To) {
+    $arrow = $(if ($Btn -eq $ui.ModeBtn) { $ui.ModeArrow } elseif ($Btn -eq $ui.SyncMoreBtn) { $ui.SyncArrow })
+    if (-not $arrow -or -not $script:Motion) { return }
+    if ($arrow.RenderTransform -isnot [System.Windows.Media.RotateTransform]) { $arrow.RenderTransform = New-Object System.Windows.Media.RotateTransform }
+    $arrow.RenderTransform.BeginAnimation([System.Windows.Media.RotateTransform]::AngleProperty, (New-Anim $To 200))
+}
+
+# Opens $Menu under $Btn (or under $Under), and $Btn stays lit while it's open.
+function Open-Menu($Menu, $Btn, $Under = $Btn) {
+    $Menu.PlacementTarget = $Under
+    $Menu.Placement = 'Bottom'
+    $script:MenuBtn = $Btn
+    $Btn.Background = Get-Brush $(if ($Btn -eq $ui.ModeBtn) { '#F3F3F3' } elseif ($Btn -eq $ui.SyncMoreBtn) { '#004C94' } else { '#14000000' })
+    Set-ArrowTurn $Btn 180
+    $Menu.Add_Closed({
+        Set-ArrowTurn $script:MenuBtn 0
+        if ($script:MenuBtn) { $script:MenuBtn.ClearValue([System.Windows.Controls.Control]::BackgroundProperty) }
+        $script:MenuClosedAt = Get-Date
+    })
+    $Menu.IsOpen = $true
+}
+# Clicking the button of an open menu closes the menu; that click shouldn't open it again.
+function Test-MenuJustClosed($Btn) {
+    return ($script:MenuClosedAt -and $script:MenuBtn -eq $Btn -and ((Get-Date) - $script:MenuClosedAt).TotalMilliseconds -lt 250 -and
+            [System.Windows.Input.InputManager]::Current.MostRecentInputDevice -is [System.Windows.Input.MouseDevice])
+}
+
+function New-AccountMenu($Item) {
+    $menu = New-Object System.Windows.Controls.ContextMenu
+    $menu.Style = $script:Win.FindResource('Menu')
+    [void]$menu.Items.Add((New-MenuEntry 'Rename' 'Invoke-Rename' $Item -Icon ([string][char]0xE8AC)))
+    if ($Item.Saved -and -not $Item.Here) { [void]$menu.Items.Add((New-MenuEntry 'Forget saved sign-in' 'Invoke-Forget' $Item -Icon ([string][char]0xE8D7))) }
+    $sep = New-Object System.Windows.Controls.Separator
+    $sep.Template = [Windows.Markup.XamlReader]::Parse('<ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" TargetType="Separator"><Border Height="1" Margin="-4,4" Background="#E5E5E5"/></ControlTemplate>')
+    [void]$menu.Items.Add($sep)
+    [void]$menu.Items.Add((New-MenuEntry 'Remove account' 'Invoke-RemoveAccount' $Item -Danger -Icon ([string][char]0xE711)))
+    [void]$menu.Items.Add((New-MenuEntry 'Remove and delete its chats' 'Invoke-DeleteAccount' $Item -Danger -Icon ([string][char]0xE74D)))
+    return $menu
+}
+
+$ui.AccountList.AddHandler([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent, [System.Windows.RoutedEventHandler]{
+    param($s, $e)
+    $btn = $e.OriginalSource
+    if (-not ($btn -is [System.Windows.Controls.Button])) { return }
+    $item = $btn.DataContext
+    if (-not $item) { return }
+    if ($btn.Tag -eq 'go') { Invoke-SwitchTo $item; return }
+    if ($btn.Tag -eq 'more') {
+        if (Test-MenuJustClosed $btn) { return }
+        Open-Menu (New-AccountMenu $item) $btn
+    }
+})
+$ui.AddBtn.Add_Click({ Invoke-AddAccount $null })
+
+$ui.ClaudeBtn.Add_Click({
+    if (Test-Working) { return }
+    if (Test-ClaudeDesktopRunning) {
+        $ans = Show-Dialog -Title 'Quit Claude?' -Text 'Your chats are saved.' -Primary 'Quit' -Secondary 'Cancel'
+        if ($ans.Ok) { [void](Close-Claude) }
+    } else {
+        if ($script:Job) { Wait-QuietJob 'Opening Claude' }
+        Set-Opening
+        Start-Work 'Opening Claude' $JobOpen $null {
+            param($result, $err)
+            if ($err) { $script:OpeningUntil = $null; Update-ClaudeState -Force; Show-Error "Couldn't open Claude" $err }
+        } -Quiet
+    }
+})
+
+$script:Win.Add_Closing({
+    param($s, $e)
+    if ($script:BusyOn) { $e.Cancel = $true; $ui.BusyText.Text = 'Almost done. The window can close once this finishes.' }
+})
+# An open dialog counts as cancelled when the window closes. (Its nested loop
+# would otherwise keep the app running with no window.)
+$script:Win.Add_Closed({
+    $script:Closed = $true
+    Close-Dialog 'secondary'
+    foreach ($f in $script:WaitFrame, $script:CheckFrame) { if ($f) { $f.Continue = $false } }
+})
+
+# An unexpected error in a click handler is shown; it doesn't end the app.
+$script:Win.Dispatcher.Add_UnhandledException({
+    param($s, $e)
+    $e.Handled = $true
+    $script:LastError = $e.Exception.Message
+    if ($script:Closed) { return }
+    $null = $script:Win.Dispatcher.BeginInvoke('Background', [Action]{
+        if (-not $script:Job) { Clear-Busy }
+        Show-Error 'Something went wrong' $script:LastError
+    })
+})
+
+# Coming back to the window after a while: check the chats again, quietly.
+$script:Win.Add_Activated({
+    if ($script:State -and -not $script:Job -and -not $script:DlgFrame -and -not $script:BusyOn -and $ui.HomePage.Visibility -eq 'Visible' -and
+        ((Get-Date) - $script:LastCheck).TotalMinutes -ge 5) { Invoke-Refresh -Quiet }
+})
+
+$script:Tick = 0
+$timer = New-Object System.Windows.Threading.DispatcherTimer
+$timer.Interval = [TimeSpan]::FromMilliseconds(250)
+$timer.Add_Tick({
+    try {
+        Update-Job
+        $script:Tick++
+        if ($script:Tick % 4 -eq 0 -and $script:ShowSignal -and $script:ShowSignal.WaitOne(0)) {
+            # Opened a second time: come to the front instead.
+            if ($script:Win.WindowState -eq 'Minimized') { $script:Win.WindowState = 'Normal' }
+            [void]$script:Win.Activate()
+        }
+        if ($script:Tick % 8 -eq 0 -and -not (Test-Working) -and -not $script:DlgFrame) {
+            $before = $script:LastSignedIn
+            Update-ClaudeState
+            # Someone just signed in: read that account's chats too.
+            if ($script:State -and $script:LastSignedIn -and $before -ne $script:LastSignedIn) { Invoke-Refresh -Quiet }
+        }
+    } catch { }
+})
+
+# ---------------------------------------------------------------------------
+# Start
+# ---------------------------------------------------------------------------
+# Only one window: a second start brings the first one forward. (Two at once
+# could switch accounts under each other.)
+if (-not $RenderTo -and -not $env:TEST_ACTIONS) {
+    $sha = [System.Security.Cryptography.SHA1]::Create()
+    $id = [BitConverter]::ToString($sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($script:Root.ToLowerInvariant()))).Replace('-', '').Substring(0, 16)
+    $first = $false
+    $script:ShowSignal = New-Object System.Threading.EventWaitHandle ($false, [System.Threading.EventResetMode]::AutoReset, "Local\ClaudeAccounts-$id", [ref]$first)
+    if (-not $first) {
+        try { [void][ClaudeAccounts.Dpi]::AllowSetForegroundWindow(-1) } catch { }
+        [void]$script:ShowSignal.Set()
+        $script:Win.Close()
+        return
+    }
+}
+
+Update-ModeCard
+Update-ClaudeState -Force
+Update-Accounts
+Update-Home
+
+if ($env:TEST_ACTIONS) { . $env:TEST_ACTIONS; return }
+
+if ($RenderTo) {
+    $script:Win.ShowInTaskbar = $false
+    $script:Win.WindowStartupLocation = 'Manual'
+    $script:Win.Left = -20000; $script:Win.Top = -20000
+    $script:Win.Show()
+    if ($RenderScene -ne 'loading') {
+        Invoke-Refresh -Quiet
+        while ($script:Job) { Start-Sleep -Milliseconds 150; Update-Job }
+    }
+    switch ($RenderScene) {
+        'sync' {
+            Update-SyncPage
+            foreach ($r in @($script:SyncRows | Select-Object -First 2)) { $r.Ticked = $true }
+            $ui.SyncList.Items.Refresh(); Update-SyncButtons
+            Show-Page 'sync'
+        }
+        'copy' { Open-CopyPage }
+        'dialog' {
+            $t = @($ui.AccountList.ItemsSource | Where-Object { $_.Saved -and -not $_.Here })[0]
+            if (-not $t) { $t = @($ui.AccountList.ItemsSource | Where-Object { -not $_.Here })[0] }
+            Set-DialogContent "Switch to $($t.Name)?" '' 'Switch' 'Cancel' $null -Switch $true -Note 'Claude will close while this happens and open again afterwards.'
+        }
+        'homeend' { $script:Win.UpdateLayout(); $ui.HomeScroll.ScrollToEnd() }
+        'states' {
+            # Every button state side by side (for checking the styles).
+            $wrap = New-Object System.Windows.Controls.StackPanel
+            $wrap.Margin = '36,28'
+            foreach ($style in 'Btn', 'AccentBtn', 'LinkBtn', 'RowBtn', 'Check', 'Switch', 'Chip') {
+                foreach ($on in $(if ($style -in 'Check', 'Switch', 'Chip') { $false, $true } else { ,$false })) {
+                    $row = New-Object System.Windows.Controls.Primitives.UniformGrid
+                    $row.Rows = 1; $row.Margin = '0,0,0,10'
+                    foreach ($st in 'Normal', 'MouseOver', 'Pressed', 'Disabled') {
+                        $c = $(switch ($style) { 'Chip' { New-Object System.Windows.Controls.RadioButton } { $_ -in 'Check', 'Switch' } { New-Object System.Windows.Controls.CheckBox } default { New-Object System.Windows.Controls.Button } })
+                        $c.Style = $script:Win.FindResource($style); $c.Content = $st; $c.Margin = '4'
+                        if ($on) { $c.IsChecked = $true }
+                        [void]$row.Children.Add($c)
+                    }
+                    [void]$wrap.Children.Add($row)
+                }
+            }
+            $ui.HomePage.Visibility = 'Collapsed'
+            [void]$ui.RootGrid.Children.Insert(0, $wrap)
+            $script:Win.UpdateLayout()
+            foreach ($row in $wrap.Children) { foreach ($c in $row.Children) { [void][System.Windows.VisualStateManager]::GoToState($c, [string]$c.Content, $false) } }
+        }
+        'busy' { Set-Busy 'Switching to Personal' 'Syncing chats first, so nothing is left behind...' }
+        'deleted' { Update-DeletedPage; Show-Page 'deleted' }
+        'deletedialog' {
+            Update-DeletedPage; Show-Page 'deleted'
+            $script:TestAnswer = { param($t, $x, $in) Set-DialogContent $t $x 'Delete everywhere' 'Cancel' $null -Danger; [pscustomobject]@{ Ok = $false } }
+            $first = @($ui.DeletedList.ItemsSource)[0]
+            if ($first) { Invoke-DeletedChoice $first 'delete' }
+        }
+        default { Show-Info 'Brought 15 chats up to date and added 72 chats.' }
+    }
+    # Let the short control transitions finish first.
+    $settled = New-Object System.Windows.Threading.DispatcherFrame
+    $tm = New-Object System.Windows.Threading.DispatcherTimer
+    $tm.Interval = [TimeSpan]::FromMilliseconds(500)
+    $tm.Add_Tick({ $settled.Continue = $false })
+    $tm.Start(); [System.Windows.Threading.Dispatcher]::PushFrame($settled); $tm.Stop()
+    $root = $ui.RootGrid
+    $scale = 1.25
+    $w = [int]($root.ActualWidth * $scale); $h = [int]($root.ActualHeight * $scale)
+    $bmp = New-Object System.Windows.Media.Imaging.RenderTargetBitmap ($w, $h, (96 * $scale), (96 * $scale), [System.Windows.Media.PixelFormats]::Pbgra32)
+    $bmp.Render($root)
+    $enc = New-Object System.Windows.Media.Imaging.PngBitmapEncoder
+    $enc.Frames.Add([System.Windows.Media.Imaging.BitmapFrame]::Create($bmp))
+    $fs = [System.IO.File]::Create($RenderTo); $enc.Save($fs); $fs.Close()
+    $script:Win.Close()
+    return
+}
+
+$timer.Start()
+Invoke-Refresh -Quiet
+[void]$script:Win.ShowDialog()
+$timer.Stop()
+# Only a quiet check (which changes nothing) can still be running here: the
+# window won't close during anything else.
+Stop-Worker
