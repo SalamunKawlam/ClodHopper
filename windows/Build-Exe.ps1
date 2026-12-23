@@ -40,6 +40,9 @@ static class Program {
 
     [STAThread]
     static int Main(string[] args) {
+        // .NET treats an exe built this way as an old one and refuses long paths (\\?\...).
+        AppContext.SetSwitch("Switch.System.IO.UseLegacyPathHandling", false);
+        AppContext.SetSwitch("Switch.System.IO.BlockLongPaths", false);
         try {
             string dir = Unpack();
             var iss = InitialSessionState.CreateDefault();

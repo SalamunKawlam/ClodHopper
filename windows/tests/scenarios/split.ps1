@@ -13,6 +13,13 @@ Ok ($ui.SyncSplit.Visibility -ne 'Visible') 'no sync button before the first che
 Invoke-Refresh -Quiet; Wait-J; Pump 300
 Ok ($ui.SyncSplit.Visibility -eq 'Visible' -and $ui.CheckBtn.Visibility -ne 'Visible') 'split button shows when chats differ'
 Ok ($ui.SyncAllBtn.ActualHeight -eq $ui.SyncMoreBtn.ActualHeight) 'both halves are the same height'
+# Account rows: the dots are joined to the button, and end where Add account ends.
+$script:Win.UpdateLayout(); $found=@(); $q=New-Object System.Collections.Queue; $q.Enqueue($ui.AccountList)
+while($q.Count){ $v=$q.Dequeue(); if($v -is [System.Windows.Controls.Button]){ if($v.IsVisible){ $found+=$v }; continue }; for($k=0;$k -lt [System.Windows.Media.VisualTreeHelper]::GetChildrenCount($v);$k++){$q.Enqueue([System.Windows.Media.VisualTreeHelper]::GetChild($v,$k))} }
+function Edge($b, $x) { [Math]::Round($b.TranslatePoint((New-Object System.Windows.Point $x,0), $ui.RootGrid).X, 1) }
+$dots=@($found | ? { $_.Tag -eq 'more' }); $go=@($found | ? { $_.Tag -eq 'go' }); $end=Edge $ui.AddBtn $ui.AddBtn.ActualWidth
+Ok ($dots.Count -eq 3 -and -not @($dots | ? { (Edge $_ $_.ActualWidth) -ne $end }).Count) 'the dots end at the same edge as the other buttons'
+Ok ($go.Count -eq 2 -and [Math]::Abs((Edge $go[0] $go[0].ActualWidth) - (Edge $dots[1] 0) - 1) -lt 0.6 -and $go[0].ActualHeight -eq $dots[1].ActualHeight) 'and are joined to the account''s button'
 Ok ([bool]@($script:State.Rows | ? { $_.Key -eq 'local_s2' -and (Test-Differs $_) }).Count) 'a chat deleted in one account counts as missing in another'
 # Windows closes a menu when another program takes the focus, so try again if it's gone.
 $menu=$null

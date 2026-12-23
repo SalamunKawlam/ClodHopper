@@ -1,86 +1,68 @@
-# Draws the ClodHopper icon (own artwork, not Claude's logo), orange on white:
-# a burst with its bottom right cut away around a pair of swap arrows. Used for
-# the Mac icon by Build-Mac.ps1 and for ClaudeAccounts.ico by Save-Ico below.
+# Draws the ClodHopper icon (own artwork, not Claude's logo): a playful orange
+# burst whose rays bend as if it is spinning round, on a light peach tile. Used
+# for the Mac icon by Build-Mac.ps1 and for ClaudeAccounts.ico by Save-Ico below.
 Add-Type -AssemblyName PresentationCore, PresentationFramework, WindowsBase
 function Brush($hex) { $b = New-Object System.Windows.Media.SolidColorBrush ([System.Windows.Media.ColorConverter]::ConvertFromString($hex)); $b.Freeze(); $b }
 function Pt($x, $y) { New-Object System.Windows.Point $x, $y }
 
 $orange = Brush '#D9623B'
-$white = Brush '#FFFFFF'
+$peach = Brush '#FFEFE6'
 
-# Rays that widen towards a rounded tip. $rays: angle, length pairs.
-function Get-Burst($cx, $cy, $rays, $rootWidth, $tipWidth) {
+# The mark for a tile $s wide. Every ray turns $twist degrees on its way out and
+# widens towards a rounded tip. Small sizes are drawn a little bigger and with
+# thinner roots, and the smallest have fewer rays, so the gaps stay open.
+function Get-Mark([double]$s) {
+    if ($s -ge 32) { $count = 8; $start = -104; $twist = 50; $reach = 0.415; $root = 0.075; $tip = 0.11; $bend = 1.15 }
+    elseif ($s -ge 24) { $count = 8; $start = -104; $twist = 48; $reach = 0.435; $root = 0.06; $tip = 0.105; $bend = 1.15 }
+    else { $count = 6; $start = -112; $twist = 52; $reach = 0.45; $root = 0.09; $tip = 0.14; $bend = 1.1 }
+    $n = 64; $h = $tip * $s / 2; $length = $reach * $s - $h
     $g = New-Object System.Windows.Media.StreamGeometry
     $g.FillRule = 'Nonzero'
     $ctx = $g.Open()
-    $b = $rootWidth / 2; $h = $tipWidth / 2
-    foreach ($ray in $rays) {
-        $c = [Math]::Cos($ray[0] * [Math]::PI / 180); $s = [Math]::Sin($ray[0] * [Math]::PI / 180); $d = $ray[1] - $h
-        $ctx.BeginFigure((Pt ($cx + $b * $s) ($cy - $b * $c)), $true, $true)
-        $ctx.LineTo((Pt ($cx + $d * $c + $h * $s) ($cy + $d * $s - $h * $c)), $true, $true)
-        $ctx.ArcTo((Pt ($cx + $d * $c - $h * $s) ($cy + $d * $s + $h * $c)), (New-Object System.Windows.Size $h, $h), 0, $false, 'Clockwise', $true, $true)
-        $ctx.LineTo((Pt ($cx - $b * $s) ($cy + $b * $c)), $true, $true)
+    for ($k = 0; $k -lt $count; $k++) {
+        $x = New-Object double[] ($n + 1); $y = New-Object double[] ($n + 1)      # along the middle of the ray
+        for ($i = 0; $i -le $n; $i++) {
+            $a = ($start + 360 / $count * $k + $twist * [Math]::Pow($i / $n, $bend)) * [Math]::PI / 180
+            $x[$i] = $s / 2 + $length * $i / $n * [Math]::Cos($a); $y[$i] = $s / 2 + $length * $i / $n * [Math]::Sin($a)
+        }
+        $one = New-Object System.Windows.Point[] ($n + 1); $two = New-Object System.Windows.Point[] ($n + 1)      # its two sides
+        for ($i = 0; $i -le $n; $i++) {
+            $from = [Math]::Max(0, $i - 1); $to = [Math]::Min($n, $i + 1)
+            $dx = $x[$to] - $x[$from]; $dy = $y[$to] - $y[$from]; $w = ($root + ($tip - $root) * $i / $n) * $s / 2 / [Math]::Sqrt($dx * $dx + $dy * $dy)
+            $one[$i] = Pt ($x[$i] + $dy * $w) ($y[$i] - $dx * $w)
+            $two[$n - $i] = Pt ($x[$i] - $dy * $w) ($y[$i] + $dx * $w)
+        }
+        $ctx.BeginFigure($one[0], $true, $true)
+        $ctx.PolyLineTo($one, $true, $true)
+        $ctx.ArcTo($two[0], (New-Object System.Windows.Size $h, $h), 0, $false, 'Clockwise', $true, $true)
+        $ctx.PolyLineTo($two, $true, $true)
     }
     $ctx.Close(); $g.Freeze()
     return $g
 }
-function Get-Outline($geo, $width) {
-    $pen = New-Object System.Windows.Media.Pen $orange, $width
-    $pen.StartLineCap = 'Round'; $pen.EndLineCap = 'Round'; $pen.LineJoin = 'Round'
-    return $geo.GetWidenedPathGeometry($pen, 0.005, 'Absolute')
-}
-function Join-Shape($a, $b, $how) { [System.Windows.Media.Geometry]::Combine($a, $b, $how, $null, 0.005, 'Absolute') }
-
-# The whole mark. Arrows run from $x0 to $x1 at heights $y1 and $y2, $head is
-# the size of their half heads. The burst keeps the same $gap to them all round,
-# and the points that cut leaves are rounded by $soft. $reach carries the cut's
-# top edge on to the left, so both shortened rays end on one straight line.
-function Get-Mark($burst, $x0, $x1, $y1, $y2, $head, $line, $gap, $soft, $reach) {
-    $n = { param($v) $v.ToString('0.###', [Globalization.CultureInfo]::InvariantCulture) }
-    $path = 'M {0},{2} H {1} L {4},{5} M {1},{3} H {0} L {6},{7}' -f @($x0, $x1, $y1, $y2, ($x1 - $head), ($y1 - $head), ($x0 + $head), ($y2 + $head) | ForEach-Object { & $n $_ })
-    $lines = [System.Windows.Media.Geometry]::Parse($path)
-    $between = New-Object System.Windows.Media.RectangleGeometry (New-Object System.Windows.Rect $x0, $y1, ($x1 - $x0), ($y2 - $y1))
-    $cut = Join-Shape (Get-Outline $lines ($line + 2 * $gap)) $between 'Union'
-    if ($reach) { $cut = Join-Shape $cut (New-Object System.Windows.Media.RectangleGeometry (New-Object System.Windows.Rect ($x0 - $reach), ($y1 - $line / 2 - $gap), ($reach + 1), ($line + 2 * $gap))) 'Union' }
-    $rest = Join-Shape $burst $cut 'Exclude'
-    if ($soft) {
-        $core = Join-Shape $rest (Get-Outline $rest (2 * $soft)) 'Exclude'
-        $rest = Join-Shape $core (Get-Outline $core (2 * $soft)) 'Union'
+# The tile behind it: a square with softly rounded sides.
+function Get-Tile([double]$s) {
+    $points = New-Object System.Windows.Point[] 720
+    for ($i = 0; $i -lt 720; $i++) {
+        $c = [Math]::Cos($i * [Math]::PI / 360); $d = [Math]::Sin($i * [Math]::PI / 360)
+        $points[$i] = Pt ($s / 2 * (1 + [Math]::Sign($c) * [Math]::Pow([Math]::Abs($c), 0.42))) ($s / 2 * (1 + [Math]::Sign($d) * [Math]::Pow([Math]::Abs($d), 0.42)))
     }
-    $mark = Join-Shape $rest (Get-Outline $lines $line) 'Union'
-    $mark.Freeze()
-    return $mark
+    $g = New-Object System.Windows.Media.StreamGeometry
+    $ctx = $g.Open(); $ctx.BeginFigure($points[0], $true, $true); $ctx.PolyLineTo($points, $true, $true); $ctx.Close(); $g.Freeze()
+    return $g
 }
-$burst = Get-Burst 57 56 @(@(-92, 47.9), @(-57, 44.6), @(-27, 47.9), @(4, 43.9), @(36, 47.9), @(70, 44.6), @(101, 47.9), @(134, 45.2), @(167, 47.9), @(199, 43.9), @(232, 46.6)) 6.65 11.2
-$mark = Get-Mark $burst 69.5 110 84 98 9.5 8 4.6 1.7 11.2
-
-function Get-Tile([int]$size, $offset, $side, $geo) {
+# $margin: empty space around the tile, as a share of the icon's size.
+function Render-Icon([int]$size, [double]$margin = 0.1) {
+    $o = [Math]::Round($size * $margin); $side = $size - 2 * $o
     $dv = New-Object System.Windows.Media.DrawingVisual
     $dc = $dv.RenderOpen()
-    $dc.DrawRoundedRectangle($white, $null, (New-Object System.Windows.Rect $offset, $offset, $side, $side), ($side * 0.2265), ($side * 0.2265))
-    $dc.DrawGeometry($orange, $null, $geo)
+    $dc.PushTransform((New-Object System.Windows.Media.TranslateTransform $o, $o))
+    $dc.DrawGeometry($peach, $null, (Get-Tile $side))
+    $dc.DrawGeometry($orange, $null, (Get-Mark $side))
     $dc.Close()
     $bmp = New-Object System.Windows.Media.Imaging.RenderTargetBitmap $size, $size, 96, 96, ([System.Windows.Media.PixelFormats]::Pbgra32)
     $bmp.Render($dv); $bmp.Freeze()
     return $bmp
-}
-# $margin: empty space around the tile, as a share of the icon's size.
-function Render-Icon([int]$size, [double]$margin = 0.1) {
-    $side = $size * (1 - 2 * $margin); $o = $size * $margin
-    $k = $side / 128 * 0.92; $b = $mark.Bounds
-    $m = New-Object System.Windows.Media.Matrix $k, 0, 0, $k, ($o + $side / 2 - $k * ($b.X + $b.Width / 2)), ($o + $side / 2 - $k * ($b.Y + $b.Height / 2))
-    $geo = $mark.Clone(); $geo.Transform = New-Object System.Windows.Media.MatrixTransform $m
-    return Get-Tile $size $o $side $geo
-}
-# Taskbar and title bar sizes: the same mark with thicker arrows on whole
-# pixels (and fewer rays below 30), because the full one blurs when it is small.
-function Render-SmallIcon([int]$s) {
-    $line = [Math]::Max(2, [Math]::Round($s * 0.083)); $half = ($line % 2) / 2
-    $y1 = [Math]::Round($s * 0.655) - $half; $y2 = $y1 + [Math]::Max($line + 1, [Math]::Round($s * 0.155))
-    if ($s -lt 30) { $rays = @(0..7 | ForEach-Object { , @((-90 + 45 * $_), ($s * 0.37)) }); $w = 2; $c = [Math]::Round($s * 0.42) }
-    else { $rays = @(@(-92, 36), @(-57, 33.5), @(-27, 36), @(4, 33), @(36, 36), @(70, 33.5), @(101, 36), @(134, 34), @(167, 36), @(199, 33), @(232, 35) | ForEach-Object { , @($_[0], ($_[1] / 36 * $s * 0.385)) }); $w = $s * 0.092; $c = $s * 0.435 }
-    $geo = Get-Mark (Get-Burst $c $c $rays ($w * 0.75) $w) ($s * 0.54) ($s * 0.895) $y1 $y2 ($s * 0.09) $line ([Math]::Max(1, $s * 0.04)) 0 $(if ($s -lt 30) { 0 } else { $s * 0.09 })
-    return Get-Tile $s 0 $s $geo
 }
 function Get-Png($bmp) {
     $enc = New-Object System.Windows.Media.Imaging.PngBitmapEncoder
@@ -88,9 +70,10 @@ function Get-Png($bmp) {
     $ms = New-Object System.IO.MemoryStream; $enc.Save($ms); return , $ms.ToArray()
 }
 # The Windows icon, all sizes in one file:  . assets\Icon.ps1; Save-Ico "$PWD\windows\ClaudeAccounts.ico"
+# The README's logo:  [IO.File]::WriteAllBytes("$PWD\assets\logo.png", (Get-Png (Render-Icon 1024 0)))
 function Save-Ico([string]$path) {
     $sizes = 16, 20, 24, 30, 32, 36, 40, 48, 64, 256
-    $pngs = @($sizes | ForEach-Object { , (Get-Png $(if ($_ -le 48) { Render-SmallIcon $_ } else { Render-Icon $_ 0 })) })
+    $pngs = @($sizes | ForEach-Object { , (Get-Png (Render-Icon $_ 0)) })
     $ms = New-Object System.IO.MemoryStream; $w = New-Object System.IO.BinaryWriter $ms
     $w.Write([uint16]0); $w.Write([uint16]1); $w.Write([uint16]$sizes.Count)
     $at = 6 + 16 * $sizes.Count

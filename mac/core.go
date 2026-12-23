@@ -498,6 +498,7 @@ type chatRow struct {
 	Status    map[string]string  `json:"status"` // ok, behind, missing, split, stuck, gone, deleted
 	Reach     map[string]reach   `json:"reach"`
 	DeletedAt map[string]float64 `json:"deletedAt"`
+	InOpen    bool               `json:"inOpen"` // the signed-in account has a file for it
 }
 
 func (c *Core) overview(accts []*account) ([]chatRow, error) {
@@ -518,7 +519,7 @@ func (c *Core) overview(accts []*account) ([]chatRow, error) {
 			return nil, err
 		}
 		gone := c.gone(r.best.cli)
-		row := chatRow{key, r.best.title, r.best.progress, map[string]string{}, map[string]reach{}, map[string]float64{}}
+		row := chatRow{key, r.best.title, r.best.progress, map[string]string{}, map[string]reach{}, map[string]float64{}, c.inOpenAccount(key)}
 		for _, a := range accts {
 			if m, ok := a.deleted[key]; ok {
 				row.Status[a.id], row.DeletedAt[a.id] = "deleted", m.at
@@ -732,8 +733,47 @@ type syncResult struct {
 
 var errRunning = errors.New("Claude is open. Quit it first.")
 
+// Claude keeps the chat list of the account it's signed in to in memory and
+// writes it back, so that account's files only change while Claude is closed.
+// It doesn't use the other accounts' files, so deleting a chat from those is fine
+// while it's open. (Adding or updating isn't: that reads chats Claude may be writing.)
+func (c *Core) fineWhileOpen(plan []entry) bool {
+	here, err := c.signedIn()
+	if err != nil || here == "" {
+		return false
+	}
+	for _, e := range plan {
+		if len(e.Joins) > 0 || len(e.Actions) == 0 {
+			return false
+		}
+		for _, a := range e.Actions {
+			if a.Kind != "Remove" || strings.EqualFold(a.Account, here) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// Whether the account Claude is signed in to has a file for this chat (also
+// true when that can't be told), so Claude has to close before it's deleted.
+func (c *Core) inOpenAccount(key string) bool {
+	here, err := c.signedIn()
+	if err != nil || here == "" {
+		return true
+	}
+	orgs, _ := os.ReadDir(filepath.Join(c.Root, here))
+	for _, o := range orgs {
+		if exists(filepath.Join(c.Root, here, o.Name(), key+".json")) {
+			return true
+		}
+	}
+	return false
+}
+
 func (c *Core) runPlan(plan []entry) (r syncResult, err error) {
-	if c.running() {
+	open := c.running()
+	if open && !c.fineWhileOpen(plan) {
 		return r, errRunning
 	}
 	if len(plan) == 0 {
@@ -744,7 +784,23 @@ func (c *Core) runPlan(plan []entry) (r syncResult, err error) {
 	for n := 2; exists(backup); n++ {
 		backup = filepath.Join(c.AppDir, fmt.Sprintf("%s_%d", stamp, n))
 	}
-	if err := copyTree(c.Root, backup); err != nil {
+	save := func() error { return copyTree(c.Root, backup) }
+	if open { // Claude may be writing in its own account's folder: only the ones that change
+		save = func() error {
+			for _, e := range plan {
+				for _, a := range e.Actions {
+					if to := filepath.Join(backup, a.Account); !exists(to) {
+						if err := copyTree(filepath.Join(c.Root, a.Account), to); err != nil {
+							return err
+						}
+					}
+				}
+			}
+			return nil
+		}
+	}
+	if err := save(); err != nil {
+		os.RemoveAll(backup) // half a backup is no backup
 		return r, fmt.Errorf("couldn't make a backup first, so nothing was changed: %w", err)
 	}
 	// Keep the 10 most recent backups.
@@ -975,13 +1031,17 @@ func (c *Core) rename(id, name string) error {
 type settings struct {
 	SwitchSync string // ask, always, never
 	LastSync   bool   // what was picked last time it asked
+	Theme      string // system (as the Mac), light, dark
 }
 
 func (c *Core) settings() settings {
-	s := settings{"ask", true}
+	s := settings{"ask", true, "system"}
 	readJSON(filepath.Join(c.Store, "settings.json"), &s)
 	if s.SwitchSync != "always" && s.SwitchSync != "never" {
 		s.SwitchSync = "ask"
+	}
+	if s.Theme != "light" && s.Theme != "dark" {
+		s.Theme = "system"
 	}
 	return s
 }

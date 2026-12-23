@@ -22,6 +22,8 @@ Card $C local_s3 $cli3 $x3 'Only in C' 1700000300000
 [IO.File]::WriteAllText("$W\appdata\Claude\config.json", '{"oauth:tokenCache":"TOKEN-A","lastKnownAccountUuid":"'+$A+'","keepMe":{"x":[1,[2,3]]}}')
 [IO.File]::WriteAllText("$W\appdata\Claude\Network\Cookies", 'cookie-A')
 [IO.File]::WriteAllText("$W\appdata\Claude\claude-code-sessions_account-names.json", '{"'+$A+'":"Alex","'+$B+'":"Sam"}')
+# Light, so the colours checked don't depend on this PC's own setting.
+New-Item -ItemType Directory "$W\local\ClaudeAccountSwitcher" | Out-Null; [IO.File]::WriteAllText("$W\local\ClaudeAccountSwitcher\settings.json", '{"Theme":"light"}')
 $i | ConvertTo-Json | Set-Content "$W\ids.json"
 foreach ($f in 'ClaudeAccountsCore.ps1','Claude-Accounts.ps1','ClaudeAccountsWorker.ps1') {
   $src = Get-Content "$(Split-Path $PSScriptRoot)\$f" -Raw

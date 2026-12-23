@@ -45,6 +45,48 @@ $script:LoginFiles      = @('Network\Cookies', 'Network\Cookies-journal')
 $script:LoginConfigKeys = @('oauth:tokenCache', 'oauth:tokenCacheV2', 'lastKnownAccountUuid', 'lastActiveOrgUuid')
 
 # ===========================================================================
+# Files with long paths. Claude keeps some files under names so long that their
+# full path, above all inside a backup, goes past the 260 characters Windows
+# normally allows; Copy-Item and Remove-Item then fail. The \\?\ form has no limit.
+# ===========================================================================
+
+function Get-LongPath([string]$Path) {
+    if ($Path.StartsWith('\\?\')) { return $Path }
+    if ($Path.StartsWith('\\')) { return '\\?\UNC\' + $Path.Substring(2) }
+    return '\\?\' + $Path
+}
+
+function Test-File([string]$Path) { return [System.IO.File]::Exists((Get-LongPath $Path)) }
+
+function Copy-File([string]$From, [string]$To) { [System.IO.File]::Copy((Get-LongPath $From), (Get-LongPath $To), $true) }
+
+# Copies a folder with everything in it. Links to other places aren't followed.
+function Copy-Folder([string]$From, [string]$To) {
+    $dir = New-Object System.IO.DirectoryInfo (Get-LongPath $From)
+    $dest = Get-LongPath $To
+    [void][System.IO.Directory]::CreateDirectory($dest)
+    foreach ($f in $dir.GetFiles()) { [System.IO.File]::Copy("$($dir.FullName)\$($f.Name)", "$dest\$($f.Name)", $true) }
+    foreach ($d in $dir.GetDirectories()) {
+        if ($d.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
+        Copy-Folder "$($dir.FullName)\$($d.Name)" "$dest\$($d.Name)"
+    }
+}
+
+function Remove-Folder([string]$Path) {
+    $dir = New-Object System.IO.DirectoryInfo (Get-LongPath $Path)
+    foreach ($f in $dir.GetFiles()) {
+        $p = "$($dir.FullName)\$($f.Name)"
+        [System.IO.File]::SetAttributes($p, [IO.FileAttributes]::Normal)   # a read-only file can't be deleted
+        [System.IO.File]::Delete($p)
+    }
+    foreach ($d in $dir.GetDirectories()) {
+        $p = "$($dir.FullName)\$($d.Name)"
+        if ($d.Attributes -band [IO.FileAttributes]::ReparsePoint) { [System.IO.Directory]::Delete($p) } else { Remove-Folder $p }
+    }
+    [System.IO.Directory]::Delete($dir.FullName)
+}
+
+# ===========================================================================
 # Claude Desktop: where it is, whether it's running, starting and quitting it
 # ===========================================================================
 
@@ -260,13 +302,15 @@ function Get-CardInfo([System.IO.FileInfo]$File) {
 # ---- Settings ----
 # SwitchSync: sync chats when switching accounts: 'ask', 'always' or 'never'.
 # LastSync: what was picked last time it asked.
+# Theme: 'system' (as Windows), 'light' or 'dark'.
 function Read-AppSettings {
-    $s = [pscustomobject]@{ SwitchSync = 'ask'; LastSync = $true }
+    $s = [pscustomobject]@{ SwitchSync = 'ask'; LastSync = $true; Theme = 'system' }
     if (Test-Path -LiteralPath $script:SettingsPath) {
         try {
             $j = Get-Content -LiteralPath $script:SettingsPath -Raw -Encoding UTF8 | ConvertFrom-Json
             if ($j.SwitchSync -in 'ask', 'always', 'never') { $s.SwitchSync = [string]$j.SwitchSync }
             if ($j.LastSync -is [bool]) { $s.LastSync = $j.LastSync }
+            if ($j.Theme -in 'system', 'light', 'dark') { $s.Theme = [string]$j.Theme }
         } catch { }
     }
     return $s
@@ -321,10 +365,22 @@ function Remove-AccountData([string]$AccountId) {
     Remove-SavedLogin $AccountId
     $dir = Join-Path $script:SyncRoot $AccountId
     if (Test-Path -LiteralPath $dir) {
-        if ($env:CLAUDE_ACCOUNTS_TEST_NO_RECYCLE) { Remove-Item -LiteralPath $dir -Recurse -Force }   # tests only
+        if ($env:CLAUDE_ACCOUNTS_TEST_NO_RECYCLE) { Remove-Folder $dir }   # tests only
         else {
+            # The Recycle Bin can't take long paths: give the folder a shorter one first.
+            $all = [System.IO.Directory]::GetFileSystemEntries((Get-LongPath $dir), '*', 'AllDirectories')
+            if (@($all | Where-Object { $_.Length - 4 -ge 248 }).Count) {
+                $short = Join-Path $script:AppDir ('removed-' + $AccountId.Substring(0, 8))
+                if (Test-Path -LiteralPath $short) { $short += '-' + (Get-Date -Format 'HHmmss') }
+                [System.IO.Directory]::Move((Get-LongPath $dir), (Get-LongPath $short))
+            } else { $short = $dir }
             Add-Type -AssemblyName Microsoft.VisualBasic
-            [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($dir, 'OnlyErrorDialogs', 'SendToRecycleBin')
+            try { [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($short, 'OnlyErrorDialogs', 'SendToRecycleBin') }
+            catch {
+                # Not removed: it goes back to where it was.
+                if ($short -ne $dir -and (Test-Path -LiteralPath $short)) { [System.IO.Directory]::Move((Get-LongPath $short), (Get-LongPath $dir)) }
+                throw
+            }
         }
     }
     Set-AccountRemoved $AccountId $false   # nothing left to hide
@@ -1355,9 +1411,39 @@ function Get-ChatOverview($Accounts) {
 # $Say is called with (message, color) for each line worth showing.
 function Invoke-SyncPlan($Plan, [scriptblock]$Say) {
     if (-not $Say) { $Say = { param($m, $c) } }
-    if (Test-ClaudeDesktopRunning) { throw "Claude Desktop is running. Quit it first." }
+    $open = Test-ClaudeDesktopRunning
+    if ($open -and -not (Test-PlanFineWhileOpen $Plan)) { throw "Claude Desktop is running. Quit it first." }
     $lock = Enter-SyncLock
-    try { return (Invoke-SyncPlanLocked $Plan $Say) } finally { $lock.Dispose() }
+    try { return (Invoke-SyncPlanLocked $Plan $Say $open) } finally { $lock.Dispose() }
+}
+
+# Claude keeps the chat list of the account it's signed in to in memory and
+# writes it back, so that account's files only change while Claude is closed.
+# It doesn't use the other accounts' files, so deleting a chat from those is fine
+# while it's open. (Adding or updating isn't: that reads chats Claude may be writing.)
+function Test-PlanFineWhileOpen($Plan) {
+    $here = $null
+    try { $here = Get-SignedInAccountId } catch { }
+    if (-not $here) { return $false }
+    foreach ($e in $Plan) {
+        if ($e.Joins.Count -gt 0 -or -not $e.Actions.Count) { return $false }
+        foreach ($a in $e.Actions) { if ($a.Kind -ne 'Remove' -or $a.Account -eq $here) { return $false } }
+    }
+    return $true
+}
+
+# $true if the account Claude is signed in to has a file for this chat (also when
+# that can't be told), so Claude has to close before the chat is deleted.
+function Test-ChatInOpenAccount([string]$Key) {
+    $here = $null
+    try { $here = Get-SignedInAccountId } catch { }
+    if (-not $here) { return $true }
+    $dir = Join-Path $script:SyncRoot $here
+    if (-not (Test-Path -LiteralPath $dir)) { return $false }
+    foreach ($org in @(Get-ChildItem -LiteralPath $dir -Directory)) {
+        if (Test-Path -LiteralPath (Join-Path $org.FullName "$Key.json")) { return $true }
+    }
+    return $false
 }
 
 # Only one sync or undo at a time, even from two windows or the command line.
@@ -1372,7 +1458,7 @@ function Enter-SyncLock {
     throw "another sync is already running. Try again when it has finished."
 }
 
-function Invoke-SyncPlanLocked($Plan, [scriptblock]$Say) {
+function Invoke-SyncPlanLocked($Plan, [scriptblock]$Say, [bool]$ClaudeOpen) {
     $r = [pscustomobject]@{ Joined = 0; Added = 0; Updated = 0; Failed = 0; Backup = $null; BroughtBack = 0; Removed = 0; ChatsBack = 0; ChatsDeleted = 0 }
     foreach ($e in $Plan) {
         if (@($e.Actions | Where-Object { $_.Kind -eq 'Unmark' }).Count) { $r.ChatsBack++ }
@@ -1390,13 +1476,25 @@ function Invoke-SyncPlanLocked($Plan, [scriptblock]$Say) {
         $backup = Join-Path $script:AppDir ("claude-code-sessions_backup_{0}_{1}" -f $stamp, $n)
         $n++
     }
-    Copy-Item -LiteralPath $script:SyncRoot -Destination $backup -Recurse
+    try {
+        if ($ClaudeOpen) {
+            # Claude may be writing in its own account's folder: back up only the ones that change.
+            foreach ($id in @($work | ForEach-Object { $_.Actions } | ForEach-Object { $_.Account } | Sort-Object -Unique)) {
+                Copy-Folder (Join-Path $script:SyncRoot $id) (Join-Path $backup $id)
+            }
+        } else { Copy-Folder $script:SyncRoot $backup }
+    } catch {
+        $e = $_.Exception
+        while ($e.InnerException) { $e = $e.InnerException }
+        try { Remove-Folder $backup } catch { }      # half a backup is no backup
+        throw "Couldn't make a backup first, so nothing was changed. $($e.Message)"
+    }
     $r.Backup = $backup
     & $Say "Backup saved: $backup" 'DarkGray'
     # Keep the 10 most recent backups (only the newest is needed for undo).
     $old = @(Get-ChildItem -LiteralPath $script:AppDir -Directory -Filter 'claude-code-sessions_backup_*' |
              Sort-Object Name -Descending | Select-Object -Skip 10)
-    foreach ($d in $old) { try { Remove-Item -LiteralPath $d.FullName -Recurse -Force } catch { } }
+    foreach ($d in $old) { try { Remove-Folder $d.FullName } catch { } }
 
     $log = New-Object System.Collections.Generic.List[string]
     $backedUp = @{}
@@ -1411,7 +1509,7 @@ function Invoke-SyncPlanLocked($Plan, [scriptblock]$Say) {
                     $tdir = Join-Path $backup 'conversations'
                     if (-not (Test-Path -LiteralPath $tdir)) { New-Item -ItemType Directory -Path $tdir | Out-Null }
                     $tname = (Split-Path -Leaf (Split-Path -Parent $j.Path)) + '__' + (Split-Path -Leaf $j.Path)
-                    Copy-Item -LiteralPath $j.Path -Destination (Join-Path $tdir $tname)
+                    Copy-File $j.Path (Join-Path $tdir $tname)
                     $backedUp[$j.Path] = 1
                 }
                 Set-TranscriptLink $j.Path $j.Node $j.Field $j.Old $j.New
@@ -1440,7 +1538,7 @@ function Invoke-SyncPlanLocked($Plan, [scriptblock]$Say) {
             }
             if ($item.Kind -eq 'Remove') {
                 $orig = Join-Path $backup $item.Dest.Substring($script:SyncRoot.Length).TrimStart('\')
-                if (-not (Test-Path -LiteralPath $orig)) { throw "the backup of '$($entry.Title)' is missing; nothing was deleted" }
+                if (-not (Test-File $orig)) { throw "the backup of '$($entry.Title)' is missing; nothing was deleted" }
                 if (-not (Test-Path -LiteralPath $item.Marker)) {
                     $now = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
                     [System.IO.File]::WriteAllText($item.Marker, [string]$now, $script:Utf8NoBom)
@@ -1586,8 +1684,8 @@ function Invoke-SyncUndoLocked([scriptblock]$Say) {
         }
         if ($kind -eq 'REMOVED') {
             # A chat that was deleted everywhere: put its card back.
-            if ($parts.Count -ge 3 -and -not (Test-Path -LiteralPath $p) -and (Test-Path -LiteralPath $parts[2])) {
-                Copy-Item -LiteralPath $parts[2] -Destination $p
+            if ($parts.Count -ge 3 -and -not (Test-Path -LiteralPath $p) -and (Test-File $parts[2])) {
+                Copy-File $parts[2] $p
                 $r.Restored++
             }
             continue
@@ -1601,16 +1699,16 @@ function Invoke-SyncUndoLocked([scriptblock]$Say) {
             # been used since (its card was left as it is above).
             $card = Join-Path (Split-Path -Parent $p) ('local_' + (Split-Path -Leaf $p).Substring(8) + '.json')
             if ($keptPaths.ContainsKey($card.ToLowerInvariant())) { continue }
-            if ($parts.Count -ge 3 -and -not (Test-Path -LiteralPath $p) -and (Test-Path -LiteralPath $parts[2])) {
-                Copy-Item -LiteralPath $parts[2] -Destination $p
+            if ($parts.Count -ge 3 -and -not (Test-Path -LiteralPath $p) -and (Test-File $parts[2])) {
+                Copy-File $parts[2] $p
             }
             continue
         }
         if ($kind -eq 'UPDATED') {
             $orig = $null
             if ($parts.Count -ge 3) { $orig = $parts[2] }
-            if ($orig -and (Test-Path -LiteralPath $orig)) {
-                Copy-Item -LiteralPath $orig -Destination $p -Force
+            if ($orig -and (Test-File $orig)) {
+                Copy-File $orig $p
                 $r.Restored++
             }
         } elseif (Test-Path -LiteralPath $p) {

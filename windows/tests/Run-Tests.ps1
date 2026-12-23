@@ -26,7 +26,8 @@ if (-not $Name) {
         if (-not $ok) { $bad++; $out; Get-Content "$root\$($r.Name).err" }
     }
     if ($bad) { "$bad failed. Details: $root"; exit 1 }
-    Remove-Item $root -Recurse -Force
+    # One test makes paths too long for Remove-Item.
+    & { param($dir) . "$(Split-Path $PSScriptRoot)\ClaudeAccountsCore.ps1"; Remove-Folder $dir } $root
     'All passed.'
     exit 0
 }

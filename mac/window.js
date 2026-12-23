@@ -42,9 +42,18 @@ function run(argv) {
   win.title = 'ClodHopper';
   win.releasedWhenClosed = false;
   win.minSize = $.NSMakeSize(560, 520);
+  // See-through title bar: the page reaches the top edge and leaves room for the
+  // window's buttons (#window tells it to). Without this the bar is just grey.
+  let page = url;
+  try {
+    win.titlebarAppearsTransparent = true;
+    win.titleVisibility = 1;           // hidden: the cover shows the name
+    win.styleMask = style | (1 << 15); // the page goes under the title bar
+    page = url + '#window';
+  } catch (e) { }
   const view = $.WKWebView.alloc.initWithFrameConfiguration(frame, $.WKWebViewConfiguration.alloc.init);
   win.contentView = view;
-  view.loadRequest($.NSURLRequest.requestWithURL($.NSURL.URLWithString(url)));
+  view.loadRequest($.NSURLRequest.requestWithURL($.NSURL.URLWithString(page)));
   win.center;
   win.makeKeyAndOrderFront(null);
   app.activateIgnoringOtherApps(true);

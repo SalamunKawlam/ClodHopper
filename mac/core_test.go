@@ -309,3 +309,58 @@ func TestDeletedInOneAccountStillSyncsToTheOthers(t *testing.T) {
 		t.Fatal(st, plan)
 	}
 }
+
+// Deleting a chat the signed-in account doesn't have works while Claude is
+// open; one it does have waits until Claude is closed.
+func TestDeleteWhileClaudeIsOpen(t *testing.T) {
+	const org = "0a000000-0000-0000-0000-00000000000a"
+	for _, has := range []bool{false, true} {
+		c := world(t) // signed in to A
+		c.running = func() bool { return true }
+		file := func(id string) string { return filepath.Join(c.Root, id, org, "local_1.json") }
+		card := `{"sessionId":"local_1","cliSessionId":"x","title":"T","lastActivityAt":5}`
+		put(t, file(idB), card)
+		put(t, filepath.Join(c.Root, idA, org, "local_9.json"), `{"sessionId":"local_9","cliSessionId":"y","title":"Other"}`)
+		put(t, filepath.Join(c.Root, idA, org, "deleted_1"), "1767225700000")
+		if has {
+			put(t, file(idA), card)
+		}
+		s := &server{c: c}
+		q := request{Keys: []string{"local_1"}, Decide: map[string]string{"local_1": "delete"}}
+		if s.deletesElsewhere(q) == has || s.deletesElsewhere(request{}) || s.deletesElsewhere(request{Keys: q.Keys, Decide: map[string]string{"local_1": "restore"}}) {
+			t.Fatal("wrong choice about closing Claude", has)
+		}
+		c.indexTranscripts()
+		accts, err := c.accounts()
+		if err != nil {
+			t.Fatal(err)
+		}
+		plan, _, err := c.plan(accts, accts, q.Decide)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var some []entry
+		for _, e := range plan {
+			if e.Key == "local_1" {
+				some = append(some, e)
+			}
+		}
+		r, err := c.runPlan(some)
+		if has {
+			if err == nil || !exists(file(idA)) || !exists(file(idB)) {
+				t.Fatal("changed the open account's chats", err)
+			}
+			continue
+		}
+		if err != nil || r.ChatsDeleted != 1 || exists(file(idB)) {
+			t.Fatal(r, err)
+		}
+		if b, _ := filepath.Glob(filepath.Join(c.AppDir, "claude-code-sessions_backup_*", "*")); len(b) != 1 || filepath.Base(b[0]) != idB {
+			t.Fatal("backup should hold only the account that changed:", b)
+		}
+		c.running = func() bool { return false }
+		if _, err := c.undo(); err != nil || text(file(idB)) != card {
+			t.Fatal("undo", err)
+		}
+	}
+}

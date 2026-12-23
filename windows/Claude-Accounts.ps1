@@ -22,13 +22,14 @@ $ErrorActionPreference = 'Stop'
 try {
     [AppContext]::SetSwitch('Switch.System.Windows.DoNotScaleForDpiChanges', $false)
     if (-not ('ClaudeAccounts.Dpi' -as [type])) {
-        Add-Type -Namespace ClaudeAccounts -Name Dpi -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(System.IntPtr value); [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int processId);'
+        Add-Type -Namespace ClaudeAccounts -Name Dpi -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(System.IntPtr value); [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int processId); [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(System.IntPtr window, int attribute, ref int value, int size);'
     }
     [void][ClaudeAccounts.Dpi]::SetProcessDpiAwarenessContext([IntPtr](-4))   # per monitor, v2
 } catch { }
 
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
 trap {
+    if ($RenderTo -or $env:TEST_ACTIONS) { [Console]::Error.WriteLine("$_ $($_.InvocationInfo.PositionMessage)"); exit 1 }   # a test mustn't wait for a click
     [void][System.Windows.MessageBox]::Show("Something went wrong:`n`n$($_.Exception.Message)", 'ClodHopper', 'OK', 'Error')
     exit 1
 }
@@ -53,15 +54,13 @@ $Dot = [string][char]0x00B7
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="ClodHopper" Width="680" Height="900" MinWidth="560" MinHeight="560"
-        WindowStartupLocation="CenterScreen" Background="#F3F3F3"
-        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" Foreground="#1B1B1B"
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource Bg}"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" Foreground="{DynamicResource Text}"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
         TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="ClearType" TextOptions.TextHintingMode="Animated">
   <Window.Resources>
     <FontFamily x:Key="Icons">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
-    <SolidColorBrush x:Key="Accent" Color="#005FB8"/>
-    <SolidColorBrush x:Key="Secondary" Color="#5F5F5F"/>
-    <SolidColorBrush x:Key="Stroke" Color="#E5E5E5"/>
+    <!-- Colours are named here and set by Update-Theme, from $Palette. -->
 
     <Style x:Key="Glyph" TargetType="TextBlock">
       <Setter Property="FontFamily" Value="{StaticResource Icons}"/>
@@ -70,7 +69,7 @@ $Dot = [string][char]0x00B7
     </Style>
     <Style x:Key="Caption" TargetType="TextBlock">
       <Setter Property="FontSize" Value="12"/>
-      <Setter Property="Foreground" Value="{StaticResource Secondary}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Dim}"/>
       <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
     <Style x:Key="SectionTitle" TargetType="TextBlock">
@@ -83,7 +82,7 @@ $Dot = [string][char]0x00B7
     <CubicEase x:Key="Glide" EasingMode="EaseOut"/>
     <!-- Arrows are drawn shapes: text sits on whole pixels, so it can't glide -->
     <Style x:Key="Arrow" TargetType="Path">
-      <Setter Property="Stroke" Value="#1B1B1B"/>
+      <Setter Property="Stroke" Value="{DynamicResource Text}"/>
       <Setter Property="StrokeThickness" Value="1.3"/>
       <Setter Property="StrokeStartLineCap" Value="Round"/>
       <Setter Property="StrokeEndLineCap" Value="Round"/>
@@ -97,7 +96,7 @@ $Dot = [string][char]0x00B7
     <Style x:Key="Skeleton" TargetType="Border">
       <Setter Property="Height" Value="10"/>
       <Setter Property="CornerRadius" Value="5"/>
-      <Setter Property="Background" Value="#E3E3E3"/>
+      <Setter Property="Background" Value="{DynamicResource Groove}"/>
       <Setter Property="HorizontalAlignment" Value="Left"/>
       <Style.Triggers>
         <Trigger Property="IsVisible" Value="True">
@@ -115,8 +114,8 @@ $Dot = [string][char]0x00B7
     <!-- A button in a group overrides this to square off its inner corners. -->
     <CornerRadius x:Key="BtnCorner">4</CornerRadius>
     <Style x:Key="Card" TargetType="Border">
-      <Setter Property="Background" Value="#FFFFFF"/>
-      <Setter Property="BorderBrush" Value="{StaticResource Stroke}"/>
+      <Setter Property="Background" Value="{DynamicResource CardBg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="6"/>
       <Setter Property="Padding" Value="16,12"/>
@@ -129,14 +128,14 @@ $Dot = [string][char]0x00B7
     <Style x:Key="FocusRing">
       <Setter Property="Control.Template">
         <Setter.Value>
-          <ControlTemplate><Border BorderBrush="#1B1B1B" BorderThickness="2" CornerRadius="6" Margin="-3" SnapsToDevicePixels="True"/></ControlTemplate>
+          <ControlTemplate><Border BorderBrush="{DynamicResource Text}" BorderThickness="2" CornerRadius="6" Margin="-3" SnapsToDevicePixels="True"/></ControlTemplate>
         </Setter.Value>
       </Setter>
     </Style>
     <Style x:Key="FocusRingInside">
       <Setter Property="Control.Template">
         <Setter.Value>
-          <ControlTemplate><Border BorderBrush="#1B1B1B" BorderThickness="2" CornerRadius="5" Margin="4,1" SnapsToDevicePixels="True"/></ControlTemplate>
+          <ControlTemplate><Border BorderBrush="{DynamicResource Text}" BorderThickness="2" CornerRadius="5" Margin="4,1" SnapsToDevicePixels="True"/></ControlTemplate>
         </Setter.Value>
       </Setter>
     </Style>
@@ -144,9 +143,9 @@ $Dot = [string][char]0x00B7
     <!-- Buttons. "ov" is a tint that fades in on hover and deepens on press;
          the label dims slightly while pressed. -->
     <Style x:Key="Btn" TargetType="Button">
-      <Setter Property="Background" Value="#FDFDFD"/>
-      <Setter Property="Foreground" Value="#1B1B1B"/>
-      <Setter Property="BorderBrush" Value="#D6D6D6"/>
+      <Setter Property="Background" Value="{DynamicResource BtnBg}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource BtnLine}"/>
       <Setter Property="FontSize" Value="14"/>
       <Setter Property="Padding" Value="14,0"/>
       <Setter Property="Height" Value="32"/>
@@ -178,17 +177,28 @@ $Dot = [string][char]0x00B7
                   </VisualState>
                 </VisualStateGroup>
               </VisualStateManager.VisualStateGroups>
-              <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="4"/>
-              <Border x:Name="ov" Background="#000000" Opacity="0" CornerRadius="4"/>
+              <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource BtnCorner}"/>
+              <Border x:Name="ov" Background="{DynamicResource Tint}" Opacity="0" CornerRadius="{DynamicResource BtnCorner}"/>
               <ContentPresenter x:Name="cp" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Grid>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
     </Style>
+    <!-- The dots at the end of an account's row: joined to its button, or on their own -->
+    <Style x:Key="MoreBtn" TargetType="Button" BasedOn="{StaticResource Btn}">
+      <Setter Property="Tag" Value="more"/>
+      <Setter Property="Content" Value="&#xE712;"/>
+      <Setter Property="FontFamily" Value="{StaticResource Icons}"/>
+      <Setter Property="MinWidth" Value="0"/>
+      <Setter Property="Width" Value="32"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="ToolTip" Value="More options"/>
+      <Setter Property="AutomationProperties.Name" Value="{Binding Name, StringFormat='More options for {0}'}"/>
+    </Style>
     <Style x:Key="AccentBtn" TargetType="Button" BasedOn="{StaticResource Btn}">
-      <Setter Property="Background" Value="{StaticResource Accent}"/>
-      <Setter Property="Foreground" Value="#FFFFFF"/>
+      <Setter Property="Background" Value="{DynamicResource Accent}"/>
+      <Setter Property="Foreground" Value="{DynamicResource OnAccent}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
@@ -215,8 +225,8 @@ $Dot = [string][char]0x00B7
                 </VisualStateGroup>
               </VisualStateManager.VisualStateGroups>
               <Border Background="{TemplateBinding Background}" CornerRadius="{DynamicResource BtnCorner}"/>
-              <Border x:Name="ov" Background="#FFFFFF" Opacity="0" CornerRadius="{DynamicResource BtnCorner}"/>
-              <Border x:Name="off" Background="#C5C5C5" Opacity="0" CornerRadius="{DynamicResource BtnCorner}"/>
+              <Border x:Name="ov" Background="{DynamicResource AccentTint}" Opacity="0" CornerRadius="{DynamicResource BtnCorner}"/>
+              <Border x:Name="off" Background="{DynamicResource AccentOff}" Opacity="0" CornerRadius="{DynamicResource BtnCorner}"/>
               <ContentPresenter x:Name="cp" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Grid>
           </ControlTemplate>
@@ -224,7 +234,7 @@ $Dot = [string][char]0x00B7
       </Setter>
     </Style>
     <Style x:Key="LinkBtn" TargetType="Button">
-      <Setter Property="Foreground" Value="{StaticResource Accent}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="FontSize" Value="14"/>
       <Setter Property="Cursor" Value="Hand"/>
@@ -256,7 +266,7 @@ $Dot = [string][char]0x00B7
                 </VisualStateGroup>
               </VisualStateManager.VisualStateGroups>
               <Border Background="{TemplateBinding Background}" CornerRadius="4"/>
-              <Border x:Name="ov" Background="#000000" Opacity="0" CornerRadius="4"/>
+              <Border x:Name="ov" Background="{DynamicResource Tint}" Opacity="0" CornerRadius="4"/>
               <ContentPresenter x:Name="cp" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" HorizontalAlignment="Center"/>
             </Grid>
           </ControlTemplate>
@@ -264,13 +274,14 @@ $Dot = [string][char]0x00B7
       </Setter>
     </Style>
     <Style x:Key="IconBtn" TargetType="Button" BasedOn="{StaticResource LinkBtn}">
-      <Setter Property="Foreground" Value="#1B1B1B"/>
+      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
       <Setter Property="Width" Value="32"/>
       <Setter Property="Height" Value="32"/>
       <Setter Property="Padding" Value="0"/>
     </Style>
     <!-- A whole card that opens another page; its arrow moves a little on hover -->
     <Style x:Key="RowBtn" TargetType="Button">
+      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
       <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
@@ -311,8 +322,8 @@ $Dot = [string][char]0x00B7
                   </VisualState>
                 </VisualStateGroup>
               </VisualStateManager.VisualStateGroups>
-              <Border Background="#FFFFFF" BorderBrush="#E5E5E5" BorderThickness="1" CornerRadius="6" MinHeight="64"/>
-              <Border x:Name="ov" Background="#000000" Opacity="0" CornerRadius="6"/>
+              <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="6" MinHeight="64"/>
+              <Border x:Name="ov" Background="{DynamicResource Tint}" Opacity="0" CornerRadius="6"/>
               <Grid x:Name="cp" Margin="17,13">
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="*"/>
@@ -331,6 +342,7 @@ $Dot = [string][char]0x00B7
 
     <!-- Check box (a whole row can be one) -->
     <Style x:Key="Check" TargetType="CheckBox">
+      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInside}"/>
       <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
@@ -393,7 +405,7 @@ $Dot = [string][char]0x00B7
                   </VisualState>
                 </VisualStateGroup>
               </VisualStateManager.VisualStateGroups>
-              <Border x:Name="ov" Background="#000000" Opacity="0" CornerRadius="4" Margin="4,1"/>
+              <Border x:Name="ov" Background="{DynamicResource Tint}" Opacity="0" CornerRadius="4" Margin="4,1"/>
               <Grid Margin="{TemplateBinding Padding}">
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="Auto"/>
@@ -401,9 +413,9 @@ $Dot = [string][char]0x00B7
                 </Grid.ColumnDefinitions>
                 <Grid Width="20" Height="20" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
                   <Grid.RenderTransform><ScaleTransform x:Name="boxScale"/></Grid.RenderTransform>
-                  <Border CornerRadius="4" BorderThickness="1" BorderBrush="#8A8A8A" Background="#FFFFFF"/>
-                  <Border x:Name="fill" CornerRadius="4" Background="{StaticResource Accent}" Opacity="0">
-                    <TextBlock FontFamily="{StaticResource Icons}" Text="&#xE73E;" FontSize="12" Foreground="#FFFFFF" RenderTransformOrigin="0.5,0.5"
+                  <Border CornerRadius="4" BorderThickness="1" BorderBrush="{DynamicResource Edge}" Background="{DynamicResource FieldBg}"/>
+                  <Border x:Name="fill" CornerRadius="4" Background="{DynamicResource Accent}" Opacity="0">
+                    <TextBlock FontFamily="{StaticResource Icons}" Text="&#xE73E;" FontSize="12" Foreground="{DynamicResource OnAccent}" RenderTransformOrigin="0.5,0.5"
                                HorizontalAlignment="Center" VerticalAlignment="Center">
                       <TextBlock.RenderTransform><ScaleTransform x:Name="markScale" ScaleX="0.4" ScaleY="0.4"/></TextBlock.RenderTransform>
                     </TextBlock>
@@ -419,6 +431,7 @@ $Dot = [string][char]0x00B7
 
     <!-- On/off switch with its label on the left (the whole row toggles it) -->
     <Style x:Key="Switch" TargetType="CheckBox">
+      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
       <Setter Property="Template">
@@ -480,8 +493,8 @@ $Dot = [string][char]0x00B7
                   </VisualState>
                 </VisualStateGroup>
               </VisualStateManager.VisualStateGroups>
-              <Border Background="#F7F7F7" BorderBrush="#E5E5E5" BorderThickness="1" CornerRadius="6"/>
-              <Border x:Name="ov" Background="#000000" Opacity="0" CornerRadius="6"/>
+              <Border Background="{DynamicResource Soft}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="6"/>
+              <Border x:Name="ov" Background="{DynamicResource Tint}" Opacity="0" CornerRadius="6"/>
               <Grid Margin="14,11">
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="*"/>
@@ -489,8 +502,8 @@ $Dot = [string][char]0x00B7
                 </Grid.ColumnDefinitions>
                 <ContentPresenter VerticalAlignment="Center" Margin="0,0,16,0"/>
                 <Grid Grid.Column="1" Width="40" Height="20" VerticalAlignment="Center">
-                  <Border CornerRadius="10" BorderThickness="1" BorderBrush="#8A8A8A" Background="#FFFFFF"/>
-                  <Border x:Name="on" CornerRadius="10" Background="{StaticResource Accent}" Opacity="0"/>
+                  <Border CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource Edge}" Background="{DynamicResource FieldBg}"/>
+                  <Border x:Name="on" CornerRadius="10" Background="{DynamicResource Accent}" Opacity="0"/>
                   <Grid Width="12" Height="12" HorizontalAlignment="Left" Margin="4,0,0,0" RenderTransformOrigin="0.5,0.5">
                     <Grid.RenderTransform>
                       <TransformGroup>
@@ -498,8 +511,8 @@ $Dot = [string][char]0x00B7
                         <TranslateTransform x:Name="knobMove"/>
                       </TransformGroup>
                     </Grid.RenderTransform>
-                    <Border CornerRadius="6" Background="#5F5F5F"/>
-                    <Border x:Name="knobOn" CornerRadius="6" Background="#FFFFFF" Opacity="0"/>
+                    <Border CornerRadius="6" Background="{DynamicResource Dim}"/>
+                    <Border x:Name="knobOn" CornerRadius="6" Background="{DynamicResource OnAccent}" Opacity="0"/>
                   </Grid>
                 </Grid>
               </Grid>
@@ -518,7 +531,7 @@ $Dot = [string][char]0x00B7
           <Style>
             <Setter Property="Control.Template">
               <Setter.Value>
-                <ControlTemplate><Border BorderBrush="#1B1B1B" BorderThickness="2" CornerRadius="19" Margin="-3"/></ControlTemplate>
+                <ControlTemplate><Border BorderBrush="{DynamicResource Text}" BorderThickness="2" CornerRadius="19" Margin="-3"/></ControlTemplate>
               </Setter.Value>
             </Setter>
           </Style>
@@ -552,13 +565,13 @@ $Dot = [string][char]0x00B7
                   </VisualState>
                 </VisualStateGroup>
               </VisualStateManager.VisualStateGroups>
-              <Border Background="#FFFFFF" BorderBrush="#D6D6D6" BorderThickness="1" CornerRadius="16"/>
-              <Border x:Name="fill" Background="{StaticResource Accent}" CornerRadius="16" Opacity="0"/>
-              <Border x:Name="ov" Background="#000000" CornerRadius="16" Opacity="0"/>
-              <ContentPresenter x:Name="cp" Margin="15,7" TextElement.Foreground="#1B1B1B"/>
+              <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource BtnLine}" BorderThickness="1" CornerRadius="16"/>
+              <Border x:Name="fill" Background="{DynamicResource Accent}" CornerRadius="16" Opacity="0"/>
+              <Border x:Name="ov" Background="{DynamicResource Tint}" CornerRadius="16" Opacity="0"/>
+              <ContentPresenter x:Name="cp" Margin="15,7" TextElement.Foreground="{DynamicResource Text}"/>
             </Grid>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsChecked" Value="True"><Setter TargetName="cp" Property="TextElement.Foreground" Value="#FFFFFF"/></Trigger>
+              <Trigger Property="IsChecked" Value="True"><Setter TargetName="cp" Property="TextElement.Foreground" Value="{DynamicResource OnAccent}"/></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
@@ -566,26 +579,27 @@ $Dot = [string][char]0x00B7
     </Style>
 
     <Style x:Key="Field" TargetType="TextBox">
+      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
       <Setter Property="Height" Value="32"/>
       <Setter Property="FontSize" Value="14"/>
       <Setter Property="MaxLength" Value="40"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
-      <Setter Property="SelectionBrush" Value="{StaticResource Accent}"/>
+      <Setter Property="SelectionBrush" Value="{DynamicResource Accent}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="TextBox">
             <Grid>
-              <Border x:Name="bg" Background="#FFFFFF" BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="4"/>
-              <Border Height="1" Background="#8A8A8A" VerticalAlignment="Bottom" Margin="2,0"/>
-              <Border x:Name="line" Height="2" Background="{StaticResource Accent}" CornerRadius="1" VerticalAlignment="Bottom" Margin="1,0" RenderTransformOrigin="0.5,0.5" Opacity="0">
+              <Border x:Name="bg" Background="{DynamicResource FieldBg}" BorderBrush="{DynamicResource Groove}" BorderThickness="1" CornerRadius="4"/>
+              <Border Height="1" Background="{DynamicResource Edge}" VerticalAlignment="Bottom" Margin="2,0"/>
+              <Border x:Name="line" Height="2" Background="{DynamicResource Accent}" CornerRadius="1" VerticalAlignment="Bottom" Margin="1,0" RenderTransformOrigin="0.5,0.5" Opacity="0">
                 <Border.RenderTransform><ScaleTransform x:Name="grow" ScaleX="0.6"/></Border.RenderTransform>
               </Border>
               <ScrollViewer x:Name="PART_ContentHost" Margin="10,0" VerticalAlignment="Center"/>
             </Grid>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="bg" Property="Background" Value="#F9F9F9"/></Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="bg" Property="Background" Value="{DynamicResource FieldHover}"/></Trigger>
               <Trigger Property="IsKeyboardFocused" Value="True">
-                <Setter TargetName="bg" Property="Background" Value="#FFFFFF"/>
+                <Setter TargetName="bg" Property="Background" Value="{DynamicResource FieldBg}"/>
                 <Trigger.EnterActions>
                   <BeginStoryboard>
                     <Storyboard>
@@ -614,11 +628,11 @@ $Dot = [string][char]0x00B7
       <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI"/>
       <Setter Property="TextOptions.TextRenderingMode" Value="ClearType"/>
       <Setter Property="TextOptions.TextHintingMode" Value="Animated"/>
-      <Setter Property="Foreground" Value="#1B1B1B"/>
+      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="ContextMenu">
-            <Border x:Name="box" Background="#FFFFFF" BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="8" Padding="4" Margin="0,4,10,12">
+            <Border x:Name="box" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Groove}" BorderThickness="1" CornerRadius="8" Padding="4" Margin="0,4,10,12">
               <Border.Effect><DropShadowEffect BlurRadius="12" ShadowDepth="3" Direction="270" Opacity="0.14"/></Border.Effect>
               <Border.RenderTransform><TranslateTransform x:Name="drop"/></Border.RenderTransform>
               <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle"/>
@@ -646,7 +660,7 @@ $Dot = [string][char]0x00B7
         <Setter.Value>
           <ControlTemplate TargetType="MenuItem">
             <Grid Background="Transparent" MinWidth="164">
-              <Border x:Name="ov" Background="#000000" Opacity="0" CornerRadius="4"/>
+              <Border x:Name="ov" Background="{DynamicResource Tint}" Opacity="0" CornerRadius="4"/>
               <Grid x:Name="cp" Margin="12,7,14,7">
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="Auto"/>
@@ -713,7 +727,7 @@ $Dot = [string][char]0x00B7
                               <VisualState x:Name="Disabled"/>
                             </VisualStateGroup>
                           </VisualStateManager.VisualStateGroups>
-                          <Border x:Name="bar" Width="3" CornerRadius="3" Background="#1B1B1B" Opacity="0.28" Margin="0,2" HorizontalAlignment="Center"/>
+                          <Border x:Name="bar" Width="3" CornerRadius="3" Background="{DynamicResource Text}" Opacity="0.28" Margin="0,2" HorizontalAlignment="Center"/>
                         </Grid>
                       </ControlTemplate>
                     </Thumb.Template>
@@ -730,12 +744,12 @@ $Dot = [string][char]0x00B7
       <Setter Property="TextOptions.TextRenderingMode" Value="ClearType"/>
       <Setter Property="TextOptions.TextHintingMode" Value="Animated"/>
       <Setter Property="FontSize" Value="12"/>
-      <Setter Property="Foreground" Value="#1B1B1B"/>
+      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
       <Setter Property="HasDropShadow" Value="False"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="ToolTip">
-            <Border Background="#FFFFFF" BorderBrush="#DCDCDC" BorderThickness="1" CornerRadius="4" Padding="9,5,9,6" MaxWidth="380">
+            <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Groove}" BorderThickness="1" CornerRadius="4" Padding="9,5,9,6" MaxWidth="380">
               <ContentPresenter>
                 <ContentPresenter.Resources><Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/></Style></ContentPresenter.Resources>
               </ContentPresenter>
@@ -746,7 +760,7 @@ $Dot = [string][char]0x00B7
     </Style>
   </Window.Resources>
 
-  <Grid x:Name="RootGrid" Background="#F3F3F3">
+  <Grid x:Name="RootGrid" Background="{DynamicResource Bg}">
 
     <!-- ============ Home ============ -->
     <Grid x:Name="HomePage">
@@ -769,7 +783,7 @@ $Dot = [string][char]0x00B7
           <!-- Cover: a burst rises behind the hills while two accounts pass
                chats over it. It plays once when the window opens and after
                something was done (Start-Cover), then rests. -->
-          <Grid x:Name="Cover" Height="160" Background="#FFEDE2" ClipToBounds="True" SnapsToDevicePixels="False" UseLayoutRounding="False">
+          <Grid x:Name="Cover" Height="160" Background="{DynamicResource Sky}" ClipToBounds="True" SnapsToDevicePixels="False" UseLayoutRounding="False">
             <Grid.Resources>
               <PathGeometry x:Key="FlyRight" Figures="M142,22 C205,22 253,42 253,84"/>
               <PathGeometry x:Key="FlyLeft" Figures="M253,84 C253,42 205,22 142,22 C79,22 31,46 31,92"/>
@@ -877,34 +891,34 @@ $Dot = [string][char]0x00B7
                 </Path.RenderTransform>
               </Path>
             </Canvas>
-            <Path Fill="#FFD5BF" Stretch="Fill" Height="62" VerticalAlignment="Bottom" Margin="0,0,0,-1" Data="M0,160 L0,138 C110,124 220,118 330,116 C450,113 560,126 664,98 L664,160 Z"/>
+            <Path Fill="{DynamicResource Hill}" Stretch="Fill" Height="62" VerticalAlignment="Bottom" Margin="0,0,0,-1" Data="M0,160 L0,138 C110,124 220,118 330,116 C450,113 560,126 664,98 L664,160 Z"/>
             <Canvas Width="284" HorizontalAlignment="Right" Margin="0,0,28,0">
                   <Canvas Canvas.Left="4" Canvas.Top="80">
                     <Canvas.RenderTransform>
                       <TransformGroup><ScaleTransform x:Name="LeftSize" CenterX="27" CenterY="80"/><TranslateTransform x:Name="LeftMove"/></TransformGroup>
                     </Canvas.RenderTransform>
-                    <Border Width="54" Height="110" CornerRadius="9" Background="#FFFFFF"/>
+                    <Border Width="54" Height="110" CornerRadius="9" Background="{DynamicResource Paper}"/>
                     <Path Canvas.Left="27" Canvas.Top="20" Fill="#D9623B" Data="M-5.5,-6 a5.5,5.5 0 1 1 11,0 a5.5,5.5 0 1 1 -11,0 z M-10,11 a10,8.5 0 0 1 20,0 q0,2 -2,2 h-16 q-2,0 -2,-2 z"/>
-                    <Border Canvas.Left="10" Canvas.Top="42" Width="34" Height="5" CornerRadius="2.5" Background="#FFD5BF"/>
-                    <Border Canvas.Left="10" Canvas.Top="52" Width="24" Height="5" CornerRadius="2.5" Background="#FFD5BF"/>
+                    <Border Canvas.Left="10" Canvas.Top="42" Width="34" Height="5" CornerRadius="2.5" Background="{DynamicResource Ink}"/>
+                    <Border Canvas.Left="10" Canvas.Top="52" Width="24" Height="5" CornerRadius="2.5" Background="{DynamicResource Ink}"/>
                   </Canvas>
                   <Canvas Canvas.Left="226" Canvas.Top="68">
                     <Canvas.RenderTransform>
                       <TransformGroup><ScaleTransform x:Name="RightSize" CenterX="27" CenterY="80"/><TranslateTransform x:Name="RightMove"/></TransformGroup>
                     </Canvas.RenderTransform>
-                    <Border Width="54" Height="110" CornerRadius="9" Background="#FFFFFF"/>
+                    <Border Width="54" Height="110" CornerRadius="9" Background="{DynamicResource Paper}"/>
                     <Path Canvas.Left="27" Canvas.Top="20" Fill="#D9623B" Data="M-5.5,-6 a5.5,5.5 0 1 1 11,0 a5.5,5.5 0 1 1 -11,0 z M-10,11 a10,8.5 0 0 1 20,0 q0,2 -2,2 h-16 q-2,0 -2,-2 z"/>
-                    <Border Canvas.Left="10" Canvas.Top="42" Width="34" Height="5" CornerRadius="2.5" Background="#FFD5BF"/>
-                    <Border Canvas.Left="10" Canvas.Top="52" Width="24" Height="5" CornerRadius="2.5" Background="#FFD5BF"/>
+                    <Border Canvas.Left="10" Canvas.Top="42" Width="34" Height="5" CornerRadius="2.5" Background="{DynamicResource Ink}"/>
+                    <Border Canvas.Left="10" Canvas.Top="52" Width="24" Height="5" CornerRadius="2.5" Background="{DynamicResource Ink}"/>
                   </Canvas>
             </Canvas>
-            <Path Fill="#F3F3F3" Stretch="Fill" Height="34" VerticalAlignment="Bottom" Margin="0,0,0,-1" Data="M0,160 L0,150 C150,138 260,156 390,146 C500,138 590,124 664,132 L664,160 Z"/>
+            <Path Fill="{DynamicResource Bg}" Stretch="Fill" Height="34" VerticalAlignment="Bottom" Margin="0,0,0,-1" Data="M0,160 L0,150 C150,138 260,156 390,146 C500,138 590,124 664,132 L664,160 Z"/>
             <Canvas Width="284" HorizontalAlignment="Right" Margin="0,0,28,0">
                   <Canvas x:Name="BubbleA" Opacity="1">
                     <Canvas.RenderTransform>
                       <TransformGroup><ScaleTransform x:Name="BubbleASize"/><TranslateTransform x:Name="BubbleAMove" X="142" Y="22"/></TransformGroup>
                     </Canvas.RenderTransform>
-                    <Path Fill="#FFFFFF" Data="M-13,-11 h26 a6,6 0 0 1 6,6 v9 a6,6 0 0 1 -6,6 h-16 l-8,7 v-7 h-2 a6,6 0 0 1 -6,-6 v-9 a6,6 0 0 1 6,-6 z"/>
+                    <Path Fill="{DynamicResource Paper}" Data="M-13,-11 h26 a6,6 0 0 1 6,6 v9 a6,6 0 0 1 -6,6 h-16 l-8,7 v-7 h-2 a6,6 0 0 1 -6,-6 v-9 a6,6 0 0 1 6,-6 z"/>
                     <Border Canvas.Left="-11" Canvas.Top="-5.5" Width="22" Height="3.6" CornerRadius="1.8" Background="#F2B08F"/>
                     <Border Canvas.Left="-11" Canvas.Top="1" Width="14" Height="3.6" CornerRadius="1.8" Background="#F2B08F"/>
                   </Canvas>
@@ -912,14 +926,14 @@ $Dot = [string][char]0x00B7
                     <Canvas.RenderTransform>
                       <TransformGroup><ScaleTransform x:Name="BubbleBSize"/><TranslateTransform x:Name="BubbleBMove" X="142" Y="22"/></TransformGroup>
                     </Canvas.RenderTransform>
-                    <Path Fill="#FFFFFF" Data="M-13,-11 h26 a6,6 0 0 1 6,6 v9 a6,6 0 0 1 -6,6 h-16 l-8,7 v-7 h-2 a6,6 0 0 1 -6,-6 v-9 a6,6 0 0 1 6,-6 z"/>
+                    <Path Fill="{DynamicResource Paper}" Data="M-13,-11 h26 a6,6 0 0 1 6,6 v9 a6,6 0 0 1 -6,6 h-16 l-8,7 v-7 h-2 a6,6 0 0 1 -6,-6 v-9 a6,6 0 0 1 6,-6 z"/>
                     <Border Canvas.Left="-11" Canvas.Top="-5.5" Width="22" Height="3.6" CornerRadius="1.8" Background="#F2B08F"/>
                     <Border Canvas.Left="-11" Canvas.Top="1" Width="14" Height="3.6" CornerRadius="1.8" Background="#F2B08F"/>
                   </Canvas>
             </Canvas>
             <StackPanel Margin="36,40,0,0" HorizontalAlignment="Left">
               <TextBlock Text="ClodHopper" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="28" FontWeight="SemiBold"/>
-              <TextBlock Margin="1,2,0,0" FontSize="13" Foreground="#5C463C" Text="Switch accounts, keep your chats"/>
+              <TextBlock Margin="1,2,0,0" FontSize="13" Foreground="{DynamicResource SkyText}" Text="Switch accounts, keep your chats"/>
             </StackPanel>
           </Grid>
         <StackPanel Margin="36,0,36,16">
@@ -951,7 +965,6 @@ $Dot = [string][char]0x00B7
                       <ColumnDefinition Width="Auto"/>
                       <ColumnDefinition Width="*"/>
                       <ColumnDefinition Width="Auto"/>
-                      <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <TextBlock Style="{StaticResource Glyph}" Text="&#xE77B;" FontSize="20"/>
                     <StackPanel Grid.Column="1" Margin="16,0,12,0" VerticalAlignment="Center">
@@ -960,13 +973,18 @@ $Dot = [string][char]0x00B7
                       <Border Style="{StaticResource Skeleton}" Width="72" Margin="0,5,0,2" Visibility="{Binding SkelVis}"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding HereVis}">
-                      <TextBlock Style="{StaticResource Glyph}" Text="&#xE73E;" FontSize="14" Foreground="#0F7B0F" Margin="0,0,8,0"/>
-                      <TextBlock Text="Signed in" Foreground="#5F5F5F"/>
+                      <TextBlock Style="{StaticResource Glyph}" Text="&#xE73E;" FontSize="14" Foreground="{DynamicResource Good}" Margin="0,0,8,0"/>
+                      <TextBlock Text="Signed in" Foreground="{DynamicResource Dim}" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                      <Button Style="{StaticResource MoreBtn}"/>
                     </StackPanel>
-                    <Button Grid.Column="2" Tag="go" Style="{StaticResource Btn}" Content="{Binding Action}" Visibility="{Binding GoVis}" ToolTip="{Binding GoTip}"/>
-                    <Button Grid.Column="3" Tag="more" Style="{StaticResource IconBtn}" Margin="6,0,-6,0" ToolTip="More options" AutomationProperties.Name="More options">
-                      <TextBlock Style="{StaticResource Glyph}" Text="&#xE712;" FontSize="14"/>
-                    </Button>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding GoVis}">
+                      <Button Tag="go" Style="{StaticResource Btn}" Content="{Binding Action}" ToolTip="{Binding GoTip}">
+                        <Button.Resources><CornerRadius x:Key="BtnCorner">4,0,0,4</CornerRadius></Button.Resources>
+                      </Button>
+                      <Button Style="{StaticResource MoreBtn}" Margin="-1,0,0,0">
+                        <Button.Resources><CornerRadius x:Key="BtnCorner">0,4,4,0</CornerRadius></Button.Resources>
+                      </Button>
+                    </StackPanel>
                   </Grid>
                 </Border>
               </DataTemplate>
@@ -1003,8 +1021,8 @@ $Dot = [string][char]0x00B7
               <StackPanel Grid.Column="1" Margin="16,0,12,0" VerticalAlignment="Center">
                 <TextBlock x:Name="SyncTitle" TextWrapping="Wrap" Text="Checking your chats"/>
                 <TextBlock x:Name="SyncText" Style="{StaticResource Caption}" Margin="0,1,0,0" Text="Comparing every account. This takes a few seconds."/>
-                <Border x:Name="SyncProgress" Height="3" CornerRadius="1.5" Background="#E0E0E0" ClipToBounds="True" Margin="0,10,0,2">
-                  <Rectangle Width="90" Height="3" RadiusX="1.5" RadiusY="1.5" Fill="#005FB8" HorizontalAlignment="Left">
+                <Border x:Name="SyncProgress" Height="3" CornerRadius="1.5" Background="{DynamicResource Groove}" ClipToBounds="True" Margin="0,10,0,2">
+                  <Rectangle Width="90" Height="3" RadiusX="1.5" RadiusY="1.5" Fill="{DynamicResource Accent}" HorizontalAlignment="Left">
                     <Rectangle.RenderTransform><TranslateTransform/></Rectangle.RenderTransform>
                     <Rectangle.Style>
                       <Style TargetType="Rectangle">
@@ -1030,11 +1048,11 @@ $Dot = [string][char]0x00B7
                 <Button x:Name="SyncAllBtn" Style="{StaticResource AccentBtn}" Content="Sync all">
                   <Button.Resources><CornerRadius x:Key="BtnCorner">4,0,0,4</CornerRadius></Button.Resources>
                 </Button>
-                <Border Width="1" Background="#004F9A"/>
+                <Border Width="1" Background="{DynamicResource AccentSplit}"/>
                 <Button x:Name="SyncMoreBtn" Style="{StaticResource AccentBtn}" MinWidth="0" Width="32" Padding="0"
                         ToolTip="More ways to sync" AutomationProperties.Name="More ways to sync">
                   <Button.Resources><CornerRadius x:Key="BtnCorner">0,4,4,0</CornerRadius></Button.Resources>
-                  <Path x:Name="SyncArrow" Style="{StaticResource Arrow}" Stroke="#FFFFFF" Data="M0,0 L4,4 L8,0" Margin="0,1,0,0"/>
+                  <Path x:Name="SyncArrow" Style="{StaticResource Arrow}" Stroke="{DynamicResource OnAccent}" Data="M0,0 L4,4 L8,0" Margin="0,1,0,0"/>
                 </Button>
               </StackPanel>
               <Button x:Name="CheckBtn" Grid.Column="2" Style="{StaticResource Btn}" Content="Check again" Visibility="Collapsed"/>
@@ -1104,13 +1122,36 @@ $Dot = [string][char]0x00B7
               </Button>
             </Grid>
           </Border>
+
+          <!-- Appearance -->
+          <TextBlock Style="{StaticResource SectionTitle}" Text="Appearance"/>
+          <Border Style="{StaticResource Card}">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Style="{StaticResource Glyph}" Text="&#xE790;" FontSize="20"/>
+              <StackPanel Grid.Column="1" Margin="16,0,12,0" VerticalAlignment="Center">
+                <TextBlock Text="Theme"/>
+                <TextBlock x:Name="ThemeText" Style="{StaticResource Caption}" Margin="0,1,0,0"/>
+              </StackPanel>
+              <Button x:Name="ThemeBtn" Grid.Column="2" Style="{StaticResource Btn}" Padding="12,0">
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock x:Name="ThemeName"/>
+                  <Path x:Name="ThemeArrow" Style="{StaticResource Arrow}" Data="M0,0 L4,4 L8,0" Margin="12,2,0,0"/>
+                </StackPanel>
+              </Button>
+            </Grid>
+          </Border>
           <TextBlock Style="{StaticResource Caption}" Margin="2,8,0,0" Text="Unofficial, not made by Anthropic"/>
         </StackPanel>
         </StackPanel>
       </ScrollViewer>
 
       <!-- Footer -->
-      <Border Grid.Row="1" BorderBrush="#E5E5E5" BorderThickness="0,1,0,0" Padding="36,8">
+      <Border Grid.Row="1" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="36,8">
         <Grid>
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto"/>
@@ -1220,7 +1261,7 @@ $Dot = [string][char]0x00B7
             <ItemsControl x:Name="DeletedList" Focusable="False">
               <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                  <Border BorderBrush="#EBEBEB" BorderThickness="0,0,0,1" Padding="16,12">
+                  <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="16,12">
                     <Grid>
                       <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
@@ -1232,7 +1273,7 @@ $Dot = [string][char]0x00B7
                       </StackPanel>
                       <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
                         <Button Tag="restore" Style="{StaticResource Btn}" Content="Bring back" Margin="0,0,8,0"/>
-                        <Button Tag="delete" Style="{StaticResource Btn}" Content="Delete everywhere" Foreground="#C42B1C"/>
+                        <Button Tag="delete" Style="{StaticResource Btn}" Content="Delete everywhere" Foreground="{DynamicResource Danger}"/>
                       </StackPanel>
                     </Grid>
                   </Border>
@@ -1249,13 +1290,13 @@ $Dot = [string][char]0x00B7
 
     <!-- ============ Working ============ -->
     <Grid x:Name="Busy" Background="#66000000" Visibility="Collapsed">
-      <Border x:Name="BusyCard" Width="400" Background="#FFFFFF" CornerRadius="8" Padding="24,22,24,26" HorizontalAlignment="Center" VerticalAlignment="Center">
+      <Border x:Name="BusyCard" Width="400" Background="{DynamicResource CardBg}" CornerRadius="8" Padding="24,22,24,26" HorizontalAlignment="Center" VerticalAlignment="Center">
         <Border.Effect><DropShadowEffect BlurRadius="32" ShadowDepth="8" Opacity="0.2"/></Border.Effect>
         <StackPanel>
           <TextBlock x:Name="BusyTitle" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="20" FontWeight="SemiBold"/>
-          <TextBlock x:Name="BusyText" Foreground="#5F5F5F" Margin="0,8,0,18" TextWrapping="Wrap"/>
-          <Border Height="3" CornerRadius="1.5" Background="#E0E0E0" ClipToBounds="True">
-            <Rectangle Width="100" Height="3" RadiusX="1.5" RadiusY="1.5" Fill="#005FB8" HorizontalAlignment="Left">
+          <TextBlock x:Name="BusyText" Foreground="{DynamicResource Dim}" Margin="0,8,0,18" TextWrapping="Wrap"/>
+          <Border Height="3" CornerRadius="1.5" Background="{DynamicResource Groove}" ClipToBounds="True">
+            <Rectangle Width="100" Height="3" RadiusX="1.5" RadiusY="1.5" Fill="{DynamicResource Accent}" HorizontalAlignment="Left">
               <Rectangle.RenderTransform><TranslateTransform/></Rectangle.RenderTransform>
               <Rectangle.Style>
                 <Style TargetType="Rectangle">
@@ -1282,7 +1323,7 @@ $Dot = [string][char]0x00B7
     <!-- ============ Dialog ============ -->
     <Grid x:Name="DialogLayer" Background="#66000000" Visibility="Collapsed"
           KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.ControlTabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Cycle">
-      <Border x:Name="DialogCard" Width="440" Background="#FFFFFF" CornerRadius="8" HorizontalAlignment="Center" VerticalAlignment="Center">
+      <Border x:Name="DialogCard" Width="440" Background="{DynamicResource CardBg}" CornerRadius="8" HorizontalAlignment="Center" VerticalAlignment="Center">
         <Border.Effect><DropShadowEffect BlurRadius="32" ShadowDepth="8" Opacity="0.2"/></Border.Effect>
         <StackPanel>
           <StackPanel Margin="24,22,24,24">
@@ -1297,7 +1338,7 @@ $Dot = [string][char]0x00B7
             <TextBlock x:Name="DlgNote" Style="{StaticResource Caption}" FontSize="13" Margin="0,14,0,0" Visibility="Collapsed"/>
             <TextBox x:Name="DlgInput" Style="{StaticResource Field}" Margin="0,16,0,0" Visibility="Collapsed"/>
           </StackPanel>
-          <Border Background="#F3F3F3" BorderBrush="#E5E5E5" BorderThickness="0,1,0,0" CornerRadius="0,0,8,8" Padding="24">
+          <Border Background="{DynamicResource Bg}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" CornerRadius="0,0,8,8" Padding="24">
             <UniformGrid x:Name="DlgButtons" Rows="1">
               <Button x:Name="DlgPrimary" Style="{StaticResource AccentBtn}" Margin="0,0,4,0"/>
               <Button x:Name="DlgSecondary" Style="{StaticResource Btn}" Margin="4,0,0,0"/>
@@ -1316,7 +1357,7 @@ if (Test-Path -LiteralPath $iconPath) {
     try { $script:Win.Icon = [System.Windows.Media.Imaging.BitmapFrame]::Create([Uri]$iconPath) } catch { }
 }
 $ui = @{}
-foreach ($n in 'RootGrid','HomePage','HomeScroll','Cover','SunTurn','SunMove','LeftMove','RightMove','BubbleA','ModeArrow','SyncArrow','ModeText','ModeBtn','ModeName','BusyCard','DialogCard','DlgSwitch','DlgSwitchText','DlgNote','InfoBar','InfoIcon','InfoText','InfoClose','AccountList','AddBtn',
+foreach ($n in 'RootGrid','HomePage','HomeScroll','Cover','SunTurn','SunMove','LeftMove','RightMove','BubbleA','ModeArrow','SyncArrow','ModeText','ModeBtn','ModeName','ThemeArrow','ThemeText','ThemeBtn','ThemeName','BusyCard','DialogCard','DlgSwitch','DlgSwitchText','DlgNote','InfoBar','InfoIcon','InfoText','InfoClose','AccountList','AddBtn',
                'SyncIcon','SyncTitle','SyncText','SyncProgress','SyncAllBtn','CheckBtn','SyncSplit', 'SyncMoreBtn','OpenCopyPage','UndoCard','UndoBtn',
                'DeletedCard','DeletedTitle','DeletedBtn','DeletedPage','DeletedBack','DeletedList','DeletedEmpty','DeletedDone',
                'ClaudeDot','ClaudeState','ClaudeBtn',
@@ -1326,8 +1367,27 @@ foreach ($n in 'RootGrid','HomePage','HomeScroll','Cover','SunTurn','SunMove','L
     $ui[$n] = $script:Win.FindName($n)
 }
 $script:Win.Height = [Math]::Min($script:Win.Height, [Math]::Max($script:Win.MinHeight, [System.Windows.SystemParameters]::WorkArea.Height - 24))   # fits small screens
-$BrushConv = New-Object System.Windows.Media.BrushConverter
-function Get-Brush([string]$Hex) { return $BrushConv.ConvertFrom($Hex) }
+# Colours by name: light, dark.
+$Palette = [ordered]@{
+    Bg      = '#F3F3F3', '#202020';   CardBg  = '#FFFFFF', '#2B2B2B';   Soft        = '#F7F7F7', '#323232'
+    Text    = '#1B1B1B', '#F3F3F3';   Dim     = '#5F5F5F', '#B8B8B8';   Tint        = '#000000', '#FFFFFF'
+    Line    = '#E5E5E5', '#3A3A3A';   Groove  = '#E0E0E0', '#454545';   Edge        = '#8A8A8A', '#9A9A9A'
+    BtnBg   = '#FDFDFD', '#373737';   BtnLine = '#D6D6D6', '#4A4A4A';   BtnLit      = '#F3F3F3', '#444444'
+    FieldBg = '#FFFFFF', '#1F1F1F';   FieldHover = '#F9F9F9', '#262626'
+    Accent  = '#005FB8', '#60CDFF';   OnAccent = '#FFFFFF', '#000000';  AccentTint  = '#FFFFFF', '#000000'
+    AccentLit = '#004C94', '#48A9D6'; AccentSplit = '#004F9A', '#3D91B8'; AccentOff = '#C5C5C5', '#707070'
+    Good    = '#0F7B0F', '#6CCB5F';   GoodBg  = '#DFF6DD', '#1F3A22';   GoodLine    = '#C6E7C2', '#2F5533'
+    Warn    = '#9D5D00', '#FCC860';   WarnBg  = '#FFF4CE', '#40331A';   WarnLine    = '#F2E2A8', '#5E4B22'
+    Danger  = '#C42B1C', '#FF8F85';   DangerFill = '#C42B1C', '#C42B1C'; Amber      = '#C27C0E', '#E8A33D'
+    Sky     = '#FFEDE2', '#33241D';   Hill    = '#FFD5BF', '#4D3428';   SkyText     = '#5C463C', '#D9C0B3'
+    Paper   = '#FFFFFF', '#F6E6DC';   Ink     = '#FFD5BF', '#E9B79C'
+}
+# Gives part of an element (Background, Fill...) a colour from $Palette. It
+# follows the theme from then on.
+function Set-Paint($El, [string]$Part, [string]$Name) {
+    $type = $El.GetType()
+    $El.SetResourceReference([System.ComponentModel.DependencyPropertyDescriptor]::FromName($Part, $type, $type).DependencyProperty, $Name)
+}
 
 # Row template for the chat lists: a whole row is one check box.
 $ChatRowTemplate = [Windows.Markup.XamlReader]::Parse(@'
@@ -1339,10 +1399,10 @@ $ChatRowTemplate = [Windows.Markup.XamlReader]::Parse(@'
         <ColumnDefinition Width="Auto"/>
       </Grid.ColumnDefinitions>
       <StackPanel>
-        <TextBlock Text="{Binding Title}" FontSize="14" Foreground="#1B1B1B" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}"/>
-        <TextBlock Text="{Binding Detail}" FontSize="12" Foreground="#5F5F5F" Margin="0,1,0,0" TextTrimming="CharacterEllipsis"/>
+        <TextBlock Text="{Binding Title}" FontSize="14" Foreground="{DynamicResource Text}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}"/>
+        <TextBlock Text="{Binding Detail}" FontSize="12" Foreground="{DynamicResource Dim}" Margin="0,1,0,0" TextTrimming="CharacterEllipsis"/>
       </StackPanel>
-      <TextBlock Grid.Column="1" Text="{Binding When}" FontSize="12" Foreground="#5F5F5F" Margin="12,0,0,0" VerticalAlignment="Center"/>
+      <TextBlock Grid.Column="1" Text="{Binding When}" FontSize="12" Foreground="{DynamicResource Dim}" Margin="12,0,0,0" VerticalAlignment="Center"/>
     </Grid>
   </CheckBox>
 </DataTemplate>
@@ -1370,6 +1430,48 @@ $script:LastCheck = Get-Date
 $script:OpeningUntil = $null    # Claude was just started: say so until it shows up
 
 # ---------------------------------------------------------------------------
+# Light and dark
+# ---------------------------------------------------------------------------
+$script:Dark = $null
+$script:BarColor = $null
+function Test-WindowsDark {
+    try { return ([Microsoft.Win32.Registry]::GetValue('HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize', 'AppsUseLightTheme', 1) -eq 0) } catch { return $false }
+}
+# Colours the whole window as the theme setting says (cheap when nothing changed).
+function Update-Theme {
+    $dark = $(if ($script:Settings.Theme -eq 'system') { Test-WindowsDark } else { $script:Settings.Theme -eq 'dark' })
+    if ($dark -eq $script:Dark) { return }
+    $script:Dark = $dark
+    $script:Colors = New-Object System.Windows.ResourceDictionary
+    foreach ($k in $Palette.Keys) {
+        $b = New-Object System.Windows.Media.SolidColorBrush ([System.Windows.Media.ColorConverter]::ConvertFromString($Palette[$k][[int]$dark]))
+        $b.Freeze(); $script:Colors[$k] = $b.PSObject.BaseObject   # WPF refuses PowerShell's wrapper
+    }
+    $all = $script:Win.Resources.MergedDictionaries
+    if ($all.Count) { $all[0] = $script:Colors } else { $all.Add($script:Colors) }
+    $script:BarColor = $null
+    Update-TitleBar
+}
+# Gives the title bar the colour of what is under it: the cover, or the page. It
+# dims along with the page while a dialog is up. (Windows 10 has no colours for
+# it, only light or dark.)
+function Update-TitleBar {
+    $h = (New-Object System.Windows.Interop.WindowInteropHelper $script:Win).Handle
+    if ($h -eq [IntPtr]::Zero) { return }
+    $top = $(if ($ui.HomePage.Visibility -eq 'Visible' -and $ui.HomeScroll.VerticalOffset -lt 130) { 'Sky' } else { 'Bg' })
+    $c = $script:Colors[$top].Color; $t = $script:Colors['Text'].Color
+    $k = $(if (@($ui.Busy, $ui.DialogLayer | Where-Object { $_.Visibility -eq 'Visible' -and $_.IsHitTestVisible }).Count) { 0.6 } else { 1 })
+    $bar = [int]($c.R * $k) + 256 * [int]($c.G * $k) + 65536 * [int]($c.B * $k)
+    if ($bar -eq $script:BarColor) { return }
+    $script:BarColor = $bar
+    $text = $t.R + 256 * $t.G + 65536 * $t.B; $dark = [int]$script:Dark
+    try { foreach ($a in @(20, $dark), @(35, $bar), @(36, $text)) { $v = [int]$a[1]; [void][ClaudeAccounts.Dpi]::DwmSetWindowAttribute($h, $a[0], [ref]$v, 4) } } catch { }
+}
+Update-Theme
+$script:Win.Add_SourceInitialized({ Update-TitleBar })
+$ui.HomeScroll.Add_ScrollChanged({ Update-TitleBar })
+
+# ---------------------------------------------------------------------------
 # Motion: short fades and slides. Off when Windows' animation effects are off,
 # and for the test renders.
 # ---------------------------------------------------------------------------
@@ -1394,6 +1496,7 @@ function Show-Layer($El, $Card) {
     $El.BeginAnimation($VisibilityProp, $null)
     $El.Visibility = 'Visible'
     $El.IsHitTestVisible = $true
+    Update-TitleBar
     if (-not $script:Motion) { return }
     if ($fresh) { $El.BeginAnimation($OpacityProp, (New-Anim 1 150 0)) } else { $El.BeginAnimation($OpacityProp, (New-Anim 1 120)) }
     if ($Card -and $fresh) {
@@ -1411,6 +1514,7 @@ function Hide-Layer($El) {
     if ($El.Visibility -ne 'Visible') { return }
     $El.IsHitTestVisible = $false
     $El.Visibility = 'Collapsed'
+    Update-TitleBar
     if (-not $script:Motion) { return }
     # Keep it on screen just long enough to fade.
     $keep = New-Object System.Windows.Media.Animation.ObjectAnimationUsingKeyFrames
@@ -1464,8 +1568,8 @@ function Set-DialogContent([string]$Title, [string]$Text, [string]$Primary, [str
     $ui.DlgText.Text = $Text
     $ui.DlgText.Visibility = $(if ($Text) { 'Visible' } else { 'Collapsed' })
     $ui.DlgPrimary.Content = $Primary
-    if ($Danger) { $ui.DlgPrimary.Background = Get-Brush '#C42B1C' }
-    else { $ui.DlgPrimary.ClearValue([System.Windows.Controls.Control]::BackgroundProperty) }
+    if ($Danger) { Set-Paint $ui.DlgPrimary 'Background' 'DangerFill'; $ui.DlgPrimary.Foreground = 'White' }
+    else { foreach ($p in 'Background', 'Foreground') { $ui.DlgPrimary.ClearValue([System.Windows.Controls.Control]::"${p}Property") } }
     if ($Secondary) { $ui.DlgSecondary.Content = $Secondary; $ui.DlgSecondary.Visibility = 'Visible'; $ui.DlgButtons.Columns = 2 }
     else { $ui.DlgSecondary.Visibility = 'Collapsed'; $ui.DlgButtons.Columns = 1 }
     if ($null -ne $InputText) { $ui.DlgInput.Text = $InputText; $ui.DlgInput.Visibility = 'Visible' }
@@ -1534,11 +1638,11 @@ function Show-Error([string]$Title, [string]$Text) { [void](Show-Dialog -Title $
 function Show-Info([string]$Text, [string]$Kind = 'success') {
     if (-not $Text) { $ui.InfoBar.Visibility = 'Collapsed'; return }
     if ($Kind -eq 'success') {
-        $ui.InfoBar.Background = Get-Brush '#DFF6DD'; $ui.InfoBar.BorderBrush = Get-Brush '#C6E7C2'
-        $ui.InfoIcon.Text = [string][char]0xE930; $ui.InfoIcon.Foreground = Get-Brush '#0F7B0F'
+        Set-Paint $ui.InfoBar 'Background' 'GoodBg'; Set-Paint $ui.InfoBar 'BorderBrush' 'GoodLine'
+        $ui.InfoIcon.Text = [string][char]0xE930; Set-Paint $ui.InfoIcon 'Foreground' 'Good'
     } else {
-        $ui.InfoBar.Background = Get-Brush '#FFF4CE'; $ui.InfoBar.BorderBrush = Get-Brush '#F2E2A8'
-        $ui.InfoIcon.Text = [string][char]0xE7BA; $ui.InfoIcon.Foreground = Get-Brush '#9D5D00'
+        Set-Paint $ui.InfoBar 'Background' 'WarnBg'; Set-Paint $ui.InfoBar 'BorderBrush' 'WarnLine'
+        $ui.InfoIcon.Text = [string][char]0xE7BA; Set-Paint $ui.InfoIcon 'Foreground' 'Warn'
     }
     $ui.InfoText.Text = $Text
     $ui.InfoBar.Visibility = 'Visible'
@@ -1555,6 +1659,7 @@ function Show-Page([string]$Name) {
     $ui.SyncPage.Visibility = $(if ($Name -eq 'sync') { 'Visible' } else { 'Collapsed' })
     $ui.CopyPage.Visibility = $(if ($Name -eq 'copy') { 'Visible' } else { 'Collapsed' })
     $ui.DeletedPage.Visibility = $(if ($Name -eq 'deleted') { 'Visible' } else { 'Collapsed' })
+    Update-TitleBar
 }
 
 # ---------------------------------------------------------------------------
@@ -1911,13 +2016,13 @@ function Update-Home {
     $total = @($s.Rows).Count
     if ($n -gt 0) {
         $ui.SyncIcon.Text = [string][char]0xE895
-        $ui.SyncIcon.Foreground = Get-Brush '#1B1B1B'
+        Set-Paint $ui.SyncIcon 'Foreground' 'Text'
         $ui.SyncTitle.Text = $(if ($n -eq 1) { '1 chat is different between accounts' } else { "$n chats are different between accounts" })
         $ui.SyncText.Text = 'Sync all gives every account every chat, with every message. Nothing is deleted.'
         $ui.SyncSplit.Visibility = 'Visible'; $ui.CheckBtn.Visibility = 'Collapsed'
     } else {
         $ui.SyncIcon.Text = [string][char]0xE930
-        $ui.SyncIcon.Foreground = Get-Brush '#0F7B0F'
+        Set-Paint $ui.SyncIcon 'Foreground' 'Good'
         $ui.SyncTitle.Text = 'Every account has the same chats'
         $ui.SyncText.Text = "$(Format-Count $total 'chat' 'chats'), all up to date. Checked at $((Get-Date).ToString('HH:mm'))."
         $ui.SyncSplit.Visibility = 'Collapsed'; $ui.CheckBtn.Visibility = 'Visible'
@@ -1976,7 +2081,7 @@ function Invoke-DeletedChoice($Item, [string]$Choice) {
     } else {
         Start-Sync $null $null @($Item.Key) "Delete `"$title`" everywhere?" `
             "It comes off the chat list in $stillIn too, the same as deleting it in Claude. Its conversation file stays on this PC, and Undo last sync can bring it back." `
-            'Delete everywhere' -Decide $decide -Danger -Back 'deleted'
+            'Delete everywhere' -Decide $decide -Danger -Back 'deleted' -KeepOpen:(-not (Test-ChatInOpenAccount $Item.Key))
     }
 }
 
@@ -2093,15 +2198,15 @@ function Update-ClaudeState([switch]$Force) {
     $script:LastRunning = $running
     $ui.ClaudeBtn.IsEnabled = -not $script:OpeningUntil
     if ($running) {
-        $ui.ClaudeDot.Fill = Get-Brush '#0F7B0F'
+        Set-Paint $ui.ClaudeDot 'Fill' 'Good'
         $ui.ClaudeState.Text = 'Claude is open'
         $ui.ClaudeBtn.Content = 'Quit Claude'
     } elseif ($script:OpeningUntil) {
-        $ui.ClaudeDot.Fill = Get-Brush '#C27C0E'
+        Set-Paint $ui.ClaudeDot 'Fill' 'Amber'
         $ui.ClaudeState.Text = 'Opening Claude...'
         $ui.ClaudeBtn.Content = 'Open Claude'
     } else {
-        $ui.ClaudeDot.Fill = Get-Brush '#8A8A8A'
+        Set-Paint $ui.ClaudeDot 'Fill' 'Edge'
         $ui.ClaudeState.Text = 'Claude is closed'
         $ui.ClaudeBtn.Content = 'Open Claude'
     }
@@ -2154,15 +2259,16 @@ function Close-Claude {
 }
 
 # Confirms an action (adding a note when Claude has to close), then closes
-# Claude if it's open. $true when it's fine to go ahead.
-function Confirm-Action([string]$Title, [string]$Text, [string]$Primary, [switch]$Danger) {
-    $running = Test-ClaudeDesktopRunning
-    if ($running) { $Text = ($Text + "`n`nClaude will close while this happens and open again afterwards.").Trim() }
+# Claude if it's open. $true when it's fine to go ahead. $KeepOpen: this doesn't
+# touch anything Claude is using, so it can stay open.
+function Confirm-Action([string]$Title, [string]$Text, [string]$Primary, [switch]$Danger, [switch]$KeepOpen) {
+    $running = (Test-ClaudeDesktopRunning) -and -not $KeepOpen
+    if ($running) { $Text = ($Text + "`n`nClaude will close while this happens, so it can't overwrite the change, and open again afterwards.").Trim() }
     if ($running -or $Text) {
         $ans = Show-Dialog -Title $Title -Text $Text -Primary $Primary -Secondary 'Cancel' -Danger:$Danger
         if (-not $ans.Ok) { return $false }
     }
-    return (Close-Claude)
+    return ($KeepOpen -or (Close-Claude))
 }
 
 # ---------------------------------------------------------------------------
@@ -2227,10 +2333,10 @@ function Invoke-Refresh([switch]$Quiet) {
 
 # Sync or copy. $From/$To: an account id, or $null for all. $Keys: chat keys, or $null for all.
 # $Decide: chat key -> 'restore' or 'delete', for chats deleted in some accounts.
-function Start-Sync($From, $To, $Keys, [string]$Title, [string]$Text, [string]$Primary, [hashtable]$Decide, [switch]$Danger, [string]$Back) {
+function Start-Sync($From, $To, $Keys, [string]$Title, [string]$Text, [string]$Primary, [hashtable]$Decide, [switch]$Danger, [string]$Back, [switch]$KeepOpen) {
     if (Test-Working) { return }
-    $wasRunning = Test-ClaudeDesktopRunning
-    if (-not (Confirm-Action $Title $Text $Primary -Danger:$Danger)) { return }
+    $wasRunning = (Test-ClaudeDesktopRunning) -and -not $KeepOpen      # opened again afterwards
+    if (-not (Confirm-Action $Title $Text $Primary -Danger:$Danger -KeepOpen:$KeepOpen)) { return }
     $arg = [pscustomobject]@{ From = $From; To = $To; Keys = $Keys; Reopen = $wasRunning; Decide = $Decide }
     $script:ReturnTo = $Back
     $script:WasRunning = $wasRunning
@@ -2264,8 +2370,7 @@ $ui.CheckBtn.Add_Click({ Invoke-Refresh })
 function Open-SyncPage { if ($script:State) { Update-SyncPage; Show-Page 'sync' } }
 $ui.SyncMoreBtn.Add_Click({
     if (Test-MenuJustClosed $ui.SyncMoreBtn) { return }
-    $menu = New-Object System.Windows.Controls.ContextMenu
-    $menu.Style = $script:Win.FindResource('Menu')
+    $menu = New-Menu
     [void]$menu.Items.Add((New-MenuEntry 'Sync specific chats' 'Open-SyncPage' $null -Icon ([string][char]0xE762)))
     Open-Menu $menu $ui.SyncMoreBtn $ui.SyncSplit
 })
@@ -2366,12 +2471,38 @@ function Set-SwitchMode([string]$Mode) {
 }
 $ui.ModeBtn.Add_Click({
     if (Test-MenuJustClosed $ui.ModeBtn) { return }
-    $menu = New-Object System.Windows.Controls.ContextMenu
-    $menu.Style = $script:Win.FindResource('Menu')
+    $menu = New-Menu
     foreach ($k in $SwitchModes.Keys) {
         [void]$menu.Items.Add((New-MenuEntry $SwitchModes[$k].Name 'Set-SwitchMode' $k -Icon $(if ($k -eq $script:Settings.SwitchSync) { [string][char]0xE73E } else { ' ' })))
     }
     Open-Menu $menu $ui.ModeBtn
+})
+
+# --- Theme: as Windows / light / dark ---
+$Themes = [ordered]@{
+    system = @{ Name = 'Same as Windows'; Text = 'Changes along with your Windows setting' }
+    light  = @{ Name = 'Light';           Text = 'Always light' }
+    dark   = @{ Name = 'Dark';            Text = 'Always dark' }
+}
+function Update-ThemeCard {
+    $m = $Themes[$script:Settings.Theme]
+    $ui.ThemeName.Text = $m.Name
+    $ui.ThemeText.Text = $m.Text
+    [System.Windows.Automation.AutomationProperties]::SetName($ui.ThemeBtn, "Theme: $($m.Name)")
+}
+function Set-Theme([string]$Theme) {
+    $script:Settings.Theme = $Theme
+    Update-ThemeCard
+    Update-Theme
+    Save-AppSettings $script:Settings
+}
+$ui.ThemeBtn.Add_Click({
+    if (Test-MenuJustClosed $ui.ThemeBtn) { return }
+    $menu = New-Menu
+    foreach ($k in $Themes.Keys) {
+        [void]$menu.Items.Add((New-MenuEntry $Themes[$k].Name 'Set-Theme' $k -Icon $(if ($k -eq $script:Settings.Theme) { [string][char]0xE73E } else { ' ' })))
+    }
+    Open-Menu $menu $ui.ThemeBtn
 })
 
 # Asks before switching (or adding an account), then closes Claude. Returns
@@ -2478,6 +2609,13 @@ function Invoke-DeleteAccount($Item) {
     Invoke-Refresh
 }
 
+function New-Menu {
+    $menu = New-Object System.Windows.Controls.ContextMenu
+    $menu.Resources.MergedDictionaries.Add($script:Colors)   # a menu isn't inside the window
+    $menu.Style = $script:Win.FindResource('Menu')
+    return $menu
+}
+
 # A menu entry that calls function $Action with the account. (The account
 # rides on the entry's Tag: a closure would run where this script's functions
 # can't be seen once the script runs inside ClodHopper.exe.)
@@ -2487,7 +2625,7 @@ function New-MenuEntry([string]$Header, [string]$Action, $Item, [switch]$Danger,
     $mi.Header = $Header
     $mi.Icon = $Icon
     $mi.Tag = [pscustomobject]@{ Action = $Action; Item = $Item }
-    if ($Danger) { $mi.Foreground = Get-Brush '#C42B1C' }
+    if ($Danger) { Set-Paint $mi 'Foreground' 'Danger' }
     $mi.Add_Click({
         param($s, $e)
         try { & $s.Tag.Action $s.Tag.Item }
@@ -2498,7 +2636,7 @@ function New-MenuEntry([string]$Header, [string]$Action, $Item, [switch]$Danger,
 
 # Turns a menu button's arrow over while its menu is open.
 function Set-ArrowTurn($Btn, [double]$To) {
-    $arrow = $(if ($Btn -eq $ui.ModeBtn) { $ui.ModeArrow } elseif ($Btn -eq $ui.SyncMoreBtn) { $ui.SyncArrow })
+    $arrow = $(if ($Btn -eq $ui.ModeBtn) { $ui.ModeArrow } elseif ($Btn -eq $ui.ThemeBtn) { $ui.ThemeArrow } elseif ($Btn -eq $ui.SyncMoreBtn) { $ui.SyncArrow })
     if (-not $arrow -or -not $script:Motion) { return }
     if ($arrow.RenderTransform -isnot [System.Windows.Media.RotateTransform]) { $arrow.RenderTransform = New-Object System.Windows.Media.RotateTransform }
     $arrow.RenderTransform.BeginAnimation([System.Windows.Media.RotateTransform]::AngleProperty, (New-Anim $To 200))
@@ -2509,7 +2647,7 @@ function Open-Menu($Menu, $Btn, $Under = $Btn) {
     $Menu.PlacementTarget = $Under
     $Menu.Placement = 'Bottom'
     $script:MenuBtn = $Btn
-    $Btn.Background = Get-Brush $(if ($Btn -eq $ui.ModeBtn) { '#F3F3F3' } elseif ($Btn -eq $ui.SyncMoreBtn) { '#004C94' } else { '#14000000' })
+    Set-Paint $Btn 'Background' $(if ($Btn -eq $ui.SyncMoreBtn) { 'AccentLit' } else { 'BtnLit' })
     Set-ArrowTurn $Btn 180
     $Menu.Add_Closed({
         Set-ArrowTurn $script:MenuBtn 0
@@ -2525,12 +2663,11 @@ function Test-MenuJustClosed($Btn) {
 }
 
 function New-AccountMenu($Item) {
-    $menu = New-Object System.Windows.Controls.ContextMenu
-    $menu.Style = $script:Win.FindResource('Menu')
+    $menu = New-Menu
     [void]$menu.Items.Add((New-MenuEntry 'Rename' 'Invoke-Rename' $Item -Icon ([string][char]0xE8AC)))
     if ($Item.Saved -and -not $Item.Here) { [void]$menu.Items.Add((New-MenuEntry 'Forget saved sign-in' 'Invoke-Forget' $Item -Icon ([string][char]0xE8D7))) }
     $sep = New-Object System.Windows.Controls.Separator
-    $sep.Template = [Windows.Markup.XamlReader]::Parse('<ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" TargetType="Separator"><Border Height="1" Margin="-4,4" Background="#E5E5E5"/></ControlTemplate>')
+    $sep.Template = [Windows.Markup.XamlReader]::Parse('<ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" TargetType="Separator"><Border Height="1" Margin="-4,4" Background="{DynamicResource Line}"/></ControlTemplate>')
     [void]$menu.Items.Add($sep)
     [void]$menu.Items.Add((New-MenuEntry 'Remove account' 'Invoke-RemoveAccount' $Item -Danger -Icon ([string][char]0xE711)))
     [void]$menu.Items.Add((New-MenuEntry 'Remove and delete its chats' 'Invoke-DeleteAccount' $Item -Danger -Icon ([string][char]0xE74D)))
@@ -2546,7 +2683,7 @@ $ui.AccountList.AddHandler([System.Windows.Controls.Primitives.ButtonBase]::Clic
     if ($btn.Tag -eq 'go') { Invoke-SwitchTo $item; return }
     if ($btn.Tag -eq 'more') {
         if (Test-MenuJustClosed $btn) { return }
-        Open-Menu (New-AccountMenu $item) $btn
+        Open-Menu (New-AccountMenu $item) $btn ([System.Windows.Media.VisualTreeHelper]::GetParent($btn))
     }
 })
 $ui.AddBtn.Add_Click({ Invoke-AddAccount $null })
@@ -2608,6 +2745,7 @@ $timer.Add_Tick({
             if ($script:Win.WindowState -eq 'Minimized') { $script:Win.WindowState = 'Normal' }
             [void]$script:Win.Activate()
         }
+        if ($script:Tick % 4 -eq 0) { Update-Theme }   # Windows went dark or light
         if ($script:Tick % 8 -eq 0 -and -not (Test-Working) -and -not $script:DlgFrame) {
             $before = $script:LastSignedIn
             Update-ClaudeState
@@ -2636,6 +2774,7 @@ if (-not $RenderTo -and -not $env:TEST_ACTIONS) {
 }
 
 Update-ModeCard
+Update-ThemeCard
 Update-ClaudeState -Force
 Update-Accounts
 Update-Home

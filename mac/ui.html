@@ -3,19 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffede2">
 <title>ClodHopper</title>
+<script>
+// Dark or light before the page is first drawn; the Theme setting can change it.
+const systemDark = matchMedia('(prefers-color-scheme:dark)');
+document.documentElement.classList.toggle('dark', systemDark.matches);
+document.documentElement.classList.toggle('window', location.hash === '#window');  // in the app's own window
+</script>
 <style>
-:root{color-scheme:light dark;--bg:#f3f3f4;--card:#fff;--line:#e3e3e5;--text:#1d1d1f;--dim:#636368;--accent:#0064d1;--on-accent:#fff;--tint:0,0,0;--field:#fff;--ok:#1a7f37;--danger:#c42b1c;--good-bg:#e2f5e3;--good-line:#c5e6c8;--warn-bg:#fff4d6;--warn-line:#eedda5;--warn:#8a5300;--amber:#c27c0e;--track:#8a8a8f;--sky:#ffede2;--hill:#ffd5bf;--paper:#fff;--ink:#ffd5bf;--sky-text:#5c463c}
-@media (prefers-color-scheme:dark){:root{--bg:#1e1e20;--card:#2a2a2d;--line:#3a3a3e;--text:#f2f2f4;--dim:#a6a6ad;--accent:#0a6fe0;--tint:255,255,255;--field:#1f1f22;--ok:#5fd07a;--danger:#ff7b6e;--good-bg:#1e3524;--good-line:#2d4f36;--warn-bg:#3a3018;--warn-line:#574823;--warn:#f0c060;--amber:#f0b040;--sky:#33241d;--hill:#4d3428;--paper:#f6e6dc;--ink:#e9b79c;--sky-text:#d9c0b3}}
+:root{color-scheme:light;--link:#0064d1;--bg:#f3f3f4;--card:#fff;--line:#e3e3e5;--text:#1d1d1f;--dim:#636368;--accent:#0064d1;--on-accent:#fff;--tint:0,0,0;--field:#fff;--ok:#1a7f37;--danger:#c42b1c;--good-bg:#e2f5e3;--good-line:#c5e6c8;--warn-bg:#fff4d6;--warn-line:#eedda5;--warn:#8a5300;--amber:#c27c0e;--track:#8a8a8f;--sky:#ffede2;--hill:#ffd5bf;--paper:#fff;--ink:#ffd5bf;--sky-text:#5c463c}
+:root.dark{color-scheme:dark;--link:#6db0ff;--bg:#1e1e20;--card:#2a2a2d;--line:#3a3a3e;--text:#f2f2f4;--dim:#a6a6ad;--accent:#0a6fe0;--tint:255,255,255;--field:#1f1f22;--ok:#5fd07a;--danger:#ff7b6e;--good-bg:#1e3524;--good-line:#2d4f36;--warn-bg:#3a3018;--warn-line:#574823;--warn:#f0c060;--amber:#f0b040;--sky:#33241d;--hill:#4d3428;--paper:#f6e6dc;--ink:#e9b79c;--sky-text:#d9c0b3}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);-webkit-user-select:none;user-select:none;cursor:default;overflow:hidden}
+body{font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--top,var(--sky));color:var(--text);-webkit-user-select:none;user-select:none;cursor:default;overflow:hidden}
 button,input{font:inherit;color:inherit}
 button{background:none;border:0;padding:0;text-align:inherit}
 svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
 :focus{outline:none}
 :focus-visible{outline:2px solid var(--text);outline-offset:2px}
-.page{position:absolute;inset:0;display:none;flex-direction:column}
+.window{--bar:28px}
+#bar{height:var(--bar,0);background:var(--top,var(--sky))}
+.page{position:absolute;inset:var(--bar,0) 0 0;display:none;flex-direction:column;background:var(--bg)}
 .page.on{display:flex;animation:in .2s ease-out}
 .page.on.back{animation-name:inback}
 @keyframes in{from{opacity:0;transform:translateX(20px)}}
@@ -61,12 +70,15 @@ h2{font-size:14px;font-weight:600;margin:26px 2px 8px}
 .split .btn+.btn{border-left:1px solid rgba(0,0,0,.2);background-clip:border-box}
 .split .btn:last-child{border-radius:0 7px 7px 0;min-width:0;width:32px;padding:0;display:grid;place-items:center}
 .split svg{width:12px;height:12px}
+.split .btn:not(.main):first-child{border-right:0}
+.split .btn:not(.main)+.btn{border-left-color:var(--line)}
+.btn.more{min-width:0;width:32px;padding:0;display:grid;place-items:center}
+.btn.more svg{width:16px;height:16px;transform:none}
 .btn.red,.red{color:var(--danger)}
 .icon,.link{border-radius:7px;transition:background .12s}
 .icon{width:30px;height:30px;display:grid;place-items:center;flex:none}
 .icon svg{width:16px;height:16px}
-.link{padding:5px 9px;color:var(--accent)}
-@media (prefers-color-scheme:dark){.link{color:#6db0ff}}
+.link{padding:5px 9px;color:var(--link)}
 .icon:hover,.link:hover{background:rgba(var(--tint),.06)}
 .icon:active,.link:active,.icon.lit{background:rgba(var(--tint),.11)}
 button:disabled{opacity:.45;pointer-events:none}
@@ -142,6 +154,7 @@ dialog::backdrop{background:rgba(0,0,0,.38);animation:fade .15s}
 </style>
 </head>
 <body>
+<div id="bar"></div>
 <div class="page on" id="home">
   <div class="scroll" id="homeScroll">
     <div class="cover" id="cover">
@@ -164,6 +177,8 @@ dialog::backdrop{background:rgba(0,0,0,.38);animation:fade .15s}
     <button class="card row" id="openCopy" disabled><svg viewBox="0 0 20 20"><rect x="7" y="2.500" width="10" height="11.500" rx="2"/><path d="M4.500 6A1.500 1.500 0 0 0 3 7.500V15a2.500 2.500 0 0 0 2.500 2.500H11a1.500 1.500 0 0 0 1.500-1"/></svg><div>Copy chats to another account<div class="sub">One way: only the account you copy to changes</div></div><svg class="chev" viewBox="0 0 20 20"><path d="M7 4l6 6-6 6"/></svg></button>
     <div class="card" id="undoCard" hidden><svg viewBox="0 0 20 20"><path d="M7 4L3 8l4 4M3.500 8H12a4.500 4.500 0 0 1 0 9H8"/></svg><div>Undo last sync<div class="sub">Puts the chat lists back the way they were. Messages sent since are kept.</div></div><button class="btn" id="undo">Undo</button></div>
     <div class="card"><svg viewBox="0 0 20 20"><path d="M4 7h12M13 4l3 3-3 3M16 13H4M7 10l-3 3 3 3"/></svg><div>Sync chats when switching<div class="sub" id="modeText"></div></div><button class="btn pick" id="mode" aria-haspopup="menu"><span id="modeName"></span><svg viewBox="0 0 20 20" stroke-width="2.400"><path d="M4 7l6 6 6-6"/></svg></button></div>
+    <h2>Appearance</h2>
+    <div class="card"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.500"/><path d="M10 2.500a7.500 7.500 0 0 1 0 15z" fill="currentColor"/></svg><div>Theme<div class="sub" id="themeText"></div></div><button class="btn pick" id="theme" aria-haspopup="menu"><span id="themeName"></span><svg viewBox="0 0 20 20" stroke-width="2.400"><path d="M4 7l6 6 6-6"/></svg></button></div>
     <div class="sub tip">Unofficial, not made by Anthropic</div>
   </div>
   <footer><i class="dot" id="dot"></i><span id="claude"></span><button class="link" id="report" title="Copies technical details to send if something doesn't work. No sign-ins, names or chats.">Copy report</button><button class="link" id="claudeBtn"></button></footer>
@@ -227,6 +242,31 @@ async function run(op, body) {
   if (r.error) throw new Error(r.error);
   return r.result;
 }
+
+// ---- Theme ----
+const THEMES = {
+  system: ['Same as Mac', 'Changes along with your Mac setting'],
+  light: ['Light', 'Always light'],
+  dark: ['Dark', 'Always dark'],
+};
+function paint() {
+  const t = st && st.settings && st.settings.Theme;
+  document.documentElement.classList.toggle('dark', t === 'dark' || (t !== 'light' && systemDark.matches));
+  tintBar();
+}
+// The strip under the window's title bar has the colour of the page's top edge: the
+// cover, or the page. In a browser, Safari colours its own bar the same way.
+let tint = '';
+function tintBar() {
+  const v = $('home').classList.contains('on') && $('homeScroll').scrollTop < 130 ? '--sky' : '--bg';
+  const c = getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  if (c === tint) return; tint = c;
+  document.querySelector('meta[name=theme-color]').content = c;
+  document.body.style.setProperty('--top', c);
+}
+systemDark.addEventListener('change', paint);
+$('homeScroll').addEventListener('scroll', tintBar);
+const save = (changes) => run('settings', { Mode: st.settings.SwitchSync, Sync: st.settings.LastSync, Theme: st.settings.Theme, ...changes });
 
 // ---- Cover ----
 // The burst rises when the window opens. Then, and after something was done,
@@ -305,6 +345,7 @@ function info(text, warn) {
 }
 function show(page) {
   for (const p of document.querySelectorAll('.page')) { p.classList.toggle('back', page === 'home'); p.classList.toggle('on', p.id === page); }
+  tintBar();
 }
 for (const b of document.querySelectorAll('.back')) if (b.tagName === 'BUTTON') b.onclick = () => show('home');
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { if (menuEl) closeMenu(); else show('home'); } });
@@ -352,9 +393,9 @@ function draw() {
   for (const a of list) {
     const c = document.createElement('div'); c.className = 'card';
     const sub = data ? `<div class="sub">${!a.here && !a.saved ? 'Not set up yet \u00b7 ' : ''}${(a.id in data.counts ? chats(data.counts[a.id]) : 'Open its Code tab in Claude once, so chats can be synced to it')}</div>` : (checkError ? '' : '<div class="skel"></div>');
+    const more = `<button class="btn more" aria-label="More options for ${esc(a.name)}" title="More options" aria-haspopup="menu">${svg('more')}</button>`;
     c.innerHTML = `${svg('person')}<div><div class="name">${esc(a.name)}</div>${sub}</div>` +
-      (a.here ? `<span class="here">${svg('check')}Signed in</span>` : `<button class="btn go">${a.saved ? 'Switch' : 'Set up'}</button>`) +
-      `<button class="icon more" aria-label="More options for ${esc(a.name)}" aria-haspopup="menu" style="margin:0 -6px 0 -8px">${svg('more')}</button>`;
+      (a.here ? `<span class="here">${svg('check')}Signed in</span>` + more : `<span class="split"><button class="btn go">${a.saved ? 'Switch' : 'Set up'}</button>${more}</span>`);
     if (!a.here) c.querySelector('.go').onclick = () => a.saved ? switchTo(a) : addAccount(a.name);
     c.querySelector('.more').onclick = (e) => menu(e.currentTarget, [
       { text: 'Rename', icon: 'pen', go: () => rename(a) },
@@ -364,6 +405,7 @@ function draw() {
     box.append(c);
   }
   $('modeName').textContent = MODES[st.settings.SwitchSync][0]; $('modeText').textContent = MODES[st.settings.SwitchSync][1];
+  const look = THEMES[st.settings.Theme]; $('themeName').textContent = look[0]; $('themeText').textContent = look[1];
   drawClaude(); drawChats();
 }
 function drawClaude() {
@@ -399,7 +441,7 @@ function drawChats() {
   d.querySelector('button').onclick = () => { drawDeleted(); show('deleted'); };
 }
 
-async function load() { st = await get('state'); if (st.found) draw(); }
+async function load() { st = await get('state'); paint(); if (st.found) draw(); }
 async function check(quiet) {
   if (!quiet && data) busy('Checking chats'); else if (!data) { checkError = ''; draw(); }
   try { data = await run('check'); checkedAt = Date.now(); checkError = ''; await load(); }
@@ -420,11 +462,11 @@ function result(r) {
   return [s ? s[0].toUpperCase() + s.slice(1) + '.' : '', bad].filter(Boolean).join(' ') || 'Nothing needed changing.';
 }
 const held = (n) => !n ? '' : n === 1 ? " 1 chat wasn't put back in the account where it was deleted. To change that, use Review." : ` ${n} chats weren't put back in the accounts where they were deleted. To change that, use Review.`;
-const CLOSES = 'Claude will close while this happens and open again afterwards.';
+const CLOSES = 'Claude will close while this happens, so it can\u2019t overwrite the change, and open again afterwards.';
 
 async function sync(what, q, page) {
   await load();
-  const was = st.running;
+  const was = st.running && !q.keepOpen; // it closes, and opens again afterwards
   if ((was || q.text) && !await ask({ ...q, note: was ? CLOSES : '' })) return;
   busy(q.title.replace(/\?$/, ''));
   let msg, warn = false;
@@ -458,7 +500,7 @@ async function confirmSwitch(title, text, yes, always) {
   const a = await ask({ title, text: [text, first].filter(Boolean).join('\n\n'), yes, sync: m === 'ask' ? st.settings.LastSync : null, note: st.running ? CLOSES : '' });
   if (!a) return null;
   if (m !== 'ask') return { sync: m === 'always' };
-  if (a.sync !== st.settings.LastSync) await run('settings', { Mode: m, Sync: a.sync }).catch(() => {});
+  if (a.sync !== st.settings.LastSync) await save({ Sync: a.sync }).catch(() => {});
   return { sync: a.sync };
 }
 const sameAgain = () => `Claude signed in to ${nameOf(st.signedIn)} again, not a different account. If your browser did that, sign out of claude.ai there first, then use Add account again.`;
@@ -513,7 +555,9 @@ async function remove(a, withData) {
   info(withData ? `Removed ${a.name} and moved its chat list to the Trash.` : `Removed ${a.name}. Its chats are still on this Mac.`);
 }
 $('mode').onclick = () => menu($('mode'), Object.keys(MODES).map((k) => ({ text: MODES[k][0], icon: k === st.settings.SwitchSync ? 'check' : '',
-  go: () => attempt("Couldn't save that", async () => { await run('settings', { Mode: k, Sync: st.settings.LastSync }); await load(); }) })));
+  go: () => attempt("Couldn't save that", async () => { await save({ Mode: k }); await load(); }) })));
+$('theme').onclick = () => menu($('theme'), Object.keys(THEMES).map((k) => ({ text: THEMES[k][0], icon: k === st.settings.Theme ? 'check' : '',
+  go: () => attempt("Couldn't save that", async () => { await save({ Theme: k }); await load(); }) })));
 $('claudeBtn').onclick = async () => {
   if (!st.running) { setOpening(); if (!await attempt("Couldn't open Claude", () => run('open'))) { opening = 0; drawClaude(); } return; }
   if (!await ask({ title: 'Quit Claude?', text: 'Your chats are saved.', yes: 'Quit' })) return;
@@ -602,7 +646,7 @@ function drawDeleted() {
     d.innerHTML = `<div><div class="name" title="${esc(r.title)}">${esc(r.title)}</div><div class="sub">${esc(parts.join('  \u00b7  '))}</div></div><button class="btn">Bring back</button><button class="btn red">Delete everywhere</button>`;
     const t = r.title.length > 48 ? r.title.slice(0, 46) + '...' : r.title, [b, x] = d.querySelectorAll('button');
     b.onclick = () => sync({ Keys: [r.key], Decide: { [r.key]: 'restore' } }, { title: `Bring back "${t}"?`, text: `It goes back into ${join(inn.map(nameOf))}, with every message, and into any other account that doesn't have it.`, yes: 'Bring back' }, 'deleted');
-    x.onclick = () => sync({ Keys: [r.key], Decide: { [r.key]: 'delete' } }, { title: `Delete "${t}" everywhere?`, text: `It comes off the chat list in ${join(still)} too, the same as deleting it in Claude. Its conversation file stays on this Mac, and Undo last sync can bring it back.`, yes: 'Delete everywhere', danger: true }, 'deleted');
+    x.onclick = () => sync({ Keys: [r.key], Decide: { [r.key]: 'delete' } }, { title: `Delete "${t}" everywhere?`, text: `It comes off the chat list in ${join(still)} too, the same as deleting it in Claude. Its conversation file stays on this Mac, and Undo last sync can bring it back.`, yes: 'Delete everywhere', danger: true, keepOpen: !r.inOpen }, 'deleted');
     box.append(d);
   }
 }

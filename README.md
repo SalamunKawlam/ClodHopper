@@ -16,6 +16,7 @@ ClodHopper is a small app for people who use Claude Desktop with more than one a
 - **Syncs Code chats.** Every account gets the chats from every other account. You can also sync only some chats, or copy from one account to another.
 - **Joins split chats.** If you continued the same chat in two accounts, the messages from both end up in one thread.
 - **Undoes the last sync.** The chat lists are backed up before every sync.
+- **Light and dark.** It follows your system setting, or you can pick one.
 
 It does not sync regular claude.ai chats. Those are kept on Anthropic's servers, not on your computer.
 

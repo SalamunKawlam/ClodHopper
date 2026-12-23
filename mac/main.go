@@ -229,11 +229,22 @@ func (s *server) whileClosed(fn func() (any, error)) (any, error) {
 	return v, err
 }
 
+// Whether this only deletes chats that the signed-in account doesn't have:
+// then Claude can stay open.
+func (s *server) deletesElsewhere(q request) bool {
+	for _, k := range q.Keys {
+		if q.Decide[k] != "delete" || s.c.inOpenAccount(k) {
+			return false
+		}
+	}
+	return len(q.Keys) > 0
+}
+
 type request struct {
-	Id, Name, From, To, Mode string
-	Keys                     []string
-	Decide                   map[string]string
-	Sync, Data               bool
+	Id, Name, From, To, Mode, Theme string
+	Keys                            []string
+	Decide                          map[string]string
+	Sync, Data                      bool
 }
 
 func (s *server) do(op string, q request) (any, error) {
@@ -241,7 +252,11 @@ func (s *server) do(op string, q request) (any, error) {
 	case "check":
 		return s.check()
 	case "sync":
-		return s.whileClosed(func() (any, error) { return s.sync(q.From, q.To, q.Keys, q.Decide) })
+		fn := func() (any, error) { return s.sync(q.From, q.To, q.Keys, q.Decide) }
+		if s.deletesElsewhere(q) {
+			return fn()
+		}
+		return s.whileClosed(fn)
 	case "undo":
 		return s.whileClosed(func() (any, error) { s.say("Putting things back..."); return s.c.undo() })
 	case "switch": // Id "" : to the sign-in screen, to add an account
@@ -286,7 +301,7 @@ func (s *server) do(op string, q request) (any, error) {
 	case "remove":
 		return nil, s.c.removeAccount(q.Id, q.Data)
 	case "settings":
-		return nil, s.c.saveSettings(settings{q.Mode, q.Sync})
+		return nil, s.c.saveSettings(settings{q.Mode, q.Sync, q.Theme})
 	case "open":
 		return nil, openClaude()
 	case "quit":
