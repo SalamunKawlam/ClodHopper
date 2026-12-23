@@ -35,7 +35,7 @@ foreach ($f in 'ClaudeAccountsCore.ps1','Claude-Accounts.ps1','ClaudeAccountsWor
     "function Show-Message([string]`$Text, [string]`$Icon = 'Information', [string]`$Buttons = 'OK') {`n    Add-Content `"`$env:USERPROFILE\dialogs.txt`" (`"[`$Buttons] `" + `$Text.Replace([string][char]10,' ')); if (`$env:DLG_NO -and `$Text -like `"*`$env:DLG_NO*`") { return 'Cancel' }; if (`$Buttons -eq 'YesNo') { return 'Yes' }; return 'OK'")
   [IO.File]::WriteAllText("$W\$f", $src, (New-Object Text.UTF8Encoding $true))
 }
-Copy-Item "$(Split-Path $PSScriptRoot)\Native.cs" $W
+Copy-Item "$(Split-Path $PSScriptRoot)\Native.cs", "$(Split-Path $PSScriptRoot)\Splash.cs" $W
 $all = (Get-Content "$W\ClaudeAccountsCore.ps1","$W\Claude-Accounts.ps1" -Raw) -join ''
 foreach ($p in 'Request-ClaudeClose { Add-Content','Stop-ClaudeDesktop { Add-Content','Start-ClaudeDesktop { Add-Content','return [bool]$env:FAKE_CLAUDE_RUNNING') { if (-not $all.Contains($p)) { throw "stub missing: $p" } }
 "world ready, transcript lines: $((Get-Content "$proj\$cli1.jsonl").Count)"

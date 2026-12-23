@@ -17,7 +17,7 @@ $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (-not (Test-Path -LiteralPath $csc)) { $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe' }
 $sma = [System.Management.Automation.PSObject].Assembly.Location
 $files = 'Claude-Accounts.ps1', 'ClaudeAccountsCore.ps1', 'ClaudeAccountsWorker.ps1', 'ClaudeAccounts.ico', 'fonts\HankenGrotesk-Regular.ttf', 'fonts\HankenGrotesk-SemiBold.ttf', 'fonts\OFL.txt'
-foreach ($f in $files + 'Native.cs') { if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot $f))) { throw "Missing $f next to this script." } }
+foreach ($f in $files + 'Native.cs', 'Splash.cs') { if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot $f))) { throw "Missing $f next to this script." } }
 
 $source = @'
 using System;
@@ -43,6 +43,8 @@ static class Program {
         // .NET treats an exe built this way as an old one and refuses long paths (\\?\...).
         AppContext.SetSwitch("Switch.System.IO.UseLegacyPathHandling", false);
         AppContext.SetSwitch("Switch.System.IO.BlockLongPaths", false);
+        // A first picture of the window while the rest loads (tests drive the window themselves).
+        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("TEST_ACTIONS")) && !ClaudeAccounts.Splash.Start()) return 0;
         try {
             string dir = Unpack();
             var iss = InitialSessionState.CreateDefault();
@@ -74,9 +76,10 @@ static class Program {
             }
             return 0;
         } catch (Exception ex) {
+            ClaudeAccounts.Splash.Close();
             MessageBox.Show("ClodHopper couldn't start:\n\n" + ex.Message, "ClodHopper", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
-        }
+        } finally { ClaudeAccounts.Splash.Close(); }
     }
 
     // Writes the scripts out once per version (a folder named after their hash).
@@ -115,6 +118,41 @@ static class Program {
 }
 '@
 
+# What the first picture (Splash.cs) is drawn from: the window's own colours, shapes
+# and words, as outlines, so drawing it needs neither WPF nor the font.
+function Get-SplashData {
+    Add-Type -AssemblyName PresentationCore, WindowsBase
+    $app = [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Claude-Accounts.ps1'))
+    $inv = [Globalization.CultureInfo]::InvariantCulture
+    function Find-Text([string]$Pattern) { $m = [regex]::Match($app, $Pattern); if (-not $m.Success) { throw "Not found in Claude-Accounts.ps1: $Pattern" }; $m.Groups }
+    function Get-Outline([string]$Name, $Geometry) {
+        $flat = $Geometry.GetFlattenedPathGeometry(0.01, 'Absolute')
+        $parts = foreach ($fig in $flat.Figures) {
+            $pts = @($fig.StartPoint) + @($fig.Segments | ForEach-Object { if ($_ -is [System.Windows.Media.PolyLineSegment]) { $_.Points } else { $_.Point } })
+            ($pts | ForEach-Object { $_.X.ToString('0.###', $inv) + ' ' + $_.Y.ToString('0.###', $inv) }) -join ' '
+        }
+        (@($Name, [int]($flat.FillRule -eq 'Nonzero')) + @($parts)) -join '|'
+    }
+    foreach ($c in 'Bg', 'CardBg', 'Text', 'Line', 'Groove', 'Sky', 'Hill', 'Paper', 'Ink', 'Logo') {
+        $m = Find-Text "\b$c\s*=\s*'(#\w{6})', '(#\w{6})'"; "color|$c|$($m[1].Value)|$($m[2].Value)"
+    }
+    $shapes = [ordered]@{
+        logo   = 'x:Name="TopBar"[\s\S]*?Data="([^"]+)"'
+        sun    = 'Data="([^"]+)">\s*<Path\.RenderTransform>\s*<TransformGroup><RotateTransform x:Name="SunTurn"'
+        hill   = '<Path Fill="\{DynamicResource Hill\}" Stretch="Fill"[^>]*Data="([^"]+)"'
+        front  = '<Path Fill="\{DynamicResource Bg\}" Stretch="Fill"[^>]*Data="([^"]+)"'
+        person = 'x:Name="LeftMove"[\s\S]*?Data="([^"]+)"'
+        bubble = 'x:Name="BubbleAMove"[\s\S]*?Data="([^"]+)"'
+    }
+    foreach ($k in $shapes.Keys) { Get-Outline $k ([System.Windows.Media.Geometry]::Parse((Find-Text $shapes[$k])[1].Value)) }
+    $face = New-Object System.Windows.Media.Typeface ((New-Object System.Windows.Media.FontFamily ([Uri]"$PSScriptRoot\fonts\"), './#Hanken Grotesk'), 'Normal', 'SemiBold', 'Normal')
+    $head = Find-Text 'FontSize="25"[^>]*>([^<]+)<LineBreak/>([^<]+)</TextBlock>'
+    foreach ($x in @('name', 'ClodHopper', 17), @('head1', $head[1].Value, 25), @('head2', $head[2].Value, 25), @('accounts', 'Accounts', 14)) {
+        $ft = New-Object System.Windows.Media.FormattedText ($x[1], $inv, 'LeftToRight', $face, $x[2], [System.Windows.Media.Brushes]::Black)
+        Get-Outline $x[0] $ft.BuildGeometry((New-Object System.Windows.Point 0, 0))
+    }
+}
+
 $outDir = Split-Path -Parent $Out
 if ($outDir -and -not (Test-Path -LiteralPath $outDir)) { New-Item -ItemType Directory -Path $outDir -Force | Out-Null }
 $work = Join-Path $env:TEMP ('ClaudeAccountsBuild-' + [guid]::NewGuid().ToString('N'))
@@ -122,11 +160,12 @@ New-Item -ItemType Directory -Path $work | Out-Null
 try {
     $cs = Join-Path $work 'Program.cs'
     [System.IO.File]::WriteAllText($cs, $source)
-    $res = @($files | ForEach-Object { '/resource:"{0}",{1}' -f (Join-Path $PSScriptRoot $_), $_ })
+    [System.IO.File]::WriteAllLines((Join-Path $work 'splash.txt'), [string[]]@(Get-SplashData))
+    $res = @('/resource:"{0}",splash.txt' -f (Join-Path $work 'splash.txt')) + @($files | ForEach-Object { '/resource:"{0}",{1}' -f (Join-Path $PSScriptRoot $_), $_ })
     $argsList = @('/nologo', '/target:winexe', '/optimize+', '/platform:anycpu',
         ('/out:"{0}"' -f $Out),
         ('/win32icon:"{0}"' -f (Join-Path $PSScriptRoot 'ClaudeAccounts.ico')),
-        ('/r:"{0}"' -f $sma), '/r:System.Windows.Forms.dll', '/r:System.Core.dll') + $res + @("`"$cs`"", ('"{0}"' -f (Join-Path $PSScriptRoot 'Native.cs')))
+        ('/r:"{0}"' -f $sma), '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Core.dll') + $res + @("`"$cs`"", ('"{0}"' -f (Join-Path $PSScriptRoot 'Native.cs')), ('"{0}"' -f (Join-Path $PSScriptRoot 'Splash.cs')))
     $p = Start-Process -FilePath $csc -ArgumentList $argsList -NoNewWindow -Wait -PassThru -RedirectStandardOutput (Join-Path $work 'out.txt')
     if ($p.ExitCode -ne 0) { throw ("Build failed:`n" + (Get-Content (Join-Path $work 'out.txt') -Raw)) }
     "Built $Out ($([int]((Get-Item -LiteralPath $Out).Length / 1KB)) KB)"

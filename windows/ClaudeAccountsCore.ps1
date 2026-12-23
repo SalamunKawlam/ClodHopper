@@ -306,14 +306,16 @@ function Get-CardInfo([System.IO.FileInfo]$File) {
 # SwitchSync: sync chats when switching accounts: 'ask', 'always' or 'never'.
 # LastSync: what was picked last time it asked.
 # Theme: 'system' (as Windows), 'light' or 'dark'.
+# Known: the accounts seen last time, so they're listed before the first check is done.
 function Read-AppSettings {
-    $s = [pscustomobject]@{ SwitchSync = 'ask'; LastSync = $true; Theme = 'system' }
+    $s = [pscustomobject]@{ SwitchSync = 'ask'; LastSync = $true; Theme = 'system'; Known = @() }
     if (Test-Path -LiteralPath $script:SettingsPath) {
         try {
             $j = Get-Content -LiteralPath $script:SettingsPath -Raw -Encoding UTF8 | ConvertFrom-Json
             if ($j.SwitchSync -in 'ask', 'always', 'never') { $s.SwitchSync = [string]$j.SwitchSync }
             if ($j.LastSync -is [bool]) { $s.LastSync = $j.LastSync }
             if ($j.Theme -in 'system', 'light', 'dark') { $s.Theme = [string]$j.Theme }
+            $s.Known = @($j.Known | Where-Object { $_ -is [string] -and $_ -match '^[0-9a-fA-F-]{36}$' })
         } catch { }
     }
     return $s

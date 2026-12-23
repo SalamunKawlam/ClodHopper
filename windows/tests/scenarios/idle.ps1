@@ -7,7 +7,7 @@ $script:Front = $false; function Test-InFront { return $script:Front }
 $script:Again = 0; function Show-Again { $script:Again++ }
 $script:ShowSignal = New-Object System.Threading.EventWaitHandle ($false, [System.Threading.EventResetMode]::AutoReset)
 $script:Win.WindowStartupLocation='Manual'; $script:Win.Left=-20000; $script:Win.Top=-20000; $script:Win.ShowInTaskbar=$false; $script:Win.ShowActivated=$false; $script:Win.Show()
-$script:CoverOn = $true; Pump 2600      # the burst has risen
+if ($script:Motion) { $n = 0; while ($script:CoverOn -and $n++ -lt 100) { Pump 100 } }      # the burst has risen, however slow the PC
 $script:CoverOn = $false; $script:Motion = $true
 
 # The cover
@@ -23,7 +23,7 @@ Start-Cover; Pump 100; Ok ($ui.SunTurn.Angle -eq $x) 'nothing restarts it meanwh
 $script:Front = $true; Update-CoverPace; $steps = @(); $p = $x; foreach ($i in 1..20) { Pump 40; $n = $ui.SunTurn.Angle; $steps += $n - $p; $p = $n }
 Ok (($steps | Measure-Object -Maximum).Maximum -lt 2.5 -and $p -gt $x) "it carries on from the same spot ($(($steps | ForEach-Object { '{0:n2}' -f $_ }) -join ' '))"
 $n = 0; while ($script:CoverOn -and $n++ -lt 100) { Pump 100 }; Pump 500
-Ok (-not $script:CoverOn -and [Math]::Abs($ui.SunTurn.Angle - $from - 80) -lt 0.5) 'and finishes its turn'
+Ok (-not $script:CoverOn -and [Math]::Abs($ui.SunTurn.Angle - $from - 80) -lt 0.5) "and finishes its turn ($($script:CoverOn), $([Math]::Round($ui.SunTurn.Angle - $from, 1)) of 80 degrees)"
 
 # The timer
 $script:Live = $true; Update-Pace; Ok ($timer.IsEnabled -and $timer.Interval.TotalMilliseconds -eq 2000) 'in front: a look every 2 seconds'

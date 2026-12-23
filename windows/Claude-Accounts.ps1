@@ -27,8 +27,13 @@ try {
     [void][ClaudeAccounts.Dpi]::SetProcessDpiAwarenessContext([IntPtr](-4))   # per monitor, v2
 } catch { }
 
+# The exe shows a first picture of the window while the rest loads (Splash.cs).
+$script:Splash = 'ClaudeAccounts.Splash' -as [type]
+function Close-Splash { if ($script:Splash) { $script:Splash::Close() } }
+
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
 trap {
+    Close-Splash
     if ($RenderTo -or $env:TEST_ACTIONS) { [Console]::Error.WriteLine("$_ $($_.InvocationInfo.PositionMessage)"); exit 1 }   # a test mustn't wait for a click
     [void][System.Windows.MessageBox]::Show("Something went wrong:`n`n$($_.Exception.Message)", 'ClodHopper', 'OK', 'Error')
     exit 1
@@ -38,6 +43,7 @@ $CorePath = Join-Path $PSScriptRoot 'ClaudeAccountsCore.ps1'
 
 $script:Root = Get-ClaudeDataRoot
 if (-not $script:Root) {
+    Close-Splash
     [void][System.Windows.MessageBox]::Show("Claude Desktop hasn't been opened on this PC yet. Install it and open it once, then open ClodHopper again.", 'ClodHopper', 'OK', 'Information')
     exit 1
 }
@@ -1665,7 +1671,13 @@ if ($script:Motion) {
     $ui.Cover.Resources['CoverPlay'].Add_Completed({ $script:CoverOn = $false })
     $ui.Cover.Resources['CoverRise'].Add_Completed({ $script:CoverOn = $false; Start-Cover })
     $script:Win.Add_ContentRendered({
-        $ui.Cover.Resources['CoverRise'].Begin($ui.Cover)
+        # The first picture may already show part of it: carry on from there.
+        $rise = $ui.Cover.Resources['CoverRise']; $done = $(if ($script:Splash) { $script:Splash::Risen } else { 0 })
+        if ($done -ge 2.2) { $script:CoverOn = $false; Start-Cover }
+        else {
+            $rise.Begin($ui.Cover, $true)
+            if ($done) { $rise.SeekAlignedToLastTick($ui.Cover, [TimeSpan]::FromSeconds($done), 'BeginTime') }
+        }
         $ui.SunMove.Y = 0; $ui.LeftMove.Y = 0; $ui.RightMove.Y = 0; $ui.BubbleA.Opacity = 1
     })
     $ui.Cover.Add_MouseEnter({ if (Test-InFront) { Start-Cover } })
@@ -2016,6 +2028,7 @@ function Format-Count([int]$N, [string]$One, [string]$Many) {
 function Get-KnownAccountIds {
     $ids = New-Object System.Collections.Generic.List[string]
     if ($script:State) { foreach ($a in $script:State.Accounts) { $ids.Add($a.Id) } }
+    else { $gone = Get-RemovedAccounts; foreach ($k in $script:Settings.Known) { if ($gone -notcontains $k) { $ids.Add($k) } } }
     foreach ($k in (Get-SavedLogins).Keys) { if (-not $ids.Contains($k)) { $ids.Add($k) } }
     if ($script:LastSignedIn -and $script:LastSignedIn -ne '?' -and -not $ids.Contains($script:LastSignedIn)) { $ids.Add($script:LastSignedIn) }
     return ,$ids
@@ -2438,6 +2451,8 @@ function Invoke-Refresh([switch]$Quiet) {
         $script:Names = Read-AccountNames
         Update-Accounts
         Update-Home
+        $known = (Get-KnownAccountIds).ToArray()
+        if (($known -join ',') -ne ($script:Settings.Known -join ',')) { $script:Settings.Known = $known; try { Save-AppSettings $script:Settings } catch { } }
         # The placeholders give way softly.
         if ($first -and $script:Motion) { $ui.AccountList.BeginAnimation($OpacityProp, (New-Anim 1 250 0.4)) }
         # Back to the review page while there's still something to decide there.
@@ -2907,9 +2922,11 @@ if (-not $RenderTo -and -not $env:TEST_ACTIONS) {
     if (-not $first) {
         try { [void][ClaudeAccounts.Dpi]::AllowSetForegroundWindow(-1) } catch { }
         [void]$script:ShowSignal.Set()
+        Close-Splash
         $script:Win.Close()
         return
     }
+    if ($script:Splash) { $script:Splash::Again = $script:ShowSignal }
 }
 
 Update-ModeCard
@@ -2917,6 +2934,30 @@ Update-ThemeCard
 Update-ClaudeState -Force
 Update-Accounts
 Update-Home
+
+# Puts the window right behind the first picture, which fades out once it's drawn.
+function Start-HandOver {
+    if (-not $script:Splash -or -not $script:Splash::Showing) { return }
+    $script:Win.WindowStartupLocation = 'Manual'
+    $h = (New-Object System.Windows.Interop.WindowInteropHelper $script:Win).EnsureHandle()
+    $script:Win.ShowActivated = $script:Splash::HandOver($h)   # not if you went to another window meanwhile
+    # "Rendered" comes before the picture is on the screen, sometimes by half a second:
+    # wait for a few frames, or the empty window would flash. Never longer than 1.5 s.
+    $script:Win.Add_ContentRendered({
+        if ($script:Frames) { return }
+        $script:Frames = @{ Count = 0; Last = $null; Tick = $null; Timer = New-Object System.Windows.Threading.DispatcherTimer }
+        $script:EndHandOver = { [System.Windows.Media.CompositionTarget]::remove_Rendering($script:Frames.Tick); $script:Frames.Timer.Stop(); $script:Splash::Leave() }
+        $script:Frames.Tick = [EventHandler] {
+            param($from, $e)
+            if ($e.RenderingTime -ne $script:Frames.Last) { $script:Frames.Last = $e.RenderingTime; $script:Frames.Count++ }
+            if ($script:Frames.Count -ge 4) { & $script:EndHandOver }
+        }
+        $script:Frames.Timer.Interval = [TimeSpan]::FromMilliseconds(1500)
+        $script:Frames.Timer.Add_Tick({ & $script:EndHandOver })
+        $script:Frames.Timer.Start()
+        [System.Windows.Media.CompositionTarget]::add_Rendering($script:Frames.Tick)
+    })
+}
 
 if ($env:TEST_ACTIONS) { . $env:TEST_ACTIONS; return }
 
@@ -2996,7 +3037,9 @@ if ($RenderTo) {
 $script:Live = $true
 Invoke-Refresh -Quiet
 Update-Pace
-[void]$script:Win.ShowDialog()
+Start-HandOver
+if (-not $script:Splash -or -not $script:Splash::Closed) { [void]$script:Win.ShowDialog() }
+Close-Splash
 $script:Live = $false; $timer.Stop()
 # Only a quiet check (which changes nothing) can still be running here: the
 # window won't close during anything else.
