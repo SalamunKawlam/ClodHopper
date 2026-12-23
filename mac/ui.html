@@ -27,7 +27,7 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke
 #bar svg{width:27px;height:27px;stroke:none;fill:#d9623b}
 /* In its own window on a Mac: beside the round window buttons, level with them */
 .window{--bar:36px}
-.window #bar{padding:0 0 8px 82px;gap:6px;font-size:14px}
+.window #bar{padding:0 0 8px 82px;gap:8px;font-size:14px}
 .window #bar svg{width:22px;height:22px}
 .page{position:absolute;inset:var(--bar) 0 0;display:none;flex-direction:column;background:var(--bg)}
 .page.on{display:flex;animation:in .2s ease-out}
@@ -35,8 +35,8 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke
 @keyframes in{from{opacity:0;transform:translateX(20px)}}
 @keyframes inback{from{opacity:0;transform:translateX(-20px)}}
 @keyframes drop{from{opacity:0;transform:translateY(-8px)}}
-.scroll{flex:1;overflow-y:auto;padding:0 32px 26px}
-.cover{position:relative;height:160px;margin:0 -32px;padding:18px 32px 0;background:var(--sky);overflow:hidden}
+.scroll{flex:1;overflow-y:auto;padding:0 32px 24px}
+.cover{position:relative;height:160px;margin:0 -32px;padding:20px 32px 0;background:var(--sky);overflow:hidden}
 .cover svg{position:absolute;right:24px;bottom:0;width:284px;height:160px;stroke:none;overflow:visible}
 .cover .hill{left:0;right:0;bottom:-1px;width:100%;height:62px;fill:var(--hill)}
 .cover .front{height:34px;fill:var(--bg)}
@@ -44,13 +44,14 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke
 .cover .o{fill:#d9623b}.cover .w{fill:var(--paper)}.cover .p{fill:var(--ink)}
 .cover+.info{margin-top:12px}
 h1{font-size:25px;line-height:1.2;font-weight:600;margin:0;letter-spacing:-.01em}
-h2{font-size:14px;font-weight:600;margin:26px 2px 8px}
+h2{font-size:14px;font-weight:600;margin:28px 0 8px}
 .sub{font-size:12px;color:var(--dim)}
-.tip{margin:8px 2px 0}
+.tip{margin:8px 0 0}
 /* Avatars: a soft circle with a letter or an icon */
 .av{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;background:var(--soft);color:var(--deep);font-size:15px;font-weight:600;line-height:1;transition:background .12s,filter .12s}
 .av svg{width:18px;height:18px;stroke-width:2.2}
-.card>.av{margin:0 -6px}
+/* In a card: 16 at both sides, and the text starts 56 in, after an avatar (32 + 8) or an icon (20 + 20) */
+.card>.av{margin-right:-8px}.card>svg:first-child{margin-right:4px}
 button.av:hover{filter:brightness(.96)}button.av:active{filter:brightness(.91)}
 .dark button.av:hover{filter:brightness(1.15)}.dark button.av:active{filter:brightness(1.3)}
 .orange{--soft:#ffe1d2;--deep:#a8401c}.dark .orange{--soft:#573222;--deep:#ffb797}
@@ -59,15 +60,15 @@ button.av:hover{filter:brightness(.96)}button.av:active{filter:brightness(.91)}
 .purple{--soft:#e8e1fa;--deep:#6244ae}.dark .purple{--soft:#3d3260;--deep:#cbbcfa}
 .pink{--soft:#fbdfe9;--deep:#a1305c}.dark .pink{--soft:#562c3f;--deep:#f6aeca}
 .gray{--soft:#e6e6e6;--deep:#4f4f4f}.dark .gray{--soft:#464646;--deep:#dcdcdc}
-.who{display:flex;align-items:center;gap:14px;margin-top:16px}
+.who{display:flex;align-items:center;gap:16px;margin-top:16px}
 .who .av{width:48px;height:48px;font-size:22px}
 .who .av svg{width:26px;height:26px}
 .body .who input[type=text]{margin:0;flex:1;min-width:0}
-.choices{display:flex;gap:10px;margin:7px 0 0 -4px}
+.choices{display:flex;gap:12px;margin:8px 0 0}
 .choices label{position:relative;width:34px;height:34px;display:grid;place-items:center}
 .choices input{position:absolute;inset:0;width:34px;height:34px;margin:0;opacity:0}
 .choices .av{pointer-events:none}
-.choices .swatch{width:26px;height:26px}
+.choices .swatch{width:28px;height:28px}
 .choices .swatch svg{width:14px;height:14px;opacity:0;stroke-width:2.8;transition:opacity .12s}
 .choices :checked+.swatch{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--deep)}
 .choices :checked+.swatch svg{opacity:1}
@@ -79,12 +80,12 @@ button.av:hover{filter:brightness(.96)}button.av:active{filter:brightness(.91)}
 .choices :focus-visible+.av{outline:2px solid var(--text);outline-offset:2px}
 .choices :checked:focus-visible+.swatch{outline-offset:5px}
 #syncCard{position:relative}
-#syncCard .bar{position:absolute;left:52px;right:16px;bottom:5px;margin:0}
+#syncCard .bar{position:absolute;left:56px;right:16px;bottom:4px;margin:0}
 .fresh{animation:fade .28s ease-in-out}
 .ghost{position:absolute;inset:0;pointer-events:none}
 .card.ghost{inset:-1px;width:auto;margin:0;background:none;border-color:transparent}
 #home:not(.ready) .scroll>:not(.cover){visibility:hidden}
-.card{display:flex;align-items:center;gap:16px;width:100%;min-height:62px;padding:11px 16px;margin-bottom:5px;background:var(--card);border:1px solid var(--line);border-radius:9px}
+.card{display:flex;align-items:center;gap:16px;width:100%;min-height:64px;padding:12px 16px;margin-bottom:4px;background:var(--card);border:1px solid var(--line);border-radius:8px}
 .card>div{flex:1;min-width:0}
 .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row{transition:background .12s}
@@ -95,7 +96,7 @@ button.av:hover{filter:brightness(.96)}button.av:active{filter:brightness(.91)}
 .split svg,.pick svg{transition:transform .2s ease-out}
 .lit svg{transform:rotate(180deg)}
 .icon.lit svg{transform:none}
-.btn{position:relative;min-width:92px;height:30px;padding:0 14px;border-radius:7px;text-align:center;white-space:nowrap;flex:none;background:var(--card);border:1px solid var(--line);box-shadow:0 1px 1px rgba(0,0,0,.04);transition:background .12s,opacity .12s}
+.btn{position:relative;min-width:96px;height:32px;padding:0 16px;border-radius:7px;text-align:center;white-space:nowrap;flex:none;background:var(--card);border:1px solid var(--line);box-shadow:0 1px 1px rgba(0,0,0,.04);transition:background .12s,opacity .12s}
 .btn:hover{background:linear-gradient(rgba(var(--tint),.05),rgba(var(--tint),.05)),var(--card)}
 .btn:active,.btn.lit{background:linear-gradient(rgba(var(--tint),.1),rgba(var(--tint),.1)),var(--card)}
 .btn.main{background:var(--accent);border-color:transparent;color:var(--on-accent)}
@@ -118,20 +119,20 @@ button.av:hover{filter:brightness(.96)}button.av:active{filter:brightness(.91)}
 .icon,.link{border-radius:7px;transition:background .12s}
 .icon{width:30px;height:30px;display:grid;place-items:center;flex:none}
 .icon svg{width:16px;height:16px}
-.link{padding:5px 9px;color:var(--link)}
+.link{padding:4px 8px;color:var(--link)}
 .icon:hover,.link:hover{background:rgba(var(--tint),.06)}
 .icon:active,.link:active,.icon.lit{background:rgba(var(--tint),.11)}
 button:disabled{opacity:.45;pointer-events:none}
-.here{display:flex;align-items:center;gap:7px;color:var(--dim);flex:none}
+.here{display:flex;align-items:center;gap:8px;color:var(--dim);flex:none}
 .here svg{width:15px;color:var(--ok);stroke-width:2}
-.pick{display:flex;align-items:center;justify-content:center;gap:9px}
+.pick{display:flex;align-items:center;justify-content:center;gap:8px}
 .pick svg{width:12px;height:12px}
 .skel{height:9px;width:70px;border-radius:5px;margin:5px 0 3px;background:rgba(var(--tint),.12);animation:pulse .8s ease-in-out infinite alternate}
 @keyframes pulse{to{opacity:.4}}
 .bar{height:3px;border-radius:2px;background:rgba(var(--tint),.12);overflow:hidden;margin-top:9px}
 .bar i{display:block;width:26%;height:100%;border-radius:2px;background:var(--accent);animation:slide 1.5s linear infinite}
 @keyframes slide{from{transform:translateX(-100%)}to{transform:translateX(400%)}}
-.info{display:flex;align-items:center;gap:12px;margin-top:16px;padding:9px 10px 9px 14px;border:1px solid var(--good-line);background:var(--good-bg);border-radius:9px;animation:drop .2s ease-out}
+.info{display:flex;align-items:center;gap:12px;margin-top:16px;padding:8px 8px 8px 16px;border:1px solid var(--good-line);background:var(--good-bg);border-radius:9px;animation:drop .2s ease-out}
 .info.warn{background:var(--warn-bg);border-color:var(--warn-line)}
 .info>svg{color:var(--ok)}.info.warn>svg{color:var(--warn)}
 .info span{flex:1;-webkit-user-select:text;user-select:text}
@@ -139,10 +140,10 @@ footer{display:flex;align-items:center;gap:8px;padding:8px 24px 8px 34px;border-
 footer span{flex:1}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--track);transition:background .2s}
 .dot.open{background:var(--ok)}.dot.wait{background:var(--amber)}
-.sheet{padding:22px 32px 20px}
+.sheet{padding:24px 32px 20px}
 .head{display:flex;align-items:center;gap:8px;margin-left:-8px}
 .head h1{font-size:23px}
-.sheet p{margin:8px 0 14px;color:var(--dim)}
+.sheet p{margin:8px 0 16px;color:var(--dim)}
 .list{flex:1;min-height:0;overflow-y:auto;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:4px;position:relative}
 .none{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--dim);padding:24px}
 .item{display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:6px;transition:background .1s}
@@ -155,10 +156,10 @@ label.item:active{background:rgba(var(--tint),.07)}
 input[type=checkbox].tick{appearance:none;-webkit-appearance:none;width:18px;height:18px;margin:0;border:1px solid var(--track);border-radius:5px;background:var(--field) no-repeat center/12px;transition:background-color .12s,transform .08s;flex:none}
 input[type=checkbox].tick:checked{background-color:var(--accent);border-color:transparent;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 6.5 4.8 9 10 3.2'/%3E%3C/svg%3E")}
 label:active .tick{transform:scale(.9)}
-.end{display:flex;align-items:center;gap:8px;margin-top:14px}
-.end .link{margin-right:auto;margin-left:-9px}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin:7px 0 12px}
-.chip{padding:5px 14px;border-radius:16px;background:var(--card);border:1px solid var(--line);transition:background .12s,color .12s}
+.end{display:flex;align-items:center;gap:8px;margin-top:16px}
+.end .link{margin-right:auto;margin-left:-8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
+.chip{padding:4px 16px;border-radius:16px;background:var(--card);border:1px solid var(--line);transition:background .12s,color .12s}
 .chip:hover{background:linear-gradient(rgba(var(--tint),.05),rgba(var(--tint),.05)),var(--card)}
 .chip:active{background:linear-gradient(rgba(var(--tint),.1),rgba(var(--tint),.1)),var(--card)}
 .chip[aria-checked=true]{background:var(--accent);border-color:transparent;color:var(--on-accent)}
@@ -167,14 +168,14 @@ dialog[open]{animation:pop .18s ease-out}
 dialog::backdrop{background:rgba(0,0,0,.38);animation:fade .15s}
 @keyframes pop{from{opacity:0;transform:scale(1.04)}}
 @keyframes fade{from{opacity:0}}
-.body{padding:20px 22px}
+.body{padding:24px}
 .body h3{font-size:19px;font-weight:600;margin:0;overflow-wrap:anywhere}
-.body p{margin:10px 0 0;white-space:pre-line;-webkit-user-select:text;user-select:text;overflow-wrap:anywhere}
-.body input[type=text]{width:100%;height:32px;margin-top:14px;padding:0 10px;border:1px solid var(--line);border-radius:7px;background:var(--field);-webkit-user-select:text;user-select:text}
+.body p{margin:12px 0 0;white-space:pre-line;-webkit-user-select:text;user-select:text;overflow-wrap:anywhere}
+.body input[type=text]{width:100%;height:32px;margin-top:16px;padding:0 12px;border:1px solid var(--line);border-radius:7px;background:var(--field);-webkit-user-select:text;user-select:text}
 .body input[type=text]:focus{outline:2px solid var(--accent);outline-offset:-1px}
-.foot{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;padding:16px 22px;background:var(--bg);border-top:1px solid var(--line)}
+.foot{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;padding:16px 24px;background:var(--bg);border-top:1px solid var(--line)}
 .foot .btn{min-width:0}
-.sw{display:flex;align-items:center;gap:14px;margin-top:14px;padding:10px 14px;border:1px solid var(--line);border-radius:9px;background:var(--bg);transition:background .12s}
+.sw{display:flex;align-items:center;gap:16px;margin-top:16px;padding:12px 16px;border:1px solid var(--line);border-radius:9px;background:var(--bg);transition:background .12s}
 .sw:hover{background:linear-gradient(rgba(var(--tint),.025),rgba(var(--tint),.025)),var(--bg)}
 .sw div{flex:1}
 .sw input{appearance:none;-webkit-appearance:none;margin:0;width:38px;height:22px;border-radius:11px;background:var(--track);position:relative;transition:background .18s;flex:none}
@@ -183,12 +184,12 @@ dialog::backdrop{background:rgba(0,0,0,.38);animation:fade .15s}
 .sw input:checked::after{left:18px}
 .sw:active input::after{width:21px}
 .sw:active input:checked::after{left:15px}
-.menu{position:fixed;z-index:5;min-width:180px;padding:5px;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.18);animation:drop .14s ease-out}
-.menu button{display:flex;align-items:center;gap:10px;width:100%;padding:6px 14px 6px 9px;border-radius:6px}
+.menu{position:fixed;z-index:5;min-width:180px;padding:4px;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.18);animation:drop .14s ease-out}
+.menu button{display:flex;align-items:center;gap:12px;width:100%;padding:8px 16px 8px 12px;border-radius:6px}
 .menu button:hover,.menu button:focus{background:rgba(var(--tint),.07);outline:none}
 .menu button:active{background:rgba(var(--tint),.12)}
 .menu svg{width:15px;height:15px}
-.menu hr{border:0;border-top:1px solid var(--line);margin:5px -5px}
+.menu hr{border:0;border-top:1px solid var(--line);margin:4px -4px}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){.page.on,.info,.menu,.fresh,dialog[open],dialog::backdrop{animation:none}*{transition:none!important}}
 </style>
@@ -230,7 +231,7 @@ dialog::backdrop{background:rgba(0,0,0,.38);animation:fade .15s}
 </div>
 <div class="page sheet" id="copy">
   <div class="head"><button class="icon back" aria-label="Back"><svg viewBox="0 0 20 20"><path d="M9 4l-6 6 6 6M3.500 10H17"/></svg></button><h1>Copy chats to another account</h1></div>
-  <b style="font-weight:600;margin-top:14px">Copy from</b><div class="chips" id="from" role="radiogroup" aria-label="Copy from"></div>
+  <b style="font-weight:600;margin-top:16px">Copy from</b><div class="chips" id="from" role="radiogroup" aria-label="Copy from"></div>
   <b style="font-weight:600">To</b><div class="chips" id="to" role="radiogroup" aria-label="To"></div>
   <p id="copyText" style="margin-top:0"></p>
   <div class="list" id="copyList"></div>
@@ -246,8 +247,8 @@ dialog::backdrop{background:rgba(0,0,0,.38);animation:fade .15s}
   <label class="sw" id="askSw"><div>Sync chats first<div class="sub" id="askSwText"></div></div><input type="checkbox" role="switch" id="askSwitch"></label>
   <p class="sub" id="askNote" style="font-size:13px"></p>
   <div class="who" id="askWho"><span class="av" id="askAv" aria-hidden="true"></span><input type="text" id="askInput" aria-label="Name" maxlength="40" autocomplete="off" spellcheck="false"></div>
-  <div id="askLook"><p class="sub" id="colorLabel" style="margin-top:18px">Color</p><div class="choices" id="askColors" role="radiogroup" aria-labelledby="colorLabel"></div>
-  <p class="sub" id="iconLabel" style="margin-top:12px">Letter or icon</p><div class="choices" id="askIcons" role="radiogroup" aria-labelledby="iconLabel"></div></div></div>
+  <div id="askLook"><p class="sub" id="colorLabel" style="margin-top:20px">Color</p><div class="choices" id="askColors" role="radiogroup" aria-labelledby="colorLabel"></div>
+  <p class="sub" id="iconLabel" style="margin-top:16px">Letter or icon</p><div class="choices" id="askIcons" role="radiogroup" aria-labelledby="iconLabel"></div></div></div>
   <div class="foot"><button class="btn" value="no" id="askNo" type="button"></button><button class="btn main" value="yes" id="askYes"></button></div></form></dialog>
 <dialog id="busy"><div class="body"><h3 id="busyTitle"></h3><p id="busyText" class="sub" style="font-size:14px"></p><div class="bar" style="margin:16px 0 4px"><i></i></div></div></dialog>
 <script>

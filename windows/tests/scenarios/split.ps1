@@ -20,6 +20,12 @@ function Edge($b, $x) { [Math]::Round($b.TranslatePoint((New-Object System.Windo
 $dots=@($found | ? { $_.Tag -eq 'more' }); $go=@($found | ? { $_.Tag -eq 'go' }); $end=Edge $ui.AddBtn $ui.AddBtn.ActualWidth
 Ok ($dots.Count -eq 3 -and -not @($dots | ? { (Edge $_ $_.ActualWidth) -ne $end }).Count) 'the dots end at the same edge as the other buttons'
 Ok ($go.Count -eq 2 -and [Math]::Abs((Edge $go[0] $go[0].ActualWidth) - (Edge $dots[1] 0) - 1) -lt 0.6 -and $go[0].ActualHeight -eq $dots[1].ActualHeight) 'and are joined to the account''s button'
+# Cards: the same space at both sides, and all text starts at the same place
+function Get-CardOf($b) { while ($b -and -not ($b -is [System.Windows.Controls.Border] -and $b.ActualWidth -gt 500)) { $b = [System.Windows.Media.VisualTreeHelper]::GetParent($b) }; $b }
+$look = @($found | ? { $_.Tag -eq 'look' })[0]; $card = Get-CardOf $look
+$left = (Edge $look 0) - (Edge $card 0); $right = (Edge $card $card.ActualWidth) - $end
+Ok ($left -eq 17 -and $right -eq 17) "an account's avatar and buttons are equally far from the sides ($left and $right)"
+$name = $look.Parent.Children[1]; Ok ((Edge $name 0) -eq (Edge $ui.SyncTitle.Parent 0)) 'names line up with the text of the other cards'
 Ok ([bool]@($script:State.Rows | ? { $_.Key -eq 'local_s2' -and (Test-Differs $_) }).Count) 'a chat deleted in one account counts as missing in another'
 # Windows closes a menu when another program takes the focus, so try again if it's gone.
 $menu=$null

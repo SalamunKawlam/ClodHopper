@@ -82,7 +82,7 @@ $Dot = [string][char]0x00B7
     <Style x:Key="SectionTitle" TargetType="TextBlock">
       <Setter Property="FontSize" Value="14"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="Margin" Value="2,28,0,8"/>
+      <Setter Property="Margin" Value="0,28,0,8"/>
     </Style>
     <!-- Where a part moves or grows, each state lists its own animations with
          this easing: WPF's automatic transitions skip moves and jump to the end. -->
@@ -120,6 +120,8 @@ $Dot = [string][char]0x00B7
     </Style>
     <!-- A button in a group overrides this to square off its inner corners. -->
     <CornerRadius x:Key="BtnCorner">4</CornerRadius>
+    <!-- Spacing is in steps of 4, mostly 8. In a card: 16 at both sides, and the text
+         starts 56 in, whether after an avatar (32 + 8) or an icon (20 + 20). -->
     <Style x:Key="Card" TargetType="Border">
       <Setter Property="Background" Value="{DynamicResource CardBg}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
@@ -154,7 +156,7 @@ $Dot = [string][char]0x00B7
       <Setter Property="Foreground" Value="{DynamicResource Text}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource BtnLine}"/>
       <Setter Property="FontSize" Value="14"/>
-      <Setter Property="Padding" Value="14,0"/>
+      <Setter Property="Padding" Value="16,0"/>
       <Setter Property="Height" Value="32"/>
       <Setter Property="MinWidth" Value="96"/>
       <Setter Property="Cursor" Value="Hand"/>
@@ -368,7 +370,7 @@ $Dot = [string][char]0x00B7
                   <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <ContentPresenter VerticalAlignment="Center"/>
-                <Path Grid.Column="1" Style="{StaticResource Arrow}" Data="M0,0 L4.5,4.5 L0,9" Margin="0,0,7,0">
+                <Path Grid.Column="1" Style="{StaticResource Arrow}" Data="M0,0 L4.5,4.5 L0,9" Margin="0,0,8,0">
                   <Path.RenderTransform><TranslateTransform x:Name="go"/></Path.RenderTransform>
                 </Path>
               </Grid>
@@ -533,7 +535,7 @@ $Dot = [string][char]0x00B7
               </VisualStateManager.VisualStateGroups>
               <Border Background="{DynamicResource Soft}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="6"/>
               <Border x:Name="ov" Background="{DynamicResource Tint}" Opacity="0" CornerRadius="6"/>
-              <Grid Margin="14,11">
+              <Grid Margin="16,12">
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="*"/>
                   <ColumnDefinition Width="Auto"/>
@@ -653,7 +655,7 @@ $Dot = [string][char]0x00B7
     <Style x:Key="AvatarFocus">
       <Setter Property="Control.Template">
         <Setter.Value>
-          <ControlTemplate><Border BorderBrush="{DynamicResource Text}" BorderThickness="2" CornerRadius="19" Margin="-3"/></ControlTemplate>
+          <ControlTemplate><Border BorderBrush="{DynamicResource Text}" BorderThickness="2" CornerRadius="21" Margin="-3"/></ControlTemplate>
         </Setter.Value>
       </Setter>
     </Style>
@@ -687,12 +689,12 @@ $Dot = [string][char]0x00B7
     <!-- Choices for an avatar: colours (Swatch), and a letter or icon (Mark). -->
     <Style x:Key="Swatch" TargetType="RadioButton">
       <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="Margin" Value="0,0,10,0"/>
+      <Setter Property="Margin" Value="0,0,8,0"/>
       <Setter Property="FocusVisualStyle" Value="{StaticResource AvatarFocus}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="RadioButton">
-            <Grid Width="34" Height="34" Background="Transparent">
+            <Grid Width="36" Height="36" Background="Transparent">
               <VisualStateManager.VisualStateGroups>
                 <VisualStateGroup x:Name="CommonStates">
                   <VisualStateGroup.Transitions>
@@ -711,8 +713,8 @@ $Dot = [string][char]0x00B7
                   <VisualState x:Name="Checked"><Storyboard><DoubleAnimation Storyboard.TargetName="on" Storyboard.TargetProperty="Opacity" To="1" Duration="0"/></Storyboard></VisualState>
                 </VisualStateGroup>
               </VisualStateManager.VisualStateGroups>
-              <Border x:Name="face" Style="{StaticResource Avatar}" Width="26" Height="26" CornerRadius="13" Tag="{TemplateBinding Tag}"/>
-              <Ellipse x:Name="ov" Width="26" Height="26" Fill="{DynamicResource Tint}" Opacity="0"/>
+              <Border x:Name="face" Style="{StaticResource Avatar}" Width="28" Height="28" CornerRadius="14" Tag="{TemplateBinding Tag}"/>
+              <Ellipse x:Name="ov" Width="28" Height="28" Fill="{DynamicResource Tint}" Opacity="0"/>
               <Grid x:Name="on" Opacity="0">
                 <Ellipse Stroke="{Binding (TextElement.Foreground), ElementName=face}" StrokeThickness="2"/>
                 <Path Style="{StaticResource LookIcon}" Data="M4,10.5 L8,14.5 L16,5.5" StrokeThickness="2.8" Stroke="{Binding (TextElement.Foreground), ElementName=face}"><Path.LayoutTransform><ScaleTransform ScaleX="0.7" ScaleY="0.7"/></Path.LayoutTransform></Path>
@@ -726,7 +728,7 @@ $Dot = [string][char]0x00B7
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="RadioButton">
-            <Grid Width="34" Height="34" Background="Transparent">
+            <Grid Width="36" Height="36" Background="Transparent">
               <VisualStateManager.VisualStateGroups>
                 <VisualStateGroup x:Name="CommonStates">
                   <VisualStateGroup.Transitions>
@@ -745,7 +747,7 @@ $Dot = [string][char]0x00B7
                   <VisualState x:Name="Checked"><Storyboard><DoubleAnimation Storyboard.TargetName="face" Storyboard.TargetProperty="Opacity" To="1" Duration="0"/></Storyboard></VisualState>
                 </VisualStateGroup>
               </VisualStateManager.VisualStateGroups>
-              <Border x:Name="face" Style="{StaticResource Avatar}" Width="34" Height="34" CornerRadius="17" Tag="{TemplateBinding Tag}" Opacity="0"/>
+              <Border x:Name="face" Style="{StaticResource Avatar}" Width="36" Height="36" CornerRadius="18" Tag="{TemplateBinding Tag}" Opacity="0"/>
               <Ellipse x:Name="ov" Fill="{DynamicResource Tint}" Opacity="0"/>
               <ContentPresenter x:Name="cp" HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Grid>
@@ -837,12 +839,12 @@ $Dot = [string][char]0x00B7
           <ControlTemplate TargetType="MenuItem">
             <Grid Background="Transparent" MinWidth="164">
               <Border x:Name="ov" Background="{DynamicResource Tint}" Opacity="0" CornerRadius="4"/>
-              <Grid x:Name="cp" Margin="12,7,14,7">
+              <Grid x:Name="cp" Margin="12,8,16,8">
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="Auto"/>
                   <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
-                <TextBlock Style="{StaticResource Glyph}" Text="{TemplateBinding Icon}" FontSize="14" Width="26" x:Name="ic"/>
+                <TextBlock Style="{StaticResource Glyph}" Text="{TemplateBinding Icon}" FontSize="14" Width="28" x:Name="ic"/>
                 <ContentPresenter Grid.Column="1" ContentSource="Header" TextElement.FontSize="14"/>
               </Grid>
             </Grid>
@@ -1128,12 +1130,12 @@ $Dot = [string][char]0x00B7
                     <Border Canvas.Left="-11" Canvas.Top="1" Width="14" Height="3.6" CornerRadius="1.8" Background="#F2B08F"/>
                   </Canvas>
             </Canvas>
-            <TextBlock Margin="36,18,0,0" HorizontalAlignment="Left" FontSize="25" FontWeight="SemiBold" LineHeight="30" LineStackingStrategy="BlockLineHeight">Switch accounts,<LineBreak/>keep coding sessions</TextBlock>
+            <TextBlock Margin="36,20,0,0" HorizontalAlignment="Left" FontSize="25" FontWeight="SemiBold" LineHeight="30" LineStackingStrategy="BlockLineHeight">Switch accounts,<LineBreak/>keep coding sessions</TextBlock>
           </Grid>
         <StackPanel Margin="36,0,36,16">
 
           <!-- Result of the last action -->
-          <Border x:Name="InfoBar" CornerRadius="6" BorderThickness="1" Padding="14,10" Margin="0,16,0,0" Visibility="Collapsed">
+          <Border x:Name="InfoBar" CornerRadius="6" BorderThickness="1" Padding="16,8" Margin="0,16,0,0" Visibility="Collapsed">
             <Grid>
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
@@ -1142,14 +1144,14 @@ $Dot = [string][char]0x00B7
               </Grid.ColumnDefinitions>
               <TextBlock x:Name="InfoIcon" Style="{StaticResource Glyph}" Margin="0,0,12,0"/>
               <TextBlock x:Name="InfoText" Grid.Column="1" TextWrapping="Wrap" VerticalAlignment="Center"/>
-              <Button x:Name="InfoClose" Grid.Column="2" Style="{StaticResource IconBtn}" Width="28" Height="28" Margin="8,-4,-6,-4" ToolTip="Dismiss" AutomationProperties.Name="Dismiss">
+              <Button x:Name="InfoClose" Grid.Column="2" Style="{StaticResource IconBtn}" Width="28" Height="28" Margin="8,-4,-8,-4" ToolTip="Dismiss" AutomationProperties.Name="Dismiss">
                 <TextBlock Style="{StaticResource Glyph}" Text="&#xE711;" FontSize="12"/>
               </Button>
             </Grid>
           </Border>
 
           <!-- Accounts -->
-          <TextBlock Style="{StaticResource SectionTitle}" Text="Accounts" Margin="2,16,0,8"/>
+          <TextBlock Style="{StaticResource SectionTitle}" Text="Accounts" Margin="0,16,0,8"/>
           <ItemsControl x:Name="AccountList" Focusable="False">
             <ItemsControl.ItemTemplate>
               <DataTemplate>
@@ -1160,7 +1162,7 @@ $Dot = [string][char]0x00B7
                       <ColumnDefinition Width="*"/>
                       <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <Button Tag="look" Style="{StaticResource AvatarBtn}" Margin="-6,0,0,0" VerticalAlignment="Center" ToolTip="Change name, color or icon" AutomationProperties.Name="{Binding LookName}">
+                    <Button Tag="look" Style="{StaticResource AvatarBtn}" VerticalAlignment="Center" ToolTip="Change name, color or icon" AutomationProperties.Name="{Binding LookName}">
                       <Border Style="{StaticResource Avatar}" Tag="{Binding Color}">
                         <Grid>
                           <TextBlock Style="{StaticResource Letter}" Text="{Binding Letter}"/>
@@ -1168,7 +1170,7 @@ $Dot = [string][char]0x00B7
                         </Grid>
                       </Border>
                     </Button>
-                    <StackPanel Grid.Column="1" Margin="10,0,12,0" VerticalAlignment="Center">
+                    <StackPanel Grid.Column="1" Margin="8,0,12,0" VerticalAlignment="Center">
                       <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
                       <Grid>
                         <TextBlock x:Name="Sub" Text="{Binding Sub}" Style="{StaticResource Caption}" Margin="0,1,0,0" Visibility="{Binding SubVis}"/>
@@ -1177,7 +1179,7 @@ $Dot = [string][char]0x00B7
                     </StackPanel>
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding HereVis}">
                       <TextBlock Style="{StaticResource Glyph}" Text="&#xE73E;" FontSize="14" Foreground="{DynamicResource Good}" Margin="0,0,8,0"/>
-                      <TextBlock Text="Signed in" Foreground="{DynamicResource Dim}" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                      <TextBlock Text="Signed in" Foreground="{DynamicResource Dim}" VerticalAlignment="Center" Margin="0,0,16,0"/>
                       <Button Style="{StaticResource MoreBtn}"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding GoVis}">
@@ -1201,14 +1203,14 @@ $Dot = [string][char]0x00B7
                 <ColumnDefinition Width="Auto"/>
               </Grid.ColumnDefinitions>
               <TextBlock Style="{StaticResource Glyph}" Text="&#xE8FA;" FontSize="20"/>
-              <StackPanel Grid.Column="1" Margin="16,0,12,0" VerticalAlignment="Center">
+              <StackPanel Grid.Column="1" Margin="20,0,12,0" VerticalAlignment="Center">
                 <TextBlock Text="Add another account"/>
                 <TextBlock Style="{StaticResource Caption}" Text="You sign in to it once in Claude. After that, switching takes one click."/>
               </StackPanel>
               <Button x:Name="AddBtn" Grid.Column="2" Style="{StaticResource Btn}" Content="Add account"/>
             </Grid>
           </Border>
-          <TextBlock Style="{StaticResource Caption}" Margin="2,6,0,0"
+          <TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0"
                      Text="Tip: switch accounts here instead of using Sign out in Claude. Signing out ends the saved sign-in."/>
 
           <!-- Chats -->
@@ -1221,16 +1223,16 @@ $Dot = [string][char]0x00B7
                 <ColumnDefinition Width="Auto"/>
               </Grid.ColumnDefinitions>
               <!-- What the card said before, while that fades out -->
-              <StackPanel x:Name="SyncWas" Grid.Column="1" Margin="16,0,12,0" VerticalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed">
+              <StackPanel x:Name="SyncWas" Grid.Column="1" Margin="20,0,12,0" VerticalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed">
                 <TextBlock x:Name="WasTitle" TextWrapping="Wrap" AutomationProperties.Name=" "/>
                 <TextBlock x:Name="WasText" Style="{StaticResource Caption}" Margin="0,1,0,0" AutomationProperties.Name=" "/>
               </StackPanel>
               <TextBlock x:Name="SyncIcon" Style="{StaticResource Glyph}" Text="&#xE895;" FontSize="20"/>
-              <StackPanel Grid.Column="1" Margin="16,0,12,0" VerticalAlignment="Center">
+              <StackPanel Grid.Column="1" Margin="20,0,12,0" VerticalAlignment="Center">
                 <TextBlock x:Name="SyncTitle" TextWrapping="Wrap" Text="Checking your chats"/>
                 <TextBlock x:Name="SyncText" Style="{StaticResource Caption}" Margin="0,1,0,0" Text="Comparing every account. This takes a few seconds."/>
               </StackPanel>
-              <Border x:Name="SyncProgress" Height="3" CornerRadius="1.5" Background="{DynamicResource Groove}" ClipToBounds="True" Grid.Column="1" Grid.ColumnSpan="2" VerticalAlignment="Bottom" Margin="16,0,0,-6">
+              <Border x:Name="SyncProgress" Height="3" CornerRadius="1.5" Background="{DynamicResource Groove}" ClipToBounds="True" Grid.Column="1" Grid.ColumnSpan="2" VerticalAlignment="Bottom" Margin="20,0,0,-8">
                 <Rectangle Width="90" Height="3" RadiusX="1.5" RadiusY="1.5" Fill="{DynamicResource Accent}" HorizontalAlignment="Left">
                   <Rectangle.RenderTransform><TranslateTransform/></Rectangle.RenderTransform>
                   <Rectangle.Style>
@@ -1274,7 +1276,7 @@ $Dot = [string][char]0x00B7
                 <ColumnDefinition Width="Auto"/>
               </Grid.ColumnDefinitions>
               <TextBlock Style="{StaticResource Glyph}" Text="&#xE74D;" FontSize="20"/>
-              <StackPanel Grid.Column="1" Margin="16,0,12,0" VerticalAlignment="Center">
+              <StackPanel Grid.Column="1" Margin="20,0,12,0" VerticalAlignment="Center">
                 <TextBlock x:Name="DeletedTitle" TextWrapping="Wrap"/>
                 <TextBlock Style="{StaticResource Caption}" Margin="0,1,0,0" TextWrapping="Wrap" Text="Syncing doesn't put them back where they were deleted. Bring each one back, or delete it everywhere."/>
               </StackPanel>
@@ -1289,7 +1291,7 @@ $Dot = [string][char]0x00B7
                 <ColumnDefinition Width="Auto"/>
               </Grid.ColumnDefinitions>
               <TextBlock Style="{StaticResource Glyph}" Text="&#xE8C8;" FontSize="20"/>
-              <StackPanel Grid.Column="1" Margin="16,0,12,0">
+              <StackPanel Grid.Column="1" Margin="20,0,12,0">
                 <TextBlock Text="Copy chats to another account"/>
                 <TextBlock Style="{StaticResource Caption}" Text="One way: only the account you copy to changes"/>
               </StackPanel>
@@ -1303,7 +1305,7 @@ $Dot = [string][char]0x00B7
                 <ColumnDefinition Width="Auto"/>
               </Grid.ColumnDefinitions>
               <TextBlock Style="{StaticResource Glyph}" Text="&#xE7A7;" FontSize="20"/>
-              <StackPanel Grid.Column="1" Margin="16,0,12,0" VerticalAlignment="Center">
+              <StackPanel Grid.Column="1" Margin="20,0,12,0" VerticalAlignment="Center">
                 <TextBlock Text="Undo last sync"/>
                 <TextBlock Style="{StaticResource Caption}" Text="Puts the chat lists back the way they were. Messages sent since are kept."/>
               </StackPanel>
@@ -1318,7 +1320,7 @@ $Dot = [string][char]0x00B7
                 <ColumnDefinition Width="Auto"/>
               </Grid.ColumnDefinitions>
               <TextBlock Style="{StaticResource Glyph}" Text="&#xE8AB;" FontSize="20"/>
-              <StackPanel Grid.Column="1" Margin="16,0,12,0" VerticalAlignment="Center">
+              <StackPanel Grid.Column="1" Margin="20,0,12,0" VerticalAlignment="Center">
                 <TextBlock Text="Sync chats when switching"/>
                 <TextBlock x:Name="ModeText" Style="{StaticResource Caption}" Margin="0,1,0,0"/>
               </StackPanel>
@@ -1341,7 +1343,7 @@ $Dot = [string][char]0x00B7
                 <ColumnDefinition Width="Auto"/>
               </Grid.ColumnDefinitions>
               <TextBlock Style="{StaticResource Glyph}" Text="&#xE790;" FontSize="20"/>
-              <StackPanel Grid.Column="1" Margin="16,0,12,0" VerticalAlignment="Center">
+              <StackPanel Grid.Column="1" Margin="20,0,12,0" VerticalAlignment="Center">
                 <TextBlock Text="Theme"/>
                 <TextBlock x:Name="ThemeText" Style="{StaticResource Caption}" Margin="0,1,0,0"/>
               </StackPanel>
@@ -1353,7 +1355,7 @@ $Dot = [string][char]0x00B7
               </Button>
             </Grid>
           </Border>
-          <TextBlock Style="{StaticResource Caption}" Margin="2,8,0,0" Text="Unofficial, not made by Anthropic"/>
+          <TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" Text="Unofficial, not made by Anthropic"/>
         </StackPanel>
         </StackPanel>
       </ScrollViewer>
@@ -1498,11 +1500,11 @@ $Dot = [string][char]0x00B7
 
     <!-- ============ Working ============ -->
     <Grid x:Name="Busy" Grid.RowSpan="2" Background="#66000000" Visibility="Collapsed">
-      <Border x:Name="BusyCard" Width="400" Background="{DynamicResource CardBg}" CornerRadius="8" Padding="24,22,24,26" HorizontalAlignment="Center" VerticalAlignment="Center">
+      <Border x:Name="BusyCard" Width="400" Background="{DynamicResource CardBg}" CornerRadius="8" Padding="24" HorizontalAlignment="Center" VerticalAlignment="Center">
         <Border.Effect><DropShadowEffect BlurRadius="32" ShadowDepth="8" Opacity="0.2"/></Border.Effect>
         <StackPanel RenderOptions.ClearTypeHint="Enabled">
           <TextBlock x:Name="BusyTitle" FontSize="20" FontWeight="SemiBold"/>
-          <TextBlock x:Name="BusyText" Foreground="{DynamicResource Dim}" Margin="0,8,0,18" TextWrapping="Wrap"/>
+          <TextBlock x:Name="BusyText" Foreground="{DynamicResource Dim}" Margin="0,8,0,20" TextWrapping="Wrap"/>
           <Border Height="3" CornerRadius="1.5" Background="{DynamicResource Groove}" ClipToBounds="True">
             <Rectangle Width="100" Height="3" RadiusX="1.5" RadiusY="1.5" Fill="{DynamicResource Accent}" HorizontalAlignment="Left">
               <Rectangle.RenderTransform><TranslateTransform/></Rectangle.RenderTransform>
@@ -1534,7 +1536,7 @@ $Dot = [string][char]0x00B7
       <Border x:Name="DialogCard" Width="440" Background="{DynamicResource CardBg}" CornerRadius="8" HorizontalAlignment="Center" VerticalAlignment="Center">
         <Border.Effect><DropShadowEffect BlurRadius="32" ShadowDepth="8" Opacity="0.2"/></Border.Effect>
         <StackPanel RenderOptions.ClearTypeHint="Enabled">
-          <StackPanel Margin="24,22,24,24">
+          <StackPanel Margin="24">
             <TextBlock x:Name="DlgTitle" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap"/>
             <TextBlock x:Name="DlgText" Margin="0,12,0,0" TextWrapping="Wrap" LineHeight="20"/>
             <CheckBox x:Name="DlgSwitch" Style="{StaticResource Switch}" Margin="0,16,0,0" Visibility="Collapsed" AutomationProperties.Name="Sync chats first">
@@ -1543,10 +1545,10 @@ $Dot = [string][char]0x00B7
                 <TextBlock x:Name="DlgSwitchText" Style="{StaticResource Caption}" Margin="0,1,0,0"/>
               </StackPanel>
             </CheckBox>
-            <TextBlock x:Name="DlgNote" Style="{StaticResource Caption}" FontSize="13" Margin="0,14,0,0" Visibility="Collapsed"/>
+            <TextBlock x:Name="DlgNote" Style="{StaticResource Caption}" FontSize="13" Margin="0,16,0,0" Visibility="Collapsed"/>
             <Grid>
               <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-              <Border x:Name="DlgAvatar" Style="{StaticResource Avatar}" Width="48" Height="48" CornerRadius="24" Margin="0,16,14,0" Visibility="Collapsed">
+              <Border x:Name="DlgAvatar" Style="{StaticResource Avatar}" Width="48" Height="48" CornerRadius="24" Margin="0,16,16,0" Visibility="Collapsed">
                 <Grid>
                   <TextBlock x:Name="DlgLetter" Style="{StaticResource Letter}" FontSize="22"/>
                   <Path x:Name="DlgGlyph" Style="{StaticResource LookIcon}"><Path.LayoutTransform><ScaleTransform ScaleX="1.3" ScaleY="1.3"/></Path.LayoutTransform></Path>
@@ -1555,9 +1557,9 @@ $Dot = [string][char]0x00B7
               <TextBox x:Name="DlgInput" Grid.Column="1" Style="{StaticResource Field}" Margin="0,16,0,0" VerticalAlignment="Center" AutomationProperties.Name="Name" Visibility="Collapsed"/>
             </Grid>
             <StackPanel x:Name="DlgLook" Visibility="Collapsed">
-              <TextBlock Style="{StaticResource Caption}" Text="Color" Margin="0,18,0,6"/>
+              <TextBlock Style="{StaticResource Caption}" Text="Color" Margin="0,20,0,4"/>
               <StackPanel x:Name="DlgColors" Orientation="Horizontal" Margin="-4,0,0,0"/>
-              <TextBlock Style="{StaticResource Caption}" Text="Letter or icon" Margin="0,14,0,6"/>
+              <TextBlock Style="{StaticResource Caption}" Text="Letter or icon" Margin="0,12,0,4"/>
               <StackPanel x:Name="DlgIcons" Orientation="Horizontal" Margin="-4,0,0,0"/>
             </StackPanel>
           </StackPanel>
@@ -2315,7 +2317,12 @@ function Update-Accounts {
     # The same accounts in the same order: only fill in what is new. A new list would flicker.
     if ($AccountRow -and $items.Count -and ($items.Id -join ' ') -eq ($now.Id -join ' ')) {
         for ($i = 0; $i -lt $items.Count; $i++) { foreach ($p in $AccountRow.GetProperties()) { $p.SetValue($now[$i], $p.GetValue($items[$i])) } }
-    } else { $ui.AccountList.ItemsSource = $items }
+    } else {
+        # A list of plain rows: in PowerShell's own list each row is wrapped, and the
+        # window then never hears that something in it changed.
+        if ($AccountRow) { $items = $items -as $AccountRow.MakeArrayType() }
+        $ui.AccountList.ItemsSource = $items
+    }
 }
 
 # ---------------------------------------------------------------------------

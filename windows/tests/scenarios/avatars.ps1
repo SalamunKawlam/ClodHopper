@@ -20,6 +20,14 @@ if ($script:Motion) { Test-That ($first.SkelVis -eq 'Visible' -and $first.SubVis
 Pump 700
 Test-That (-not $script:Crossing -and $ui.SyncWas.Visibility -ne 'Visible' -and $ui.SyncProgress.Visibility -ne 'Visible' -and $ui.SyncTitle.Opacity -eq 1) 'and are gone after that'
 Test-That ([object]::ReferenceEquals(@($ui.AccountList.ItemsSource)[0], $first) -and $sub -eq 'Visible' -and $first.SkelVis -ne 'Visible' -and $first.Sub -match '[1-9]\d* chat') "the check fills in the same rows instead of drawing new ones ($($first.Sub))"
+# What is drawn, not only what the list holds
+function Drawn($i, $Part) { $ui.AccountList.UpdateLayout(); $c = $ui.AccountList.ItemContainerGenerator.ContainerFromIndex($i); $c.ContentTemplate.FindName($Part, $c) }
+$n = @($rows).Count
+$bad = @(0..($n - 1) | ? { (Drawn $_ 'Skel').IsVisible -or -not (Drawn $_ 'Sub').IsVisible -or (Drawn $_ 'Sub').Opacity -ne 1 -or (Drawn $_ 'Sub').Text -notmatch '\d chat|Open its Code tab' })
+Test-That (-not $bad.Count) "every row shows its chats, and no grey bar ($((Drawn 0 'Sub').Text))"
+$first.Name = 'Changed'; $first.Sub = '9 chats'
+Test-That ((Drawn 0 'Sub').Text -eq '9 chats') 'a change in a row is drawn at once'
+Update-Accounts
 Test-That (($ui.AccountList.ItemsSource.Color -join ' ') -eq $colors) 'and the colors stay'
 Test-That ((Get-Initial ' "zoe') -ceq 'Z' -and (Get-Initial '3 cats') -ceq '3' -and (Get-Initial '  ') -eq '') 'the letter skips quotes and spaces'
 

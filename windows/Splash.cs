@@ -162,15 +162,15 @@ class Sheet : Form {
             using (var b = new SolidBrush(colors["Sky"])) g.FillRectangle(b, Box(0, 0, w, 208));
             var l = shapes["logo"].GetBounds(); float k = 27 / Math.Max(l.Width, l.Height);
             Stretch(g, Orange, "logo", Snap(36) + (27 - l.Width * k) / 2, 10.5f + (27 - l.Height * k) / 2, l.Width * k, l.Height * k);
-            Fill(g, colors["Logo"], "name", 71, Snap(12.4)); Fill(g, colors["Text"], "head1", 36, 64); Fill(g, colors["Text"], "head2", 36, 94);
-            Fill(g, colors["Text"], "accounts", 38, 224);
+            Fill(g, colors["Logo"], "name", 71, Snap(12.4)); Fill(g, colors["Text"], "head1", 36, 66); Fill(g, colors["Text"], "head2", 36, 96);
+            Fill(g, colors["Text"], "accounts", 36, 224);
             double y = 250.25; int[] name = { 96, 72, 118, 84 };
             for (int i = 0; i < accounts; i++, y += 68) Card(g, foot, y, 64, name[i % 4], 72, i == 0 ? 32 : 126, 32);
-            Card(g, foot, y, 64, 134, 330, 107); y += 68;                             // add another account
-            Bar(foot, 38, y + 7, 480, 8); y += 6 + 15.6 + 28;
-            Bar(foot, 38, y + 5, 98, 10); y += 26.25;
+            Card(g, foot, y, 64, 134, 330, 111); y += 68;                             // add another account
+            Bar(foot, 36, y + 9, 480, 8); y += 8 + 15.6 + 28;
+            Bar(foot, 36, y + 5, 98, 10); y += 26.25;
             Card(g, foot, y, 64, 130, 248, 0); y += 68; Card(g, foot, y, 64, 190, 240, 0); y += 68;
-            if (undo) { Card(g, foot, y, 64, 92, 330, 92); y += 68; }
+            if (undo) { Card(g, foot, y, 64, 92, 330, 96); y += 68; }
             Card(g, foot, y, 64, 150, 226, 132);
             using (var b = new SolidBrush(colors["Bg"])) g.FillRectangle(b, 0, Snap(foot), w, h);
             using (var b = new SolidBrush(colors["Line"])) g.FillRectangle(b, 0, Snap(foot), w, 1 / scale * Math.Max(1, (float)Math.Floor(scale)));
@@ -182,7 +182,7 @@ class Sheet : Form {
         if (y > foot) return;
         float line = Math.Max(1, (float)Math.Floor(scale)) / scale;
         var r = Box(36, y, 608, tall); Fill(g, colors["Line"], r, 6); r.Inflate(-line, -line); Fill(g, colors["CardBg"], r, 5);
-        Bar(foot, 63 - icon / 2, y + tall / 2 - icon / 2, icon, icon); Bar(foot, 89, y + 17, name, 10); Bar(foot, 89, y + 38, sub, 8);
+        Bar(foot, 53, y + tall / 2 - icon / 2, icon, icon); Bar(foot, 93, y + 17, name, 10); Bar(foot, 93, y + 38, sub, 8);
         if (button > 0) Bar(foot, 627 - button, y + 16, button, 32);
     }
     static double Ease(double t, double from, double to) { t = Math.Max(0, Math.Min(1, (t - from) / (to - from))); return (1 - Math.Cos(Math.PI * t)) / 2; }
