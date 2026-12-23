@@ -36,15 +36,15 @@ If Smart App Control blocks it, leave that on and paste this into PowerShell ins
 irm https://raw.githubusercontent.com/SalamunKawlam/ClodHopper/main/docs/install.ps1 | iex
 ```
 
-**macOS 12 or newer (early test version):** paste this into Terminal:
+**macOS 12 or newer (early test version):** download `ClodHopper.for.Mac.zip` from the [Releases page](https://github.com/SalamunKawlam/ClodHopper/releases), unzip it, drag ClodHopper into Applications and open it. macOS blocks it the first time. If you trust the download, open System Settings, then **Privacy & Security**, scroll down to **Security** and click **Open Anyway**. The Mac version has had much less testing than the Windows one.
+
+Or paste this into Terminal, which skips those steps:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/SalamunKawlam/ClodHopper/main/docs/install.sh | sh
 ```
 
-Or download `ClodHopper.for.Mac.zip` from the Releases page and follow `Read me first.txt`. The Mac version has had much less testing than the Windows one.
-
-Both lines download the newest release and open it. They need no administrator rights and change no security settings. Paste the line again to update. You can read them first: [install.ps1](docs/install.ps1), [install.sh](docs/install.sh).
+The PowerShell and Terminal lines download the newest release and open it. They need no administrator rights and change no security settings. Paste the line again to update. You can read them first: [install.ps1](docs/install.ps1), [install.sh](docs/install.sh).
 
 Open Claude Desktop and sign in at least once before you start.
 

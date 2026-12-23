@@ -225,12 +225,18 @@ function Start-ClaudeDesktop {
     throw "Couldn't find Claude Desktop to start it. Open it from the Start menu."
 }
 
+# A folder's name in full: Windows may give it as C:\Users\SOMEON~1, but lists its files
+# under C:\Users\someone.long, and the two are compared.
+function Get-FullName([string]$Path) {
+    try { return (Get-Item -LiteralPath $Path -Force -ErrorAction Stop).FullName.TrimEnd('\') } catch { return $Path }
+}
+
 # This user's app data folders (Roaming and Local).
 function Get-AppDataBases {
     $bases = New-Object System.Collections.Generic.List[string]
     foreach ($b in @($env:APPDATA, $env:LOCALAPPDATA)) {
         if (-not $b -or -not (Test-Path -LiteralPath $b)) { continue }
-        $full = (Get-Item -LiteralPath $b).FullName.TrimEnd('\')
+        $full = Get-FullName $b
         if (-not ($bases | Where-Object { $_ -eq $full })) { $bases.Add($full) }
     }
     return ,$bases
@@ -340,11 +346,11 @@ function Get-ClaudeDataRoot {
 
 # Points the core at one Code-tab data folder and indexes the conversation files.
 function Initialize-SyncCore([string]$Root) {
-    $script:SyncRoot     = $Root
-    $script:AppDir       = Split-Path -Parent $Root          # holds config.json
+    $script:AppDir       = Get-FullName (Split-Path -Parent $Root)          # holds config.json
+    $script:SyncRoot     = Join-Path $script:AppDir (Split-Path -Leaf $Root)
     $script:ManifestPath = Join-Path $script:AppDir 'claude-code-sessions_last-sync.txt'
     $script:NamesPath    = Join-Path $script:AppDir 'claude-code-sessions_account-names.json'
-    $script:ProjectsDir  = Join-Path $env:USERPROFILE '.claude\projects'
+    $script:ProjectsDir  = Join-Path (Get-FullName $env:USERPROFILE) '.claude\projects'
     $script:LoginStore   = Join-Path $env:LOCALAPPDATA 'ClaudeAccountSwitcher\logins'
     $script:RemovedPath  = Join-Path $env:LOCALAPPDATA 'ClaudeAccountSwitcher\removed-accounts.json'
     $script:SettingsPath = Join-Path $env:LOCALAPPDATA 'ClaudeAccountSwitcher\settings.json'

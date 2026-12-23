@@ -13,11 +13,14 @@ if (-not $Name) {
     [Diagnostics.Process]::GetCurrentProcess().ProcessorAffinity = [IntPtr][long]([Math]::Pow(2, $cores) - 1)
     $root = Join-Path $env:TEMP ('clodhopper-tests-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory $root | Out-Null
-    $runs = foreach ($f in Get-ChildItem "$PSScriptRoot\scenarios\*.ps1" | Where-Object { -not $Scripts -or $_.BaseName -ne 'opening' }) {      # the first picture is the exe's
+    $runs = New-Object System.Collections.Generic.List[object]
+    foreach ($f in Get-ChildItem "$PSScriptRoot\scenarios\*.ps1" | Where-Object { -not $Scripts -or $_.BaseName -ne 'opening' }) {      # the first picture is the exe's
+        # On a small PC all of them at once would each be too slow.
+        while (@($runs | Where-Object { -not $_.Process.HasExited }).Count -ge 3 * $cores) { Start-Sleep -Milliseconds 200 }
         $n = $f.BaseName
         $p = Start-Process powershell -PassThru -WindowStyle Hidden -RedirectStandardOutput "$root\$n.txt" -RedirectStandardError "$root\$n.err" -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Name $n -World `"$root\$n`"$(if ($Scripts) { ' -Scripts' })"
         [void]$p.Handle   # so ExitCode can be read later
-        [pscustomobject]@{ Name = $n; Process = $p }
+        $runs.Add([pscustomobject]@{ Name = $n; Process = $p })
     }
     $bad = 0
     foreach ($r in $runs) {
@@ -25,7 +28,13 @@ if (-not $Name) {
         $out = @(Get-Content "$root\$($r.Name).txt")
         $ok = $r.Process.ExitCode -eq 0
         "{0,-8} {1}  ({2} checks passed)" -f $r.Name, $(if ($ok) { 'ok    ' } else { 'FAILED' }), @($out -cmatch 'PASS').Count
-        if (-not $ok) { $bad++; $out; Get-Content "$root\$($r.Name).err" }
+        if (-not $ok) {
+            $bad++; $out; $err = @(Get-Content "$root\$($r.Name).err"); $err
+            if ($env:GITHUB_ACTIONS) {      # can be read on the run's page without signing in to GitHub
+                $why = (@($out -cmatch 'FAIL') + $err | Select-Object -First 30) -join "`n"
+                "::error title=$($r.Name)$(if ($Scripts) { ', scripts' })::" + $why.Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A')
+            }
+        }
     }
     if ($bad) { "$bad failed. Details: $root"; exit 1 }
     # One test makes paths too long for Remove-Item.

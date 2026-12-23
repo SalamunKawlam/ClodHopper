@@ -8,13 +8,13 @@ If Smart App Control blocks it, leave that on and paste this into PowerShell ins
 irm https://raw.githubusercontent.com/SalamunKawlam/ClodHopper/main/docs/install.ps1 | iex
 ```
 
-**macOS 12 or newer (early test version):** paste this into Terminal:
+**macOS 12 or newer (early test version):** download `ClodHopper.for.Mac.zip`, unzip it, drag ClodHopper into Applications and open it. macOS blocks it the first time. If you trust it, open System Settings, then **Privacy & Security**, scroll down to **Security** and click **Open Anyway**.
+
+Or paste this into Terminal, which skips those steps:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/SalamunKawlam/ClodHopper/main/docs/install.sh | sh
 ```
-
-Or download `ClodHopper.for.Mac.zip` and follow `Read me first.txt`.
 
 `ClodHopper.scripts.zip` is what the Windows line above downloads. You don't need it yourself.
 

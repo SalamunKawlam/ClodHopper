@@ -35,8 +35,12 @@ main() {
     if [ -e "$tmp/old.app" ]; then mv "$tmp/old.app" "$to/ClodHopper.app"; fi
     fail "it couldn't be put in $to."
   fi
-  open "$to/ClodHopper.app"
-  echo "Done. ClodHopper is opening. From now on it is in $to."
+  # macOS can need a moment before it knows the new app.
+  if open "$to/ClodHopper.app" 2>/dev/null || { sleep 3; open "$to/ClodHopper.app"; }; then
+    echo "Done. ClodHopper is opening. From now on it is in $to."
+  else
+    echo "Done. ClodHopper is in $to. Open it from there."
+  fi
 }
 
 main

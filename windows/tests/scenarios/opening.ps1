@@ -44,6 +44,6 @@ Pump 900; Ok (-not $S::Showing) 'then the first picture is gone'
 Ok ($script:Win.IsVisible -and [T.Win]::Box($real) -ne '') 'and the window stays'
 
 # What the next start needs is kept
-Invoke-Refresh -Quiet; $n = 0; while ($script:Job -and $n++ -lt 100) { Update-Job; Pump 100 }
+Invoke-Refresh -Quiet; $n = 0; while ($script:Job -and $n++ -lt 400) { Update-Job; Pump 100 }
 Ok (((Read-AppSettings).Known -join ' ') -eq ($ids -join ' ')) 'the accounts are remembered for next time'
 $S::Close(); $S::Close(); $script:Win.Close(); Stop-Worker

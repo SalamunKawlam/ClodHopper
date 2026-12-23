@@ -26,8 +26,8 @@ paint();
 <style>
 @font-face{font-family:"Hanken Grotesk";src:url(fonts/hanken-grotesk.woff2) format("woff2");font-weight:100 900;font-display:swap}
 /* Colours are the app's own (see mac/ui.html), so the two always look related. */
-:root{color-scheme:light;--logo:#23110b;--s1:#b8441f;--s2:#d9623b;--s3:#ec8a63;--s4:#f6b496;--s5:#fbd2bd;--g1:#8c8c95;--g2:#a3a3ab;--g3:#b9b9c0;--g4:#ccccd2;--g5:#dadade;--row:#fff;--mute:#e9e9eb;--bg:#f3f3f4;--card:#fff;--line:#e3e3e5;--text:#1d1d1f;--dim:#636368;--accent:#c24f2a;--accent-over:#a94321;--ok:#1a7f37;--track:#8a8a8f;--sky:#ffede2;--hill:#ffd5bf;--paper:#fff;--ink:#ffd5bf;--sky-text:#5c463c;--burst:#d9623b;--tint:rgba(0,0,0,.05)}
-:root[data-theme=dark]{color-scheme:dark;--logo:#ffefe6;--s1:#ffc2a3;--s2:#f0946d;--s3:#d9623b;--s4:#a5492c;--s5:#6b3624;--g1:#8f8f98;--g2:#75757d;--g3:#5d5d65;--g4:#494950;--g5:#3a3a3f;--row:#5a3e31;--mute:#2a2a2d;--bg:#1e1e20;--card:#2a2a2d;--line:#3a3a3e;--text:#f2f2f4;--dim:#a6a6ad;--ok:#5fd07a;--sky:#33241d;--hill:#4d3428;--paper:#f6e6dc;--ink:#e9b79c;--sky-text:#d9c0b3;--tint:rgba(255,255,255,.07)}
+:root{color-scheme:light;--logo:#23110b;--s1:#b8441f;--s2:#d9623b;--s3:#ec8a63;--s4:#f6b496;--s5:#fbd2bd;--g1:#8c8c95;--g2:#a3a3ab;--g3:#b9b9c0;--g4:#ccccd2;--g5:#dadade;--row:#fff;--mute:#e9e9eb;--bg:#f3f3f4;--card:#fff;--line:#e3e3e5;--text:#1d1d1f;--dim:#636368;--accent:#c24f2a;--accent-over:#a94321;--ok:#1a7f37;--track:#8a8a8f;--sky:#ffede2;--hill:#ffd5bf;--paper:#fff;--ink:#ffd5bf;--sky-text:#5c463c;--burst:#d9623b;--tint:rgba(0,0,0,.05);--thumb:#fff}
+:root[data-theme=dark]{color-scheme:dark;--logo:#ffefe6;--s1:#ffc2a3;--s2:#f0946d;--s3:#d9623b;--s4:#a5492c;--s5:#6b3624;--g1:#8f8f98;--g2:#75757d;--g3:#5d5d65;--g4:#494950;--g5:#3a3a3f;--row:#5a3e31;--mute:#2a2a2d;--bg:#1e1e20;--card:#2a2a2d;--line:#3a3a3e;--text:#f2f2f4;--dim:#a6a6ad;--ok:#5fd07a;--sky:#33241d;--hill:#4d3428;--paper:#f6e6dc;--ink:#e9b79c;--sky-text:#d9c0b3;--tint:rgba(255,255,255,.07);--thumb:#47474c}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 body{margin:0;font:18px/1.55 "Hanken Grotesk",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--text);overflow-x:hidden}
@@ -127,23 +127,35 @@ details[open] summary::after{transform:translateY(5px) rotate(225deg)}
 .ans{padding:0 40px 24px 0;color:var(--dim)}
 .ans p+p{margin-top:12px}
 code{font:.88em/1.5 "Cascadia Mono",ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
-.cmd{display:flex;align-items:center;gap:14px;margin-top:14px;padding:12px 12px 12px 16px;background:var(--card);border:1px solid var(--line);border-radius:9px;color:var(--text)}
-.cmd code{flex:1;min-width:0}
-.cmd button{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:7px;background:none}
-.cmd button:hover{background:var(--tint)}
+.cmd{display:flex;align-items:center;gap:8px;margin-top:14px;padding:6px 6px 6px 16px;background:var(--bg);border:1px solid var(--line);border-radius:10px;color:var(--text)}
+.cmd code{flex:1;min-width:0;padding:8px 0;font-size:.8em}
+.cmd button{display:flex;align-items:center;justify-content:center;gap:8px;min-width:44px;height:44px;padding:0 12px;border:0;border-radius:7px;background:none;color:var(--dim);font-size:.95rem;white-space:nowrap}
+.cmd button:hover{background:var(--tint);color:var(--text)}
+.cmd .ico{width:20px;height:20px;flex:none}
+.cmd span:empty{display:none}
 
 /* When the computer blocks it */
-.way{padding:36px;border-radius:20px;background:var(--bg)}
-.way h3{display:flex;align-items:center;gap:12px;font-size:1.5rem;font-weight:700;letter-spacing:-.02em}
-.way h3 .os{width:26px;height:26px;flex:none}
-.way p,.way li{margin-top:14px;color:var(--dim)}
-.way ol{list-style:decimal;padding-left:1.25em}
-.way li{padding-left:4px}
-.way b{font-weight:650;color:var(--text)}
-.way .btn{margin-top:14px;color:var(--text);white-space:normal}
-.way details{margin-top:22px;border-bottom:0}
-.way .ans{padding:0 0 4px}
-.way .ans p:first-child{margin-top:0}
+.pick{display:inline-flex;gap:4px;margin:28px 0 0;padding:4px;border:0;border-radius:12px;background:var(--tint)}
+.pick label{position:relative;display:flex;align-items:center;gap:10px;min-height:44px;padding:0 18px;border-radius:8px;font-weight:600;color:var(--dim);cursor:pointer}
+.pick label:hover{color:var(--text)}
+.pick label:has(:checked){background:var(--thumb);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.pick label:has(:focus-visible){outline:2px solid var(--text);outline-offset:2px}
+.pick input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.pick .os{width:18px;height:18px;flex:none}
+#blocked:has([value=win]:checked) .mac,#blocked:has([value=mac]:checked) .win{display:none}
+.fix{padding:28px 0;border-top:1px solid var(--line)}
+.fix:first-child{padding-top:4px;border-top:0}
+.fix h3{font-size:1.35rem;letter-spacing:-.02em}
+.fix p{margin-top:6px;color:var(--dim);text-wrap:pretty}
+.fix b{font-weight:650;color:var(--text)}
+.fix .small{margin-top:14px;font-size:.95rem}
+.fix .btn{margin-top:16px;color:var(--text)}
+.mac ol{counter-reset:n}
+.mac li{counter-increment:n;display:grid;grid-template-columns:40px 1fr;justify-items:start}
+.mac li::before{content:counter(n);font-size:1.35rem;font-weight:700;line-height:1.3;color:var(--burst)}
+.mac li>*{grid-column:2}
+.mac details{border-top:1px solid var(--line)}
+.mac .ans{padding-right:0}
 
 /* Download and footer, one scene */
 .get{background:var(--sky)}
@@ -186,9 +198,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
   .cards{grid-template-columns:1fr;gap:14px}
   .cards svg{width:92px;height:92px;margin-bottom:28px}
   .file{gap:14px;padding:16px 18px;font-size:1.08rem}.file small{font-size:.92rem}
-  .cmd{flex-direction:column;align-items:stretch}
   .ans{padding-right:0}
-  .way{padding:28px 22px}
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
 </style>
@@ -207,6 +217,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
   <symbol id="t-light" viewBox="0 0 20 20"><circle cx="10" cy="10" r="3.400"/><path d="M10 2.200v1.600M10 16.200v1.600M2.200 10h1.600M16.200 10h1.600M4.500 4.500l1.100 1.100M14.400 14.400l1.100 1.100M4.500 15.500l1.100-1.100M14.400 5.600l1.100-1.100"/></symbol>
   <symbol id="t-dark" viewBox="0 0 20 20"><path d="M16.800 11.800A7 7 0 0 1 8.200 3.200a7 7 0 1 0 8.600 8.600z"/></symbol>
   <g id="say"><path class="o" d="M10 0h44a10 10 0 0 1 10 10v10a10 10 0 0 1-10 10H26l-11 9v-9h-5A10 10 0 0 1 0 20V10A10 10 0 0 1 10 0z"/><rect x="12" y="8" width="40" height="5" rx="2.500" fill="#fff"/><rect x="12" y="17" width="25" height="5" rx="2.500" fill="#fff" opacity=".65"/></g>
+  <symbol id="copy" viewBox="0 0 20 20"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M13 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/></symbol>
   <symbol id="check" viewBox="0 0 20 20"><path d="M4 10.500l4 4 8-9"/></symbol>
 </svg>
 
@@ -337,27 +348,35 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
 </section>
 
 <section class="plain" id="blocked">
-  <div class="wrap">
-    <h2 data-appear>Blocked? Start here.</h2>
-    <p class="lead" data-appear>Windows and macOS stop apps from makers they don't know. Go on only if you trust this one. All of its code is <a href="https://github.com/SalamunKawlam/ClodHopper">on GitHub</a>.</p>
-    <div class="vs">
-      <div class="way" data-appear>
-        <h3><svg class="os" aria-hidden="true"><use href="#windows"/></svg>Windows</h3>
-        <p>If the warning has <b>More info</b>, choose that, then <b>Run anyway</b>.</p>
-        <p>If Smart App Control blocks it, leave that on and install ClodHopper with one line instead. Right-click the Start button, choose <b>Terminal</b> or <b>Windows PowerShell</b>, paste this and press Enter:</p>
-        <div class="cmd"><code>irm https://raw.githubusercontent.com/SalamunKawlam/ClodHopper/main/docs/install.ps1 | iex</code><button type="button">Copy</button></div>
-        <p>This version runs in the PowerShell that comes with Windows, so there is no unknown app file to block.</p>
-        <details><summary>I'd rather use the downloaded app</summary><div class="ans"><p>Smart App Control can't allow just one app. You would have to turn it off, and keep it off for as long as you use ClodHopper.exe. Your PC then loses that protection for every app, so the line above is the better choice.</p><a class="btn quiet" href="windowsdefender://smartapp/">Open Smart App Control settings</a><p>If nothing opens: Windows Security, App &amp; browser control, Smart App Control settings.</p></div></details>
+  <div class="wrap split">
+    <div>
+      <h2 data-appear>Blocked? Start here.</h2>
+      <p class="lead" data-appear>ClodHopper isn't signed, so your computer may stop it. If you trust it, you can let it through.</p>
+      <fieldset class="pick" aria-label="Your computer" data-appear>
+        <label><input type="radio" name="os" value="win" checked><svg class="os" aria-hidden="true"><use href="#windows"/></svg>Windows</label>
+        <label><input type="radio" name="os" value="mac"><svg class="os" aria-hidden="true"><use href="#apple"/></svg>Mac</label>
+      </fieldset>
+    </div>
+    <div data-appear>
+      <div class="win">
+        <div class="fix">
+          <h3>Windows protected your PC</h3>
+          <p>Click <b>More info</b>, then <b>Run anyway</b>.</p>
+        </div>
+        <div class="fix">
+          <h3>Smart App Control blocked it</h3>
+          <p>Leave it on. Right-click the Start button, open <b>Terminal</b>, paste this and press Enter.</p>
+          <div class="cmd"><code>irm <wbr>https://raw.githubusercontent.com/SalamunKawlam/ClodHopper/<wbr>main/docs/install.ps1 | iex</code><button type="button" aria-label="Copy"><svg class="ico" aria-hidden="true"><use href="#copy"/></svg><span role="status"></span></button></div>
+          <p class="small">Prefer the .exe? <a href="windowsdefender://smartapp/">Turn off Smart App Control</a> first. That removes its protection for all your apps.</p>
+        </div>
       </div>
-      <div class="way" data-appear>
-        <h3><svg class="os" aria-hidden="true"><use href="#apple"/></svg>Mac</h3>
-        <p>The quickest way is to install it with one line. Open <b>Terminal</b>, paste this and press Return:</p>
-        <div class="cmd"><code>curl -fsSL https://raw.githubusercontent.com/SalamunKawlam/ClodHopper/main/docs/install.sh | sh</code><button type="button">Copy</button></div>
-        <details><summary>I'd rather use the downloaded app</summary><div class="ans"><ol>
-          <li>Unzip it, drag ClodHopper into Applications and open it. Close the message that says it's blocked.</li>
-          <li>Open the settings below and scroll down to <b>Security</b>.</li>
-          <li>Next to ClodHopper, click <b>Open Anyway</b>. macOS asks for your password.</li>
-        </ol><a class="btn quiet" href="x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension">Open Privacy &amp; Security</a><p>If nothing opens: System Settings, Privacy &amp; Security. The button is there for about an hour after you tried to open the app.</p></div></details>
+      <div class="mac">
+        <ol>
+          <li class="fix"><h3>Try to open ClodHopper</h3><p>Drag it into Applications and open it. Close the message.</p></li>
+          <li class="fix"><h3>Go to Privacy &amp; Security</h3><p>It's in System Settings. Scroll down to <b>Security</b>.</p><a class="btn quiet" href="x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension">Open Privacy &amp; Security</a></li>
+          <li class="fix"><h3>Click Open Anyway</h3><p>Do this within an hour of step 1. You only need to do it once.</p></li>
+        </ol>
+        <details><summary>Use Terminal instead</summary><div class="ans"><p>Paste this and press Return. It installs and opens ClodHopper.</p><div class="cmd"><code>curl -fsSL <wbr>https://raw.githubusercontent.com/SalamunKawlam/ClodHopper/<wbr>main/docs/install.sh | sh</code><button type="button" aria-label="Copy"><svg class="ico" aria-hidden="true"><use href="#copy"/></svg><span role="status"></span></button></div></div></details>
       </div>
     </div>
   </div>
@@ -380,7 +399,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
   <div class="ending">
     <a class="lockup" href="#top"><svg aria-hidden="true"><use href="#swirl" class="o"/></svg>ClodHopper</a>
     <a href="https://github.com/SalamunKawlam/ClodHopper/blob/main/LICENSE">Open source</a>
-    <a href="https://github.com/SalamunKawlam/ClodHopper">GitHub</a>
+    <a href="https://salamunkawlam.com">Made by Salamun Kawlam</a>
   </div>
   <p class="note">Unofficial. Not made, supported or endorsed by Anthropic.</p>
 </div></footer>
@@ -399,7 +418,7 @@ if (phone) {
   $('bestNote').textContent = 'For Windows and Mac computers.';
 } else if (/Mac/.test(ua)) {
   files[0].classList.remove('mine'); files[1].classList.add('mine'); files[0].before(files[1]); sign('#apple');
-  const ways = document.querySelectorAll('.way'); ways[0].before(ways[1]);
+  document.querySelector('[value=mac]').checked = true;
   $('best').href = files[1].href; $('best').lastChild.textContent = 'Download for Mac';
   $('bestNote').innerHTML = 'Early test version, macOS 12 or newer. Also on <a href="#download">Windows</a>.';
 }
@@ -466,11 +485,13 @@ box.onkeydown = (e) => { if (!menu.hidden && (e.key === 'Escape' || (e.key === '
 document.addEventListener('pointerdown', (e) => { if (!box.contains(e.target)) show(false); });
 box.addEventListener('focusout', (e) => { if (e.relatedTarget && !box.contains(e.relatedTarget)) show(false); });
 
+// The install lines: shorter when this site has the installers itself.
+for (const c of document.querySelectorAll('.cmd code')) if (location.protocol.startsWith('http')) c.textContent = c.textContent.replace(/https:\S+\//, new URL('.', location.href).href);
 for (const b of document.querySelectorAll('.cmd button')) b.onclick = async () => {
-  const code = b.previousElementSibling;
-  try { await navigator.clipboard.writeText(code.textContent); b.textContent = 'Copied'; }
-  catch { getSelection().selectAllChildren(code); b.textContent = /Mac/.test(ua) ? 'Press Cmd+C' : 'Press Ctrl+C'; }
-  setTimeout(() => { b.textContent = 'Copy'; }, 2000);
+  const code = b.previousElementSibling, use = b.querySelector('use'), note = b.querySelector('span');
+  try { await navigator.clipboard.writeText(code.textContent); use.setAttribute('href', '#check'); note.textContent = 'Copied'; }
+  catch { getSelection().selectAllChildren(code); note.textContent = /Mac/.test(ua) ? 'Press Cmd+C' : 'Press Ctrl+C'; }
+  setTimeout(() => { use.setAttribute('href', '#copy'); note.textContent = ''; }, 2000);
 };
 </script>
 </body>
