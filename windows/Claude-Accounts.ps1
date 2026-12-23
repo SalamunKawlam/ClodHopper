@@ -2077,22 +2077,36 @@ function Start-Work([string]$Title, [scriptblock]$Work, $Arg, [scriptblock]$Done
         Wait-QuietJob $Title
     }
     if (-not $Quiet) { Set-Busy $Title 'Starting...' }
-    try {
-        $proc = Start-Worker
-        $dir = Join-Path $script:Inbox ([guid]::NewGuid().ToString('N'))
-        New-Item -ItemType Directory -Path $dir -Force | Out-Null
-        [System.IO.File]::WriteAllText((Join-Path $dir 'job.ps1'), $Work.ToString(), (New-Object System.Text.UTF8Encoding $false))
-        if ($null -ne $Arg) { $Arg | Export-Clixml -LiteralPath (Join-Path $dir 'arg.xml') -Depth 12 }
-        [System.IO.File]::WriteAllText((Join-Path $dir 'ready'), '')
-        [void]$script:WorkSignal.Set()
-    } catch {
+    $job = @{ Work = $Work; Arg = $Arg; Seen = 0; Done = $Done; Quiet = [bool]$Quiet }
+    try { Send-Job $job } catch {
         # Couldn't even start (say, the disk is full): don't leave the overlay up.
         Clear-Busy
         Show-Error "Couldn't start" $_.Exception.Message
         return
     }
-    $script:Job = @{ Proc = $proc; Dir = $dir; Seen = 0; Done = $Done; Quiet = [bool]$Quiet }
+    $script:Job = $job
     Update-Pace
+}
+
+# Puts the work in the worker's folder and wakes it.
+function Send-Job($Job) {
+    $Job.Proc = Start-Worker
+    $Job.Dir = Join-Path $script:Inbox ([guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $Job.Dir -Force | Out-Null
+    [System.IO.File]::WriteAllText((Join-Path $Job.Dir 'job.ps1'), $Job.Work.ToString(), (New-Object System.Text.UTF8Encoding $false))
+    if ($null -ne $Job.Arg) { $Job.Arg | Export-Clixml -LiteralPath (Join-Path $Job.Dir 'arg.xml') -Depth 12 }
+    [System.IO.File]::WriteAllText((Join-Path $Job.Dir 'ready'), '')
+    $Job.Since = [System.Diagnostics.Stopwatch]::StartNew()
+    [void]$script:WorkSignal.Set()
+}
+
+# A worker takes its work within seconds. One that hasn't after a minute is stuck: another
+# one gets the work, once. Whoever renames "ready" has the work, so it's never done twice.
+$script:TakeLimit = 60
+function Test-JobStuck($Job) {
+    if (-not $Job.Proc.HasExited -and $Job.Since.Elapsed.TotalSeconds -lt $script:TakeLimit) { return $false }
+    try { [System.IO.File]::Move((Join-Path $Job.Dir 'ready'), (Join-Path $Job.Dir 'late')) } catch { return $false }
+    return $true
 }
 
 # A folder for a new worker to find its work in. Never an old one: that could still hold
@@ -2153,7 +2167,14 @@ function Update-Job {
     }
     $resultPath = Join-Path $job.Dir 'result.xml'
     $finished = Test-Path -LiteralPath $resultPath
-    if (-not $finished -and -not $job.Proc.HasExited) { return }
+    if (-not $finished -and (Test-JobStuck $job)) {
+        Stop-Worker
+        if (-not $job.Again) {
+            $job.Again = $true
+            try { Send-Job $job; return } catch { }
+        }
+    }
+    if (-not $finished -and -not $job.Proc.HasExited -and (Test-Path -LiteralPath $job.Dir)) { return }
     $result = $null; $err = $null
     if ($finished) {
         try {

@@ -90,6 +90,9 @@ while ($parentProc -and -not $parentProc.HasExited) {
             Sort-Object CreationTimeUtc | Select-Object -First 1
     }
     if ($ready) {
+        # Taken by renaming "ready". The window does the same to take work back that no worker has begun.
+        try { [System.IO.File]::Move((Join-Path $ready.FullName 'ready'), (Join-Path $ready.FullName 'taken')) }
+        catch { Start-Sleep -Milliseconds 100; continue }
         $taken[$ready.Name] = 1
         try { Invoke-WorkerJob $ready.FullName }
         catch { if (Test-Path -LiteralPath $ready.FullName) { throw } }   # a real failure (say, a full disk) still shows
