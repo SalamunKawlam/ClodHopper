@@ -7,7 +7,7 @@ function Wait-J { while ($script:Job) { Start-Sleep -Milliseconds 100; Update-Jo
 function Click($b) { $b.RaiseEvent((New-Object System.Windows.RoutedEventArgs ([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent))) }
 $script:TestAnswer = { param($t, $x, $in) [pscustomobject]@{ Ok = $true; Text = $in } }
 Ok ($env:LOCALAPPDATA -match '[^\x00-\xFF]') 'the user folder has such a name'
-Ok ([ClaudeAccounts.ThreadScanner].Assembly.Location -like '*\ClaudeAccountsCore.dll') 'the ready-made code is used; nothing is compiled'
+if ($script:Splash) { Ok ([ClaudeAccounts.ThreadScanner].Assembly.Location -like '*\ClaudeAccountsCore.dll') 'the ready-made code is used; nothing is compiled' }
 Invoke-Refresh -Quiet; Wait-J
 Ok (@($ui.AccountList.ItemsSource).Count -eq 3 -and $ui.SyncTitle.Text -notmatch "Couldn't") "chats checked: '$($ui.SyncTitle.Text)'"
 Click $ui.SyncAllBtn; Wait-J; Wait-J

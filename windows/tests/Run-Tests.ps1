@@ -3,7 +3,9 @@
 # chats are never touched.
 #   powershell -ExecutionPolicy Bypass -File Run-Tests.ps1            all tests
 #   powershell -ExecutionPolicy Bypass -File Run-Tests.ps1 -Name flow   just one, with its output
-param([string]$Name, [string]$World)
+# With -Scripts they drive the version docs\install.ps1 installs: no exe, and as on a PC
+# with Smart App Control on, where no compiled file may be loaded from the disk.
+param([string]$Name, [string]$World, [switch]$Scripts)
 $ErrorActionPreference = 'Stop'
 
 if (-not $Name) {
@@ -11,9 +13,9 @@ if (-not $Name) {
     [Diagnostics.Process]::GetCurrentProcess().ProcessorAffinity = [IntPtr][long]([Math]::Pow(2, $cores) - 1)
     $root = Join-Path $env:TEMP ('clodhopper-tests-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory $root | Out-Null
-    $runs = foreach ($f in Get-ChildItem "$PSScriptRoot\scenarios\*.ps1") {
+    $runs = foreach ($f in Get-ChildItem "$PSScriptRoot\scenarios\*.ps1" | Where-Object { -not $Scripts -or $_.BaseName -ne 'opening' }) {      # the first picture is the exe's
         $n = $f.BaseName
-        $p = Start-Process powershell -PassThru -WindowStyle Hidden -RedirectStandardOutput "$root\$n.txt" -RedirectStandardError "$root\$n.err" -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Name $n -World `"$root\$n`""
+        $p = Start-Process powershell -PassThru -WindowStyle Hidden -RedirectStandardOutput "$root\$n.txt" -RedirectStandardError "$root\$n.err" -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Name $n -World `"$root\$n`"$(if ($Scripts) { ' -Scripts' })"
         [void]$p.Handle   # so ExitCode can be read later
         [pscustomobject]@{ Name = $n; Process = $p }
     }
@@ -70,10 +72,21 @@ if ($Name -eq 'names') {
 $env:APPDATA = "$H\appdata"; $env:LOCALAPPDATA = "$H\local"; $env:USERPROFILE = "$H\home"
 $env:FAKE_CLAUDE_RUNNING = ''
 if ($Name -eq 'names') { $env:PSModulePath = "$W\ps7;$env:PSModulePath" }
-$p = Start-Process "$W\test.exe" -PassThru -NoNewWindow -RedirectStandardOutput "$W\out.txt" -RedirectStandardError "$W\err.txt"
+$run = @{ FilePath = "$W\test.exe" }
+if ($Scripts) {
+    $dir = "$H\local\ClaudeAccountSwitcher\app\scripts"      # as deep as the exe unpacks them
+    New-Item -ItemType Directory -Force $dir | Out-Null
+    foreach ($f in 'Claude-Accounts.ps1', 'ClaudeAccountsCore.ps1', 'ClaudeAccountsWorker.ps1', 'Native.cs', 'ClaudeAccounts.ico', 'fonts') { Copy-Item "$W\$f" $dir -Recurse }
+    $core = [IO.File]::ReadAllText("$dir\ClaudeAccountsCore.ps1"); $was = 'function Test-SmartAppControl {'
+    if (-not $core.Contains($was)) { throw "not in the app any more: $was" }
+    [IO.File]::WriteAllText("$dir\ClaudeAccountsCore.ps1", $core.Replace($was, "$was return `$true"), (New-Object Text.UTF8Encoding $true))
+    $run = @{ FilePath = "$PSHOME\powershell.exe"; ArgumentList = "-NoProfile -ExecutionPolicy Bypass -Command `"& '$dir\Claude-Accounts.ps1'`"" }
+}
+$p = Start-Process @run -PassThru -NoNewWindow -RedirectStandardOutput "$W\out.txt" -RedirectStandardError "$W\err.txt"
 if (-not $p.WaitForExit(150000)) { Stop-Process -Id $p.Id -Force; 'FAIL: timed out' ; exit 1 }
 $out = @(Get-Content "$W\out.txt"); $out
 $err = @(Get-Content "$W\err.txt"); $err
 if (-not ($out -match 'reached the end')) { 'FAIL: stopped before the end'; exit 1 }
+if ($Scripts -and (Get-ChildItem "$H\local" -Recurse -Filter *.dll)) { 'FAIL: a compiled file was saved'; exit 1 }
 if ($err.Count -or $out -cmatch 'FAIL' -or -not ($out -cmatch 'PASS')) { exit 1 }
 exit 0

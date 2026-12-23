@@ -12,13 +12,22 @@ OPENING IT THE FIRST TIME (and after replacing it with a newer version)
 1. Drag "ClodHopper" into your Applications folder. If you have the older
    "Claude Accounts" or "Threadhop" app, quit it and move it to the Trash. Your accounts and
    their names carry over.
-2. macOS blocks apps from developers it doesn't know. To allow this one app,
-   open Terminal, paste this line and press Return:
+2. Open it. macOS blocks apps from developers it doesn't know, so close the
+   message that says so.
+3. Open System Settings, then Privacy & Security, and scroll down to
+   Security. Next to ClodHopper, click "Open Anyway". macOS asks for your
+   password. The button is there for about an hour after step 2.
 
-   xattr -cr "/Applications/ClodHopper.app" && open "/Applications/ClodHopper.app"
+Only do this if you trust the person who sent it to you.
+After that, open it like any other app.
 
-   Only do this if you trust the person who sent it to you.
-   After that, open it like any other app.
+There is also a way without these steps. Open Terminal, paste this line and
+press Return. It downloads the newest version, puts it in Applications and
+opens it:
+
+   curl -fsSL https://raw.githubusercontent.com/SalamunKawlam/ClodHopper/main/docs/install.sh | sh
+
+If macOS says the app is damaged, or there is no "Open Anyway", use that line.
 
 
 WHAT TO TRY, IN THIS ORDER

@@ -1,0 +1,139 @@
+# Builds both apps, signs the Mac one, and tries everything out on GitHub's own computers.
+# For a tag such as v1.5.0 it also prepares a release with all the files. That release is
+# a draft: nobody sees it until you publish it.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build both apps
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.26'
+          cache: false
+      - name: Windows app
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File windows\Build-Exe.ps1
+      - name: Mac app
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File mac\Build-Mac.ps1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: built
+          path: dist
+          if-no-files-found: error
+
+  mac:
+    name: Mac, ${{ matrix.chip }}
+    needs: build
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            chip: Apple silicon
+          - os: macos-15-intel
+            chip: Intel
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.26'
+          cache: false
+      - name: Test the code
+        working-directory: mac
+        run: go vet . && go test .
+      - uses: actions/download-artifact@v8
+        with:
+          name: built
+          path: dist
+      - name: Sign the app
+        run: |
+          cp "dist/ClodHopper for Mac.zip" unsigned.zip
+          bash mac/Sign-Mac.sh "dist/ClodHopper for Mac.zip"
+      - name: Try the app
+        run: bash mac/Test-Mac.sh "dist/ClodHopper for Mac.zip" unsigned.zip
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pictures-${{ matrix.os }}
+          path: pictures
+          if-no-files-found: ignore
+      - name: Keep the signed app
+        if: matrix.os == 'macos-latest'
+        uses: actions/upload-artifact@v7
+        with:
+          name: mac-signed
+          path: dist/ClodHopper for Mac.zip
+          if-no-files-found: error
+
+  windows:
+    name: Windows, ${{ matrix.what }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - what: the exe
+            args: ''
+          - what: the scripts
+            args: -Scripts
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run the window tests
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File windows\tests\Run-Tests.ps1 ${{ matrix.args }}
+
+  smart-app-control:
+    name: Windows, Smart App Control's rules
+    runs-on: windows-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - name: See what they would block
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File windows\tests\Test-SmartAppControl.ps1
+
+  release:
+    name: Prepare the release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, mac]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: built
+          path: dist
+      - uses: actions/download-artifact@v8
+        with:
+          name: mac-signed
+          path: signed
+      - name: Make the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag
+          --title "ClodHopper $GITHUB_REF_NAME" --notes-file .github/release-notes.md
+          dist/ClodHopper.exe dist/ClodHopper.scripts.zip "signed/ClodHopper for Mac.zip"

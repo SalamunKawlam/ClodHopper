@@ -18,6 +18,9 @@
   Unofficial. Not made or supported by Anthropic.
 #>
 
+# For the C# below (see Claude-Accounts.ps1).
+if ($env:TEMP -match '[^\x00-\x7F]') { try { $env:TEMP = $env:TMP = (New-Object -ComObject Scripting.FileSystemObject).GetFolder($env:TEMP).ShortPath } catch { } }
+
 Add-Type -AssemblyName System.Web.Extensions
 $script:JsonReader = New-Object System.Web.Script.Serialization.JavaScriptSerializer
 $script:JsonReader.MaxJsonLength  = [int]::MaxValue
@@ -735,6 +738,11 @@ function Get-CliLogin {
 # (parentUuid; across a context compaction, logicalParentUuid).
 # ===========================================================================
 
+# Whether Windows 11's Smart App Control is on or trying itself out.
+function Test-SmartAppControl {
+    try { return [bool][Microsoft.Win32.Registry]::GetValue('HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\CI\Policy', 'VerifiedAndReputablePolicyState', 0) } catch { return $false }
+}
+
 # Conversation files can be hundreds of MB, mostly message text. This reads
 # only each line's top-level uuid / parentUuid / logicalParentUuid and skips
 # over everything else without decoding it, which is ~50x faster than a full
@@ -1083,7 +1091,8 @@ namespace ClaudeAccounts {
     }
     # Compiling takes most of a second, and every sync runs in a fresh process,
     # so the compiled code is kept on disk (one file per version of the code).
-    if (-not $loaded) { try {
+    # Not with Smart App Control on: it would block that file, with a message each time.
+    if (-not $loaded -and -not (Test-SmartAppControl)) { try {
         $sha = [Security.Cryptography.SHA1]::Create()
         $hash = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($script:ScannerSource))).Replace('-', '').Substring(0, 16)
         $binDir = Join-Path $env:LOCALAPPDATA 'ClaudeAccountSwitcher\bin'

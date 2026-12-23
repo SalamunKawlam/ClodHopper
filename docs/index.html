@@ -132,6 +132,19 @@ code{font:.88em/1.5 "Cascadia Mono",ui-monospace,Menlo,Consolas,monospace;overfl
 .cmd button{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:7px;background:none}
 .cmd button:hover{background:var(--tint)}
 
+/* When the computer blocks it */
+.way{padding:36px;border-radius:20px;background:var(--bg)}
+.way h3{display:flex;align-items:center;gap:12px;font-size:1.5rem;font-weight:700;letter-spacing:-.02em}
+.way h3 .os{width:26px;height:26px;flex:none}
+.way p,.way li{margin-top:14px;color:var(--dim)}
+.way ol{list-style:decimal;padding-left:1.25em}
+.way li{padding-left:4px}
+.way b{font-weight:650;color:var(--text)}
+.way .btn{margin-top:14px;color:var(--text);white-space:normal}
+.way details{margin-top:22px;border-bottom:0}
+.way .ans{padding:0 0 4px}
+.way .ans p:first-child{margin-top:0}
+
 /* Download and footer, one scene */
 .get{background:var(--sky)}
 .get .lead{color:var(--sky-text)}
@@ -175,6 +188,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
   .file{gap:14px;padding:16px 18px;font-size:1.08rem}.file small{font-size:.92rem}
   .cmd{flex-direction:column;align-items:stretch}
   .ans{padding-right:0}
+  .way{padding:28px 22px}
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
 </style>
@@ -314,10 +328,37 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
     <div data-appear>
       <details><summary>Does it sync my regular claude.ai chats?</summary><div class="ans"><p>No, only the chats in Claude Desktop's Code tab. Regular chats are kept on Anthropic's servers, not on your computer.</p></div></details>
       <details><summary>Is it made by Anthropic?</summary><div class="ans"><p>No. ClodHopper is unofficial, and not supported or endorsed by Anthropic. It relies on how Claude Desktop stores its files, so an update to Claude can break it.</p></div></details>
-      <details><summary>Why does Windows warn me about it?</summary><div class="ans"><p>The app isn't signed, so Windows may show a warning the first time. If you trust the download, choose <b>More info</b>, then <b>Run anyway</b>.</p></div></details>
-      <details><summary>How do I open it on a Mac?</summary><div class="ans"><p>Unzip it and drag ClodHopper into Applications. macOS blocks apps from developers it doesn't know. If you trust the download, open Terminal and run this once:</p><div class="cmd"><code id="cmd">xattr -cr "/Applications/ClodHopper.app" &amp;&amp; open "/Applications/ClodHopper.app"</code><button type="button" id="copy">Copy</button></div></div></details>
+      <details><summary>Why does my computer block it?</summary><div class="ans"><p>It isn't signed with a paid certificate, so Windows and macOS don't know who made it. <a href="#blocked">Here is how to open it anyway</a>, if you trust it.</p></div></details>
+      <details><summary>What does the one-line install do?</summary><div class="ans"><p>It downloads the newest version from GitHub, puts it in your own programs, and opens it. It doesn't ask for administrator rights or change any security setting. Paste the line again to update.</p><p>You can read it first: <a href="https://github.com/SalamunKawlam/ClodHopper/blob/main/docs/install.ps1">Windows</a>, <a href="https://github.com/SalamunKawlam/ClodHopper/blob/main/docs/install.sh">Mac</a>.</p></div></details>
       <details><summary>Can I switch while Claude is working?</summary><div class="ans"><p>Let the running chat finish first. Claude has to close for a moment while ClodHopper switches or syncs.</p></div></details>
-      <details><summary>How do I remove it?</summary><div class="ans"><p>Delete the app and the folder with its saved sign-ins:</p><p>Windows: <code>%LOCALAPPDATA%\ClaudeAccountSwitcher</code><br>Mac: <code>~/Library/Application Support/ClaudeAccountSwitcher</code></p><p>Its chat backups are in Claude's own data folder:</p><p>Windows: <code>%APPDATA%\Claude</code> or a folder in <code>%LOCALAPPDATA%\Claude-Data</code><br>Mac: <code>~/Library/Application Support/Claude</code></p><p>Delete everything there whose name starts with <code>claude-code-sessions_</code>, with the underscore. Keep <code>claude-code-sessions</code> itself: that is Claude's own list of your chats.</p></div></details>
+      <details><summary>How do I remove it?</summary><div class="ans"><p>Delete the app. If you installed it with one line on Windows, that is the folder <code>%LOCALAPPDATA%\Programs\ClodHopper</code> and ClodHopper in the Start menu.</p><p>Then delete the folder with its saved sign-ins:</p><p>Windows: <code>%LOCALAPPDATA%\ClaudeAccountSwitcher</code><br>Mac: <code>~/Library/Application Support/ClaudeAccountSwitcher</code></p><p>Its chat backups are in Claude's own data folder:</p><p>Windows: <code>%APPDATA%\Claude</code> or a folder in <code>%LOCALAPPDATA%\Claude-Data</code><br>Mac: <code>~/Library/Application Support/Claude</code></p><p>Delete everything there whose name starts with <code>claude-code-sessions_</code>, with the underscore. Keep <code>claude-code-sessions</code> itself: that is Claude's own list of your chats.</p></div></details>
+    </div>
+  </div>
+</section>
+
+<section class="plain" id="blocked">
+  <div class="wrap">
+    <h2 data-appear>Blocked? Start here.</h2>
+    <p class="lead" data-appear>Windows and macOS stop apps from makers they don't know. Go on only if you trust this one. All of its code is <a href="https://github.com/SalamunKawlam/ClodHopper">on GitHub</a>.</p>
+    <div class="vs">
+      <div class="way" data-appear>
+        <h3><svg class="os" aria-hidden="true"><use href="#windows"/></svg>Windows</h3>
+        <p>If the warning has <b>More info</b>, choose that, then <b>Run anyway</b>.</p>
+        <p>If Smart App Control blocks it, leave that on and install ClodHopper with one line instead. Right-click the Start button, choose <b>Terminal</b> or <b>Windows PowerShell</b>, paste this and press Enter:</p>
+        <div class="cmd"><code>irm https://raw.githubusercontent.com/SalamunKawlam/ClodHopper/main/docs/install.ps1 | iex</code><button type="button">Copy</button></div>
+        <p>This version runs in the PowerShell that comes with Windows, so there is no unknown app file to block.</p>
+        <details><summary>I'd rather use the downloaded app</summary><div class="ans"><p>Smart App Control can't allow just one app. You would have to turn it off, and keep it off for as long as you use ClodHopper.exe. Your PC then loses that protection for every app, so the line above is the better choice.</p><a class="btn quiet" href="windowsdefender://smartapp/">Open Smart App Control settings</a><p>If nothing opens: Windows Security, App &amp; browser control, Smart App Control settings.</p></div></details>
+      </div>
+      <div class="way" data-appear>
+        <h3><svg class="os" aria-hidden="true"><use href="#apple"/></svg>Mac</h3>
+        <p>The quickest way is to install it with one line. Open <b>Terminal</b>, paste this and press Return:</p>
+        <div class="cmd"><code>curl -fsSL https://raw.githubusercontent.com/SalamunKawlam/ClodHopper/main/docs/install.sh | sh</code><button type="button">Copy</button></div>
+        <details><summary>I'd rather use the downloaded app</summary><div class="ans"><ol>
+          <li>Unzip it, drag ClodHopper into Applications and open it. Close the message that says it's blocked.</li>
+          <li>Open the settings below and scroll down to <b>Security</b>.</li>
+          <li>Next to ClodHopper, click <b>Open Anyway</b>. macOS asks for your password.</li>
+        </ol><a class="btn quiet" href="x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension">Open Privacy &amp; Security</a><p>If nothing opens: System Settings, Privacy &amp; Security. The button is there for about an hour after you tried to open the app.</p></div></details>
+      </div>
     </div>
   </div>
 </section>
@@ -331,7 +372,8 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
       <!-- GitHub turns the spaces in "ClodHopper for Mac.zip" into dots when it is uploaded to a release. -->
       <a class="file" data-appear href="https://github.com/SalamunKawlam/ClodHopper/releases/latest/download/ClodHopper.for.Mac.zip"><svg class="os" aria-hidden="true"><use href="#apple"/></svg><span>Download for Mac<small>macOS 12 or newer, test version</small></span><svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
     </div>
-    <a class="more" href="https://github.com/SalamunKawlam/ClodHopper/releases">All versions on GitHub</a>
+    <a class="more" href="#blocked">Blocked by your computer?</a><br>
+    <a class="more" style="margin-top:0" href="https://github.com/SalamunKawlam/ClodHopper/releases">All versions on GitHub</a>
   </div>
 </section>
 <footer><div class="wrap">
@@ -357,6 +399,7 @@ if (phone) {
   $('bestNote').textContent = 'For Windows and Mac computers.';
 } else if (/Mac/.test(ua)) {
   files[0].classList.remove('mine'); files[1].classList.add('mine'); files[0].before(files[1]); sign('#apple');
+  const ways = document.querySelectorAll('.way'); ways[0].before(ways[1]);
   $('best').href = files[1].href; $('best').lastChild.textContent = 'Download for Mac';
   $('bestNote').innerHTML = 'Early test version, macOS 12 or newer. Also on <a href="#download">Windows</a>.';
 }
@@ -423,10 +466,11 @@ box.onkeydown = (e) => { if (!menu.hidden && (e.key === 'Escape' || (e.key === '
 document.addEventListener('pointerdown', (e) => { if (!box.contains(e.target)) show(false); });
 box.addEventListener('focusout', (e) => { if (e.relatedTarget && !box.contains(e.relatedTarget)) show(false); });
 
-$('copy').onclick = async () => {
-  try { await navigator.clipboard.writeText($('cmd').textContent); $('copy').textContent = 'Copied'; }
-  catch { getSelection().selectAllChildren($('cmd')); $('copy').textContent = 'Press Cmd+C'; }
-  setTimeout(() => { $('copy').textContent = 'Copy'; }, 2000);
+for (const b of document.querySelectorAll('.cmd button')) b.onclick = async () => {
+  const code = b.previousElementSibling;
+  try { await navigator.clipboard.writeText(code.textContent); b.textContent = 'Copied'; }
+  catch { getSelection().selectAllChildren(code); b.textContent = /Mac/.test(ua) ? 'Press Cmd+C' : 'Press Ctrl+C'; }
+  setTimeout(() => { b.textContent = 'Copy'; }, 2000);
 };
 </script>
 </body>

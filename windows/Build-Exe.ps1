@@ -8,6 +8,9 @@
   and runs the window inside its own process (no console, its own taskbar
   icon). Run this again after changing any of the scripts.
 
+  Next to it goes "ClodHopper.scripts.zip": the same scripts without the exe, for
+  docs\install.ps1. Smart App Control in Windows 11 blocks an unsigned exe, but not these.
+
   Usage:  powershell -ExecutionPolicy Bypass -File Build-Exe.ps1 [-Out <path>]
 #>
 param([string]$Out = (Join-Path (Split-Path $PSScriptRoot) 'dist\ClodHopper.exe'))
@@ -177,6 +180,18 @@ try {
     $p = Start-Process -FilePath $csc -ArgumentList $argsList -NoNewWindow -Wait -PassThru -RedirectStandardOutput (Join-Path $work 'out.txt')
     if ($p.ExitCode -ne 0) { throw ("Build failed:`n" + (Get-Content (Join-Path $work 'out.txt') -Raw)) }
     "Built $Out ($([int]((Get-Item -LiteralPath $Out).Length / 1KB)) KB)"
+    $license = Join-Path (Split-Path $PSScriptRoot) 'LICENSE'
+    if (Test-Path -LiteralPath $license) {      # not in the copies the tests build
+        Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+        $zipPath = [System.IO.Path]::ChangeExtension($Out, 'scripts.zip')
+        if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
+        $zip = [System.IO.Compression.ZipFile]::Open($zipPath, 'Create')
+        try {
+            foreach ($f in $files + 'Native.cs') { [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, (Join-Path $PSScriptRoot $f), $f.Replace('\', '/')) }
+            [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $license, 'LICENSE')
+        } finally { $zip.Dispose() }
+        "Built $zipPath ($([int]((Get-Item -LiteralPath $zipPath).Length / 1KB)) KB)"
+    }
 } finally {
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
 }

@@ -28,11 +28,23 @@ It does not sync regular claude.ai chats. Those are kept on Anthropic's servers,
 
 ## Install
 
-Download the file for your computer from this repository's **Releases** page.
+**Windows 10 or 11:** download `ClodHopper.exe` from the [Releases page](https://github.com/SalamunKawlam/ClodHopper/releases) and open it. There is nothing to install. The app isn't signed, so Windows may warn you the first time. If you trust the download, choose **More info**, then **Run anyway**.
 
-**Windows 10 or 11:** open `ClodHopper.exe`. There is nothing to install. The app isn't signed, so Windows may warn you the first time. If you trust the download, choose **More info**, then **Run anyway**.
+If Smart App Control blocks it, leave that on and paste this into PowerShell instead. This version runs in the PowerShell that comes with Windows, so there is no unsigned app file to block:
 
-**macOS 12 or newer (early test version):** unzip `ClodHopper for Mac.zip` and follow `Read me first.txt`. The Mac version has had much less testing than the Windows one.
+```powershell
+irm https://raw.githubusercontent.com/SalamunKawlam/ClodHopper/main/docs/install.ps1 | iex
+```
+
+**macOS 12 or newer (early test version):** paste this into Terminal:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/SalamunKawlam/ClodHopper/main/docs/install.sh | sh
+```
+
+Or download `ClodHopper.for.Mac.zip` from the Releases page and follow `Read me first.txt`. The Mac version has had much less testing than the Windows one.
+
+Both lines download the newest release and open it. They need no administrator rights and change no security settings. Paste the line again to update. You can read them first: [install.ps1](docs/install.ps1), [install.sh](docs/install.sh).
 
 Open Claude Desktop and sign in at least once before you start.
 
@@ -40,17 +52,18 @@ Open Claude Desktop and sign in at least once before you start.
 
 - Let any running Claude chat finish first. Claude has to close for a moment while ClodHopper switches or syncs.
 - Saved sign-ins stay on your computer, in `%LOCALAPPDATA%\ClaudeAccountSwitcher` on Windows and `~/Library/Application Support/ClaudeAccountSwitcher` on a Mac. Anyone who gets that folder may be able to use your accounts, so never share it.
-- To remove ClodHopper, delete the app and that folder. Its chat backups, account names and undo files are in Claude's own data folder (`%APPDATA%\Claude` or a folder in `%LOCALAPPDATA%\Claude-Data` on Windows, `~/Library/Application Support/Claude` on a Mac). Delete everything there whose name starts with `claude-code-sessions_`, with the underscore. Keep `claude-code-sessions` itself: that is Claude's own list of your chats.
+- To remove ClodHopper, delete the app and that folder. If you installed it with one line on Windows, the app is `%LOCALAPPDATA%\Programs\ClodHopper` and the ClodHopper entry in the Start menu. Its chat backups, account names and undo files are in Claude's own data folder (`%APPDATA%\Claude` or a folder in `%LOCALAPPDATA%\Claude-Data` on Windows, `~/Library/Application Support/Claude` on a Mac). Delete everything there whose name starts with `claude-code-sessions_`, with the underscore. Keep `claude-code-sessions` itself: that is Claude's own list of your chats.
 
 ## Folders
 
 | Folder | What's in it |
 | --- | --- |
 | `windows/` | The Windows app (PowerShell and WPF), its build script and its tests |
-| `mac/` | The Mac app (Go) and its build script |
+| `mac/` | The Mac app (Go), its build script, and the scripts that sign and test it on a Mac |
 | `terminal/` | The older text-only version for Windows: syncs chats, doesn't switch accounts |
 | `assets/` | The logo, the script that draws it, and the screenshots |
-| `docs/` | The website. On Cloudflare Pages: no build command, output directory `docs` |
+| `docs/` | The website and the one-line installers. On Cloudflare Pages: no build command, output directory `docs` |
+| `.github/` | Builds, signs and tests both apps on GitHub |
 | `dist/` | Finished builds. Not stored in the repository |
 
 ## Build it yourself
@@ -71,7 +84,11 @@ To run the tests, which use made-up accounts in a temporary folder and never tou
 powershell -ExecutionPolicy Bypass -File windows\tests\Run-Tests.ps1
 ```
 
+Add `-Scripts` to test the version that the one-line install uses.
+
 For the Mac code, run `go test .` inside `mac`.
+
+GitHub does all of this for every push, on Windows and on Macs. For a new version, push a tag such as `v1.5.0`. GitHub then prepares a draft release with all the files, and you publish it.
 
 Both apps use the font [Hanken Grotesk](https://github.com/marcologous/hanken-grotesk) under the SIL Open Font License. The license text is next to the font files.
 

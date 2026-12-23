@@ -19,6 +19,10 @@ $ErrorActionPreference = 'Stop'
 # Started from PowerShell 7, this would use that one's modules, which Windows PowerShell can't load.
 if ($env:PSModulePath -notlike "$PSHOME\Modules;*") { $env:PSModulePath = "$PSHOME\Modules;$env:PSModulePath" }
 
+# Windows' compiler can't write to a folder with letters from outside this PC's own
+# language (from the user's name, say). Its short name has none.
+if ($env:TEMP -match '[^\x00-\x7F]') { try { $env:TEMP = $env:TMP = (New-Object -ComObject Scripting.FileSystemObject).GetFolder($env:TEMP).ShortPath } catch { } }
+
 # Sharp text and icons at any display scaling: tell Windows this window draws
 # itself at the monitor's real scale (otherwise Windows stretches a 100% image,
 # which blurs it). Must happen before WPF loads.
