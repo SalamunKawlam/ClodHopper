@@ -104,7 +104,7 @@ $Dot = [string][char]0x00B7
 [xml]$xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="ClodHopper" Width="680" Height="900" MinWidth="560" MinHeight="560"
+        Title="ClodHopper" Width="680" Height="900" MinWidth="580" MinHeight="560"
         WindowStartupLocation="CenterScreen" Background="{DynamicResource Bg}"
         FontFamily="{DynamicResource Ui}" FontSize="14" Foreground="{DynamicResource Text}"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
@@ -1035,7 +1035,7 @@ $Dot = [string][char]0x00B7
                     <Border Canvas.Left="-11" Canvas.Top="1" Width="14" Height="3.6" CornerRadius="1.8" Background="#F2B08F"/>
                   </Canvas>
             </Canvas>
-            <TextBlock Margin="36,18,0,0" HorizontalAlignment="Left" FontSize="25" FontWeight="SemiBold" LineHeight="30" LineStackingStrategy="BlockLineHeight">Switch accounts,<LineBreak/>keep your chats</TextBlock>
+            <TextBlock Margin="36,18,0,0" HorizontalAlignment="Left" FontSize="25" FontWeight="SemiBold" LineHeight="30" LineStackingStrategy="BlockLineHeight">Switch accounts,<LineBreak/>keep coding sessions</TextBlock>
           </Grid>
         <StackPanel Margin="36,0,36,16">
 
