@@ -3,6 +3,7 @@ package main
 import (
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Claude's data folder, where its running copy keeps "SingletonLock".
@@ -61,4 +62,34 @@ func desktopFrom(ps []proc, lock int) []proc {
 		}
 	}
 	return out
+}
+
+// Whether Claude is open, for asking again and again. Listing every program
+// takes a moment, so between full looks (one a minute) it only checks that the
+// process seen last still runs, or that no new one has taken Claude's lock.
+// Only for showing: anything that changes files asks claudeRunning.
+type glance struct {
+	pid    int
+	listed time.Time
+}
+
+func (g *glance) running() bool {
+	if time.Since(g.listed) < time.Minute {
+		if g.pid != 0 && alive(g.pid) {
+			return true
+		}
+		if g.pid == 0 && !alive(lockHolder()) {
+			return false
+		}
+	}
+	ps, err := desktopProcs()
+	*g = glance{}
+	if err != nil {
+		return true
+	}
+	g.listed = time.Now()
+	if len(ps) > 0 {
+		g.pid = ps[0].pid
+	}
+	return len(ps) > 0
 }

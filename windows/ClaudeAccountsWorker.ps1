@@ -5,7 +5,8 @@
   window's process, .NET's memory clean-up paused the window too.)
 
   The window starts one of these and leaves it running, so what it has read
-  stays in memory between jobs. It watches -Inbox for job folders. A job
+  stays in memory between jobs. It sleeps until the window wakes it, then looks
+  in -Inbox for job folders. A job
   folder holds job.ps1 (the work) and arg.xml (its argument), and is ready
   once it holds "ready". The worker appends progress lines to progress.txt
   and finally writes result.xml (the result, or the error).
@@ -71,10 +72,17 @@ function Invoke-WorkerJob([string]$Dir) {
 # while this loop is looking at it. So each folder is taken only once, and a
 # folder that vanishes is skipped: neither may end the worker.
 $taken = @{}
-while ($true) {
-    $parentProc = $null
-    try { $parentProc = [System.Diagnostics.Process]::GetProcessById($Parent) } catch { }
-    if (-not $parentProc -or $parentProc.HasExited) { break }
+$parentProc = $null
+try { $parentProc = [System.Diagnostics.Process]::GetProcessById($Parent) } catch { }
+# Sleeps until there is work or the window has gone, using no processor time.
+$wake = New-Object System.Threading.EventWaitHandle ($false, [System.Threading.EventResetMode]::AutoReset, "Local\ClaudeAccounts-work-$Parent")
+$waits = @($wake); $longest = 5000
+try {
+    $gone = New-Object System.Threading.ManualResetEvent $false
+    $gone.SafeWaitHandle = New-Object Microsoft.Win32.SafeHandles.SafeWaitHandle ($parentProc.Handle, $false)
+    $waits = @($wake, $gone); $longest = 60000
+} catch { }   # then it looks every 5 seconds whether the window is still there
+while ($parentProc -and -not $parentProc.HasExited) {
     $ready = $null
     if (Test-Path -LiteralPath $Inbox) {
         $ready = Get-ChildItem -LiteralPath $Inbox -Directory -ErrorAction SilentlyContinue |
@@ -87,5 +95,5 @@ while ($true) {
         catch { if (Test-Path -LiteralPath $ready.FullName) { throw } }   # a real failure (say, a full disk) still shows
         continue
     }
-    Start-Sleep -Milliseconds 60
+    [void][System.Threading.WaitHandle]::WaitAny([System.Threading.WaitHandle[]]$waits, $longest)
 }

@@ -1,6 +1,11 @@
 package main
 
-import "testing"
+import (
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+)
 
 func TestFindingClaude(t *testing.T) {
 	ps := parseProcs(`    1 /sbin/launchd
@@ -44,5 +49,22 @@ func TestFindingClaude(t *testing.T) {
 	}
 	if lockPid("") != 0 || lockPid("odd") != 0 {
 		t.Error("lock")
+	}
+}
+
+func TestTheWindowSaysWhenItIsSeen(t *testing.T) {
+	s := &server{c: world(t), clients: map[chan event]bool{}, turned: make(chan bool, 1)}
+	h := s.handler("k", "host")
+	for view, want := range map[string]time.Duration{"hidden": 0, "behind": 5 * time.Second, "front": 2 * time.Second} {
+		r := httptest.NewRequest("POST", "/k/view/"+view, nil)
+		r.Host = "host"
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != http.StatusOK || pause(s.view) != want {
+			t.Errorf("%s: code %d, waits %v, want %v", view, w.Code, pause(s.view), want)
+		}
+	}
+	if len(s.turned) != 1 {
+		t.Error("the watcher wasn't told")
 	}
 }

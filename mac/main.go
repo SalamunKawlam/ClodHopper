@@ -77,7 +77,9 @@ type server struct {
 	seen     bool
 	lastGone time.Time
 	busy     int
-	here     string // last known signed-in account
+	here     string    // last known signed-in account
+	view     string    // the page is in "front", "behind" another window, or "hidden"
+	turned   chan bool // told when view changes
 }
 
 func (s *server) send(e event) {
@@ -407,6 +409,16 @@ func (s *server) handler(token, host string) http.Handler {
 		json.NewEncoder(w).Encode(out)
 	}
 	mux.HandleFunc("GET "+base+"/state", func(w http.ResponseWriter, r *http.Request) { reply(w, s.state(), nil) })
+	mux.HandleFunc("POST "+base+"/view/{view}", func(w http.ResponseWriter, r *http.Request) {
+		s.mu.Lock()
+		s.view = r.PathValue("view")
+		s.mu.Unlock()
+		select {
+		case s.turned <- true:
+		default:
+		}
+		reply(w, nil, nil)
+	})
 	mux.HandleFunc("POST "+base+"/do/{op}", func(w http.ResponseWriter, r *http.Request) {
 		var q request
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&q); err != nil {
@@ -452,7 +464,7 @@ func (s *server) handler(token, host string) http.Handler {
 		fl, _ := w.(http.Flusher)
 		fmt.Fprint(w, ": hello\n\n")
 		fl.Flush()
-		beat := time.NewTicker(5 * time.Second)
+		beat := time.NewTicker(30 * time.Second)
 		defer beat.Stop()
 		for {
 			select {
@@ -478,19 +490,47 @@ func (s *server) handler(token, host string) http.Handler {
 	})
 }
 
+// How long to wait before looking at Claude again: short while the window is in
+// front, longer behind another one. 0: not until it can be seen again.
+func pause(view string) time.Duration {
+	switch view {
+	case "hidden":
+		return 0
+	case "behind":
+		return 5 * time.Second
+	}
+	return 2 * time.Second
+}
+
 // Tells the page when Claude opens, closes or signs in to another account.
 func (s *server) watch() {
 	var last string
+	var claude glance
 	for {
 		if s.c.Root != "" {
-			now := fmt.Sprint(claudeRunning(), s.signedIn())
+			now := fmt.Sprint(claude.running(), s.signedIn())
 			if last != "" && now != last {
 				s.send(event{Changed: true})
 			}
 			last = now
 		}
-		time.Sleep(2 * time.Second)
+		s.mu.Lock()
+		wait := pause(s.view)
+		s.mu.Unlock()
+		var next <-chan time.Time
+		if wait > 0 {
+			next = time.After(wait)
+		}
+		select {
+		case <-next:
+		case <-s.turned:
+		}
 	}
+}
+func (s *server) shown() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.seen
 }
 
 // Shows the window and returns once it's closed and nothing is being changed.
@@ -520,10 +560,18 @@ func (s *server) serveWindow(store, url string) {
 	}
 	windowClosed := false
 	for {
+		// Once the window is up, only its closing matters.
+		wait := 500 * time.Millisecond
+		if s.shown() && !windowClosed {
+			wait = time.Minute
+			if browser {
+				wait = 2 * time.Second
+			}
+		}
 		select {
 		case <-closed:
 			windowClosed = true
-		case <-time.After(500 * time.Millisecond):
+		case <-time.After(wait):
 		}
 		s.mu.Lock()
 		seen, clients, busy, gone := s.seen, len(s.clients), s.busy, time.Since(s.lastGone)
@@ -595,7 +643,7 @@ func main() {
 	if t := os.Getenv("CA_TOKEN"); t != "" && runtime.GOOS != "darwin" {
 		token = t
 	}
-	s := &server{c: c, clients: map[chan event]bool{}}
+	s := &server{c: c, clients: map[chan event]bool{}, turned: make(chan bool, 1)}
 	host := ln.Addr().String()
 	go http.Serve(ln, s.handler(token, host))
 	go s.watch()
@@ -605,7 +653,7 @@ func main() {
 
 // For tests: do one thing and print the result as JSON.
 func command(c *Core, args []string) int {
-	s := &server{c: c, clients: map[chan event]bool{}}
+	s := &server{c: c, clients: map[chan event]bool{}, turned: make(chan bool, 1)}
 	var q request
 	if len(args) > 1 {
 		if err := json.Unmarshal([]byte(args[1]), &q); err != nil {

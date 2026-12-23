@@ -29,6 +29,8 @@ func lockHolder() int {
 	return lockPid(target)
 }
 
+func alive(pid int) bool { return pid > 0 && syscall.Kill(pid, 0) == nil }
+
 func desktopProcs() ([]proc, error) {
 	ps, err := allProcs()
 	return desktopFrom(ps, lockHolder()), err

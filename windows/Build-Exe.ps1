@@ -17,7 +17,7 @@ $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (-not (Test-Path -LiteralPath $csc)) { $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe' }
 $sma = [System.Management.Automation.PSObject].Assembly.Location
 $files = 'Claude-Accounts.ps1', 'ClaudeAccountsCore.ps1', 'ClaudeAccountsWorker.ps1', 'ClaudeAccounts.ico', 'fonts\HankenGrotesk-Regular.ttf', 'fonts\HankenGrotesk-SemiBold.ttf', 'fonts\OFL.txt'
-foreach ($f in $files) { if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot $f))) { throw "Missing $f next to this script." } }
+foreach ($f in $files + 'Native.cs') { if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot $f))) { throw "Missing $f next to this script." } }
 
 $source = @'
 using System;
@@ -126,7 +126,7 @@ try {
     $argsList = @('/nologo', '/target:winexe', '/optimize+', '/platform:anycpu',
         ('/out:"{0}"' -f $Out),
         ('/win32icon:"{0}"' -f (Join-Path $PSScriptRoot 'ClaudeAccounts.ico')),
-        ('/r:"{0}"' -f $sma), '/r:System.Windows.Forms.dll', '/r:System.Core.dll') + $res + @("`"$cs`"")
+        ('/r:"{0}"' -f $sma), '/r:System.Windows.Forms.dll', '/r:System.Core.dll') + $res + @("`"$cs`"", ('"{0}"' -f (Join-Path $PSScriptRoot 'Native.cs')))
     $p = Start-Process -FilePath $csc -ArgumentList $argsList -NoNewWindow -Wait -PassThru -RedirectStandardOutput (Join-Path $work 'out.txt')
     if ($p.ExitCode -ne 0) { throw ("Build failed:`n" + (Get-Content (Join-Path $work 'out.txt') -Raw)) }
     "Built $Out ($([int]((Get-Item -LiteralPath $Out).Length / 1KB)) KB)"

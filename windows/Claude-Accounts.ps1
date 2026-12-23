@@ -22,58 +22,7 @@ $ErrorActionPreference = 'Stop'
 try {
     [AppContext]::SetSwitch('Switch.System.Windows.DoNotScaleForDpiChanges', $false)
     if (-not ('ClaudeAccounts.Dpi' -as [type])) {
-        Add-Type -TypeDefinition @"
-using System; using System.Runtime.InteropServices;
-namespace ClaudeAccounts {
-public static class Dpi {
-    [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr value);
-    [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int processId);
-    [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
-}
-// Tells Windows where the top bar's own Maximize button is, so pointing at it
-// still offers Windows 11's snap layouts. Windows then handles the mouse there,
-// so this also reports when the button is pointed at (1), pressed (2) or neither (0).
-public static class MaxButton {
-    delegate IntPtr Proc(IntPtr h, uint m, IntPtr w, IntPtr l, IntPtr id, IntPtr data);
-    [StructLayout(LayoutKind.Sequential)] struct Rect { public int L, T, R, B; }
-    [StructLayout(LayoutKind.Sequential)] struct Pt { public int X, Y; }
-    [StructLayout(LayoutKind.Sequential)] struct Track { public int Size, Flags; public IntPtr Window; public int Time; }
-    [DllImport("comctl32.dll")] static extern bool SetWindowSubclass(IntPtr h, Proc p, IntPtr id, IntPtr data);
-    [DllImport("comctl32.dll")] static extern IntPtr DefSubclassProc(IntPtr h, uint m, IntPtr w, IntPtr l);
-    [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h, out Rect r);
-    [DllImport("user32.dll")] static extern bool ScreenToClient(IntPtr h, ref Pt p);
-    [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
-    [DllImport("user32.dll")] static extern bool TrackMouseEvent(ref Track t);
-    [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
-    static Proc keep; static Action<int> tell; static int state;
-    [DllImport("user32.dll")] static extern int GetSystemMetricsForDpi(int what, uint dpi);
-    // How far a maximized window reaches beyond the screen on each side.
-    public static double Overhang() { try { uint d = (uint)Math.Round(96 * Scale); return (GetSystemMetricsForDpi(32, d) + GetSystemMetricsForDpi(92, d)) / Scale; } catch (EntryPointNotFoundException) { return 8; } }
-    public static double FromRight, Width, Height, Inset, Scale = 1;   // where it is, in the window's units
-    public static void Attach(IntPtr window, Action<int> changed) { tell = changed; keep = Hook; SetWindowSubclass(window, keep, (IntPtr)1, IntPtr.Zero); }
-    static void Set(int s) { if (s != state) { state = s; tell(s); } }
-    static IntPtr Hook(IntPtr h, uint m, IntPtr w, IntPtr l, IntPtr id, IntPtr data) {
-        bool on = (long)w == 9;
-        if (m == 0x84) {                                      // what is under the mouse?
-            long v = (long)l; Pt p; p.X = (short)(v & 0xFFFF); p.Y = (short)((v >> 16) & 0xFFFF);
-            l = (IntPtr)unchecked((int)v);                    // WPF can fail on positions left of or above the main screen
-            Rect r; ScreenToClient(h, ref p); GetClientRect(h, out r);
-            double x = (r.R - p.X) / Scale - Inset - FromRight, y = p.Y / Scale - Inset;
-            if (x > 0 && x <= Width && y >= 0 && y < Height) return (IntPtr)9;
-        } else if (m == 0xA0) {                               // moving over the bar
-            if (on) { if (state == 0) { Track t; t.Size = Marshal.SizeOf(typeof(Track)); t.Flags = 0x12; t.Window = h; t.Time = 0; TrackMouseEvent(ref t); Set(1); } } else Set(0);
-        } else if (m == 0x2A2 || m == 0x200) Set(0);          // left it
-        else if (on && (m == 0xA1 || m == 0xA3)) { Set(2); return IntPtr.Zero; }
-        else if (on && m == 0xA2) {
-            bool go = state == 2; Set(1);
-            if (go) SendMessage(h, 0x112, (IntPtr)(IsZoomed(h) ? 0xF120 : 0xF030), IntPtr.Zero);
-            return IntPtr.Zero;
-        }
-        return DefSubclassProc(h, m, w, l);
-    }
-}
-}
-"@
+        Add-Type -Path "$PSScriptRoot\Native.cs"
     }
     [void][ClaudeAccounts.Dpi]::SetProcessDpiAwarenessContext([IntPtr](-4))   # per monitor, v2
 } catch { }
@@ -1521,6 +1470,7 @@ $script:Names = Read-AccountNames
 $script:Job = $null
 $script:LastSignedIn = '?'
 $script:LastRunning = $null
+$script:ConfigChanged = $null
 $script:SyncRows = @()
 $script:CopyRows = @()
 $script:CopyFrom = $null
@@ -1571,6 +1521,7 @@ function Update-Frame {
 Update-Theme
 # The top bar is part of the page: Windows' own one is switched off, but dragging,
 # double-clicking, snapping and the right-click menu work the same.
+$script:Notice = 'ClaudeAccounts.Notice' -as [type]
 $script:MaxButton = 'ClaudeAccounts.MaxButton' -as [type]   # missing where Windows forbids compiling; all else still works
 $script:Win.Add_SourceInitialized({
     Update-Frame
@@ -1580,6 +1531,9 @@ $script:Win.Add_SourceInitialized({
         $m::FromRight = 46; $m::Width = 46; $m::Height = 48
         $m::Scale = [System.Windows.PresentationSource]::FromVisual($script:Win).CompositionTarget.TransformToDevice.M11
         $m::Attach($h, [Action[int]]{ param($state) $ui.BarMax.Tag = [string]$state })
+    }
+    if ($script:Notice) {
+        $script:Notice::Attach($h, $script:ShowSignal, [Action[int]]{ param($what) try { if ($what -eq 2) { Show-Again } else { Update-Theme } } catch { } })
     }
     $chrome = New-Object System.Windows.Shell.WindowChrome
     $chrome.CaptionHeight = 42; $chrome.ResizeBorderThickness = 6; $chrome.CornerRadius = 0; $chrome.UseAeroCaptionButtons = $false
@@ -1668,29 +1622,54 @@ function Start-SlideIn($El, [double]$X, [double]$Y) {
 
 # The cover: chats fly from one account to the other and back while the burst
 # turns a little. Then everything rests, so nothing moves while you read.
-$script:CoverUntil = [DateTime]::MinValue
+# It eases to a stop when you go to another window, and carries on when you return.
+function Test-InFront { return $script:Win.IsActive }
+$script:CoverOn = $false       # playing, or stopped halfway
+$script:CoverWaits = $false    # asked for while another window was in front
+$script:CoverSpeed = 1.0
+$script:CoverTurn = $null
 function Start-Cover {
-    if (-not $script:Motion -or $script:Closed -or (Get-Date) -lt $script:CoverUntil) { return }
-    $script:CoverUntil = (Get-Date).AddSeconds(12)
+    if (-not $script:Motion -or $script:Closed -or $script:CoverOn) { return }
+    if (-not (Test-InFront)) { $script:CoverWaits = $true; return }
+    $script:CoverOn = $true; $script:CoverWaits = $false; $script:CoverSpeed = 1.0
     $turn = New-Object System.Windows.Media.Animation.DoubleAnimation
     $turn.By = 80
     $turn.Duration = New-Object System.Windows.Duration ([TimeSpan]::FromSeconds(12))
     $turn.EasingFunction = New-Object System.Windows.Media.Animation.SineEase -Property @{ EasingMode = 'EaseInOut' }
-    $ui.SunTurn.BeginAnimation([System.Windows.Media.RotateTransform]::AngleProperty, $turn)
-    $ui.Cover.Resources['CoverPlay'].Begin($ui.Cover)
+    $script:CoverTurn = $turn.CreateClock()
+    $ui.SunTurn.ApplyAnimationClock([System.Windows.Media.RotateTransform]::AngleProperty, $script:CoverTurn)
+    $ui.Cover.Resources['CoverPlay'].Begin($ui.Cover, $true)
+}
+# Speeds the cover up or slows it down a step, 30 times a second, for half a second.
+$script:CoverPace = New-Object System.Windows.Threading.DispatcherTimer ([System.Windows.Threading.DispatcherPriority]::Render)
+$script:CoverPace.Interval = [TimeSpan]::FromMilliseconds(33)
+$script:CoverPace.Add_Tick({
+    $go = Test-InFront
+    if ($script:CoverOn) {
+        $play = $ui.Cover.Resources['CoverPlay']; $turn = $script:CoverTurn.Controller
+        if ($go -and $script:CoverSpeed -le 0) { $play.Resume($ui.Cover); $turn.Resume() }
+        $script:CoverSpeed = [Math]::Max(0.0, [Math]::Min(1.0, $script:CoverSpeed + $(if ($go) { 0.07 } else { -0.07 })))   # "0.0": with 0, PowerShell rounds
+        if ($script:CoverSpeed -gt 0) { $play.SetSpeedRatio($ui.Cover, $script:CoverSpeed); $turn.SpeedRatio = $script:CoverSpeed }
+        else { $play.Pause($ui.Cover); $turn.Pause() }
+    }
+    if (-not $script:CoverOn -or $script:CoverSpeed -eq [int]$go) { $script:CoverPace.Stop() }
+})
+function Update-CoverPace {
+    if ($script:CoverWaits -and (Test-InFront)) { Start-Cover }
+    if ($script:CoverTurn -and $script:CoverOn -and $script:CoverSpeed -ne [int](Test-InFront)) { $script:CoverPace.Start() }
 }
 # When the window opens the burst rises first. Until then it waits below.
 if ($script:Motion) {
     $ui.SunMove.Y = 100; $ui.LeftMove.Y = 90; $ui.RightMove.Y = 90; $ui.BubbleA.Opacity = 0
-    $script:CoverUntil = [DateTime]::MaxValue
-    $ui.Cover.Resources['CoverRise'].Add_Completed({ $script:CoverUntil = [DateTime]::MinValue; Start-Cover })
+    $script:CoverOn = $true
+    $ui.Cover.Resources['CoverPlay'].Add_Completed({ $script:CoverOn = $false })
+    $ui.Cover.Resources['CoverRise'].Add_Completed({ $script:CoverOn = $false; Start-Cover })
     $script:Win.Add_ContentRendered({
         $ui.Cover.Resources['CoverRise'].Begin($ui.Cover)
         $ui.SunMove.Y = 0; $ui.LeftMove.Y = 0; $ui.RightMove.Y = 0; $ui.BubbleA.Opacity = 1
     })
-    $ui.Cover.Add_MouseEnter({ Start-Cover })
+    $ui.Cover.Add_MouseEnter({ if (Test-InFront) { Start-Cover } })
 }
-
 # ---------------------------------------------------------------------------
 # Dialogs (in the window, like Windows 11's own)
 # ---------------------------------------------------------------------------
@@ -1801,6 +1780,7 @@ function Show-Page([string]$Name) {
 $script:WorkerPath = Join-Path $PSScriptRoot 'ClaudeAccountsWorker.ps1'
 $script:Inbox = Join-Path $env:TEMP ('ClaudeAccounts\' + $PID)
 $script:WorkerProc = $null
+$script:WorkSignal = New-Object System.Threading.EventWaitHandle ($false, [System.Threading.EventResetMode]::AutoReset, "Local\ClaudeAccounts-work-$PID")   # wakes the worker
 
 function Set-Busy([string]$Title, [string]$Text) {
     $ui.BusyTitle.Text = $Title
@@ -1846,6 +1826,7 @@ function Start-Work([string]$Title, [scriptblock]$Work, $Arg, [scriptblock]$Done
         [System.IO.File]::WriteAllText((Join-Path $dir 'job.ps1'), $Work.ToString(), (New-Object System.Text.UTF8Encoding $false))
         if ($null -ne $Arg) { $Arg | Export-Clixml -LiteralPath (Join-Path $dir 'arg.xml') -Depth 12 }
         [System.IO.File]::WriteAllText((Join-Path $dir 'ready'), '')
+        [void]$script:WorkSignal.Set()
     } catch {
         # Couldn't even start (say, the disk is full): don't leave the overlay up.
         Clear-Busy
@@ -1853,6 +1834,7 @@ function Start-Work([string]$Title, [scriptblock]$Work, $Arg, [scriptblock]$Done
         return
     }
     $script:Job = @{ Proc = $proc; Dir = $dir; Seen = 0; Done = $Done; Quiet = [bool]$Quiet }
+    Update-Pace
 }
 
 # The worker process: started once and kept running (it ends with the window).
@@ -2320,7 +2302,10 @@ function Set-AllTicked($Rows, $List) {
 function Update-ClaudeState([switch]$Force) {
     $running = Test-ClaudeDesktopRunning
     $signedIn = $script:LastSignedIn
-    try { $signedIn = Get-SignedInAccountId } catch { }
+    try {
+        $changed = [System.IO.File]::GetLastWriteTimeUtc((Join-Path $script:AppDir 'config.json'))
+        if ($Force -or $changed -ne $script:ConfigChanged) { $signedIn = Get-SignedInAccountId; $script:ConfigChanged = $changed }
+    } catch { }
     if ($running -or ($script:OpeningUntil -and (Get-Date) -gt $script:OpeningUntil)) {
         if ($script:OpeningUntil) { $Force = $true }
         $script:OpeningUntil = $null
@@ -2348,6 +2333,7 @@ function Update-ClaudeState([switch]$Force) {
 function Set-Opening {
     $script:OpeningUntil = (Get-Date).AddSeconds(20)
     Update-ClaudeState -Force
+    Update-Pace
 }
 
 # Waits up to $Seconds for Claude to close. The window keeps running (and
@@ -2858,34 +2844,56 @@ $script:Win.Dispatcher.Add_UnhandledException({
     })
 })
 
-# Coming back to the window after a while: check the chats again, quietly.
-$script:Win.Add_Activated({
-    if ($script:State -and -not $script:Job -and -not $script:DlgFrame -and -not $script:BusyOn -and $ui.HomePage.Visibility -eq 'Visible' -and
-        ((Get-Date) - $script:LastCheck).TotalMinutes -ge 5) { Invoke-Refresh -Quiet }
-})
-
-$script:Tick = 0
+# Looks whether Windows went dark or light, and what Claude is doing.
+$script:NextLook = [DateTime]::MinValue
+function Update-Look {
+    $script:NextLook = (Get-Date).AddMilliseconds(1900)
+    Update-Theme
+    if ((Test-Working) -or $script:DlgFrame) { return }
+    $before = $script:LastSignedIn
+    Update-ClaudeState
+    # Someone just signed in: read that account's chats too.
+    if ($script:State -and $script:LastSignedIn -and $before -ne $script:LastSignedIn) { Invoke-Refresh -Quiet }
+}
+# Opened a second time: come to the front instead.
+function Show-Again {
+    if ($script:Win.WindowState -eq 'Minimized') { $script:Win.WindowState = 'Normal' }
+    [void]$script:Win.Activate()
+}
 $timer = New-Object System.Windows.Threading.DispatcherTimer
-$timer.Interval = [TimeSpan]::FromMilliseconds(250)
 $timer.Add_Tick({
     try {
         Update-Job
-        $script:Tick++
-        if ($script:Tick % 4 -eq 0 -and $script:ShowSignal -and $script:ShowSignal.WaitOne(0)) {
-            # Opened a second time: come to the front instead.
-            if ($script:Win.WindowState -eq 'Minimized') { $script:Win.WindowState = 'Normal' }
-            [void]$script:Win.Activate()
-        }
-        if ($script:Tick % 4 -eq 0) { Update-Theme }   # Windows went dark or light
-        if ($script:Tick % 8 -eq 0 -and -not (Test-Working) -and -not $script:DlgFrame) {
-            $before = $script:LastSignedIn
-            Update-ClaudeState
-            # Someone just signed in: read that account's chats too.
-            if ($script:State -and $script:LastSignedIn -and $before -ne $script:LastSignedIn) { Invoke-Refresh -Quiet }
-        }
+        if (-not $script:Notice -and $script:ShowSignal -and $script:ShowSignal.WaitOne(0)) { Show-Again }
+        if ((Get-Date) -ge $script:NextLook) { Update-Look }
     } catch { }
+    Update-Pace
 })
-
+# How often the timer runs: quickly while work is going on, slowly while you use
+# another window, and not at all while this one is minimized.
+$script:Live = $false
+function Update-Pace {
+    if (-not $script:Live) { return }
+    $ms = $(if ($script:Job) { 250 }
+        elseif (-not $script:Notice) { 1000 }
+        elseif ((Test-InFront) -or $script:OpeningUntil) { 2000 }
+        elseif ($script:Win.WindowState -eq 'Minimized') { 0 }
+        else { 5000 })
+    if (-not $ms) { $timer.Stop(); return }
+    if ($timer.Interval.TotalMilliseconds -ne $ms) { $timer.Interval = [TimeSpan]::FromMilliseconds($ms) }
+    $timer.Start()
+}
+$script:Win.Add_Activated({
+    Update-CoverPace
+    if (-not $script:Live) { return }
+    if ((Get-Date) -ge $script:NextLook) { try { Update-Look } catch { } }
+    # Back after a while: check the chats again, quietly.
+    if ($script:State -and -not $script:Job -and -not $script:DlgFrame -and -not $script:BusyOn -and $ui.HomePage.Visibility -eq 'Visible' -and
+        ((Get-Date) - $script:LastCheck).TotalMinutes -ge 5) { Invoke-Refresh -Quiet }
+    Update-Pace
+})
+$script:Win.Add_Deactivated({ Update-CoverPace; Update-Pace })
+$script:Win.Add_StateChanged({ Update-Pace })
 # ---------------------------------------------------------------------------
 # Start
 # ---------------------------------------------------------------------------
@@ -2985,10 +2993,11 @@ if ($RenderTo) {
     return
 }
 
-$timer.Start()
+$script:Live = $true
 Invoke-Refresh -Quiet
+Update-Pace
 [void]$script:Win.ShowDialog()
-$timer.Stop()
+$script:Live = $false; $timer.Stop()
 # Only a quiet check (which changes nothing) can still be running here: the
 # window won't close during anything else.
 Stop-Worker

@@ -99,7 +99,10 @@ function Get-ClaudeProcesses {
 }
 
 function Test-ClaudeDesktopRunning {
-    return ((Get-ClaudeProcesses).Desktop.Count -gt 0)
+    # One of its processes was seen before and still runs: no need to list them all.
+    if ($script:SeenClaude) { try { if (-not $script:SeenClaude.HasExited) { return $true } } catch { } }
+    $script:SeenClaude = (Get-ClaudeProcesses).Desktop | Select-Object -First 1
+    return ($null -ne $script:SeenClaude)
 }
 
 # Asks Claude Desktop's windows to close. It may stay running in the tray.
@@ -225,8 +228,8 @@ function Initialize-SyncCore([string]$Root) {
     $script:SettingsPath = Join-Path $env:LOCALAPPDATA 'ClaudeAccountSwitcher\settings.json'
     $script:ThreadCacheDir = Join-Path $env:LOCALAPPDATA 'ClaudeAccountSwitcher\thread-cache'
     $script:skippedMissing = 0
+    $script:transcriptPaths = $null      # listed when first needed: with many chats it takes a while
     Repair-SavedLogins
-    Update-TranscriptIndex
 }
 
 function Update-TranscriptIndex {
@@ -916,6 +919,7 @@ function Clear-ThreadCache([string]$Path) {
 # The links of one conversation file. Conversation files only grow at the
 # end, so a cache on disk is reused and only new lines are read.
 function Get-TranscriptLinks([string]$Cli) {
+    if ($null -eq $script:transcriptPaths) { Update-TranscriptIndex }
     if (-not $script:transcriptPaths.ContainsKey($Cli)) { return $null }
     $path = $script:transcriptPaths[$Cli]
     $fi = Get-Item -LiteralPath $path -ErrorAction SilentlyContinue
@@ -1230,6 +1234,7 @@ function Group-SessionCards($Accounts) {
 # -> 'restore', or 'delete' to delete it everywhere) says so; the other
 # accounts still get it.
 function Build-Plan($FromAccounts, $ToAccounts, [hashtable]$Decided) {
+    if ($null -eq $script:transcriptPaths) { Update-TranscriptIndex }
     $entries = New-Object System.Collections.Generic.List[object]
     $involved = @{}
     foreach ($a in $FromAccounts) { $involved[$a.Name] = $a }
@@ -1357,6 +1362,7 @@ function Build-Plan($FromAccounts, $ToAccounts, [hashtable]$Decided) {
 # Status per account: ok, behind, missing, split (will be joined), stuck
 # (split but can't be joined), gone (conversation file deleted).
 function Get-ChatOverview($Accounts) {
+    if ($null -eq $script:transcriptPaths) { Update-TranscriptIndex }
     $rows = New-Object System.Collections.Generic.List[object]
     $groups = Group-SessionCards $Accounts
     foreach ($key in $groups.Keys) {

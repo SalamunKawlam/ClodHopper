@@ -15,6 +15,18 @@ import (
 func fake() string { return filepath.Join(os.Getenv("CA_STORE"), "fake-claude-running") }
 
 func claudeRunning() bool { return exists(fake()) }
+
+var listings int // how often the "programs" were listed
+
+func desktopProcs() ([]proc, error) {
+	listings++
+	if claudeRunning() {
+		return []proc{{pid: 1}}, nil
+	}
+	return nil, nil
+}
+func alive(pid int) bool { return pid > 0 && claudeRunning() }
+func lockHolder() int    { return 1 }
 func closeClaude() bool {
 	note("close")
 	os.Remove(fake())

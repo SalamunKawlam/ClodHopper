@@ -274,13 +274,18 @@ const save = (changes) => run('settings', { Mode: st.settings.SwitchSync, Sync: 
 // The burst rises when the window opens. Then, and after something was done,
 // chats fly from one account to the other and back; after that it all rests.
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
-let coverUntil = 0, sunAt = 0;
+// It eases to a stop when you go to another window, and carries on when you return.
+let coverOn = [], coverWaits = false, coverRise = 0, coverSpeed = 1, coverRamp = 0, sunAt = 0;
+const view = () => document.hidden ? 'hidden' : document.hasFocus() ? 'front' : 'behind';
 function cover(rise) {
-  if (calm.matches || Date.now() < coverUntil || !document.body.animate) return;
+  if (calm.matches || coverOn.length || !document.body.animate) return;
+  if (!rise && view() !== 'front') { coverWaits = true; return; }
+  coverWaits = false; coverSpeed = 1;
   const wait = rise ? 2200 : 0, mid = 'cubic-bezier(.45,0,.55,1)', up = 'cubic-bezier(.2,.7,.5,1)', down = 'cubic-bezier(.5,0,.8,.3)';
-  coverUntil = Date.now() + wait + 12000;
+  coverRise = performance.now() + wait;
   // Each step: seconds, value, easing on the way to the next one.
-  const go = (id, make, steps, secs, delay = wait) => $(id).animate(steps.map(([at, v, easing = mid]) => ({ offset: at / secs, easing, ...make(v) })), { duration: secs * 1000, delay, fill: 'backwards' });
+  const add = (a) => { coverOn.push(a); return a; };
+  const go = (id, make, steps, secs, delay = wait) => add($(id).animate(steps.map(([at, v, easing = mid]) => ({ offset: at / secs, easing, ...make(v) })), { duration: secs * 1000, delay, fill: 'backwards' }));
   const x = (v) => ({ transform: `translateX(${v}px)` }), y = (v) => ({ transform: `translateY(${v}px)` }), size = (v) => ({ transform: `scale(${v})` });
   if (rise) {
     go('sunUp', y, [[0, 100, up], [1.8, 0]], 1.8, 0);
@@ -301,8 +306,37 @@ function cover(rise) {
   $('cardL').style.transformOrigin = $('cardR').style.transformOrigin = '27px 80px';
   go('cardR', size, [[0, 1], [3.3, 1], [3.65, 1.06], [4.2, 1], [12, 1]], 12).effect.updateTiming({ fill: 'none' });
   go('cardL', size, [[0, 1], [8.3, 1], [8.65, 1.06], [9.2, 1], [12, 1]], 12).effect.updateTiming({ fill: 'none' });
+  Promise.all(coverOn.map((a) => a.finished)).then(() => { coverOn = []; });
 }
-$('cover').onmouseenter = () => cover();
+$('cover').onmouseenter = () => { if (view() === 'front') cover(); };
+// Speeds the cover up or slows it down, over half a second.
+function pace() {
+  if (coverWaits && view() === 'front') cover();
+  if (!coverOn.length) return;
+  const left = coverRise - performance.now();
+  if (left > 0) { setTimeout(pace, left + 20); return; }  // the burst finishes rising first
+  const moving = () => coverOn.filter((a) => a.playState !== 'finished');
+  if (document.hidden) { cancelAnimationFrame(coverRamp); coverRamp = coverSpeed = 0; for (const a of moving()) a.pause(); return; }
+  if (coverRamp || coverSpeed === (view() === 'front' ? 1 : 0)) return;
+  let at = performance.now();
+  if (!coverSpeed) for (const a of moving()) { a.playbackRate = .01; a.play(); }
+  const step = () => {
+    const now = performance.now(), end = view() === 'front' ? 1 : 0;
+    coverSpeed = Math.max(0, Math.min(1, coverSpeed + (end ? 1 : -1) * (now - at) / 500)); at = now;
+    for (const a of moving()) if (coverSpeed) a.playbackRate = coverSpeed; else a.pause();
+    coverRamp = coverSpeed === end ? 0 : requestAnimationFrame(step);
+  };
+  coverRamp = requestAnimationFrame(step);
+}
+// The app looks at Claude less often, or not at all, while you use another window.
+let lastView = '';
+function turned() {
+  pace();
+  const v = view(); if (v === lastView) return; lastView = v;
+  fetch('view/' + v, { method: 'POST' }).catch(() => {});
+}
+for (const e of ['focus', 'blur', 'pageshow']) addEventListener(e, turned);
+document.addEventListener('visibilitychange', turned);
 
 // ---- Dialogs ----
 function ask({ title, text = '', yes = 'OK', no = 'Cancel', danger = false, input = null, sync = null, note = '' }) {
@@ -665,6 +699,7 @@ addEventListener('focus', () => { if (data && !busyOn && !document.querySelector
 (async () => {
   await load();
   cover(true);
+  turned();
   if (!st.found) { document.querySelectorAll('h2,.card,.tip').forEach((e) => e.remove()); $('claudeBtn').remove(); info("Claude hasn't been opened on this Mac yet. Open it once, then open ClodHopper again.", true); return; }
   check(true);
 })();

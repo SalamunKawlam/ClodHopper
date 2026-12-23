@@ -27,7 +27,7 @@ New-Item -ItemType Directory "$W\local\ClaudeAccountSwitcher" | Out-Null; [IO.Fi
 $i | ConvertTo-Json | Set-Content "$W\ids.json"
 foreach ($f in 'ClaudeAccountsCore.ps1','Claude-Accounts.ps1','ClaudeAccountsWorker.ps1') {
   $src = Get-Content "$(Split-Path $PSScriptRoot)\$f" -Raw
-  $src = $src.Replace('return ((Get-ClaudeProcesses).Desktop.Count -gt 0)', 'return [bool]$env:FAKE_CLAUDE_RUNNING')
+  $src = $src.Replace('function Test-ClaudeDesktopRunning {', 'function Test-ClaudeDesktopRunning { return [bool]$env:FAKE_CLAUDE_RUNNING')
   $src = $src.Replace('function Request-ClaudeClose {', 'function Request-ClaudeClose { Add-Content "$env:USERPROFILE\claude-actions.txt" close; return')
   $src = $src.Replace('function Stop-ClaudeDesktop {', 'function Stop-ClaudeDesktop { Add-Content "$env:USERPROFILE\claude-actions.txt" forcequit; return')
   $src = $src.Replace('function Start-ClaudeDesktop {', 'function Start-ClaudeDesktop { Add-Content "$env:USERPROFILE\claude-actions.txt" start; return')
@@ -35,6 +35,7 @@ foreach ($f in 'ClaudeAccountsCore.ps1','Claude-Accounts.ps1','ClaudeAccountsWor
     "function Show-Message([string]`$Text, [string]`$Icon = 'Information', [string]`$Buttons = 'OK') {`n    Add-Content `"`$env:USERPROFILE\dialogs.txt`" (`"[`$Buttons] `" + `$Text.Replace([string][char]10,' ')); if (`$env:DLG_NO -and `$Text -like `"*`$env:DLG_NO*`") { return 'Cancel' }; if (`$Buttons -eq 'YesNo') { return 'Yes' }; return 'OK'")
   [IO.File]::WriteAllText("$W\$f", $src, (New-Object Text.UTF8Encoding $true))
 }
+Copy-Item "$(Split-Path $PSScriptRoot)\Native.cs" $W
 $all = (Get-Content "$W\ClaudeAccountsCore.ps1","$W\Claude-Accounts.ps1" -Raw) -join ''
 foreach ($p in 'Request-ClaudeClose { Add-Content','Stop-ClaudeDesktop { Add-Content','Start-ClaudeDesktop { Add-Content','return [bool]$env:FAKE_CLAUDE_RUNNING') { if (-not $all.Contains($p)) { throw "stub missing: $p" } }
 "world ready, transcript lines: $((Get-Content "$proj\$cli1.jsonl").Count)"
