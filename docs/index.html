@@ -145,8 +145,8 @@ code{font:.88em/1.5 "Cascadia Mono",ui-monospace,Menlo,Consolas,monospace;overfl
 
 /* When the computer blocks it: two cards whose parts line up. The hero's hills, in greys. */
 .lets{display:grid;grid-template-columns:1fr 1fr;column-gap:20px;margin-top:clamp(40px,5vw,64px)}
-.let{--near:var(--bg);--far:#e2e2e5;--win:#2e2e32;--pane:#fff;--side:#ebebee;--box:#f7f7f8;--edge:#dfdfe3;--type:#1d1d1f;--faint:#85858d;--dot:#bdbdc4;--pick:#1d1d1f;--on:#fff;display:grid;grid-row:span 3;grid-template-rows:subgrid;overflow:hidden;border-radius:20px;background:var(--near);color:var(--dim)}
-[data-theme=dark] .let{--near:#37373b;--far:#47474c;--win:#19191b;--pane:#222225;--side:#2c2c30;--box:#29292d;--edge:#3c3c41;--type:#f2f2f4;--faint:#96969e;--dot:#5d5d65;--pick:#f2f2f4;--on:#1d1d1f;color:#b9b9c0}
+.let{--near:var(--bg);--far:#e2e2e5;--win:#2e2e32;display:grid;grid-row:span 3;grid-template-rows:subgrid;overflow:hidden;border-radius:20px;background:var(--near);color:var(--dim)}
+[data-theme=dark] .let{--near:#37373b;--far:#47474c;--win:#19191b;color:#b9b9c0}
 .let>svg{width:100%;height:auto}
 .let>div{padding:14px 36px 30px}
 .let h3{display:flex;align-items:center;gap:12px;font-size:1.65rem;font-weight:700;letter-spacing:-.03em;color:var(--text)}
@@ -400,19 +400,14 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
       <div class="let" data-appear>
         <svg viewBox="0 0 570 300" aria-hidden="true">
           <use href="#far" transform="matrix(-1 0 0 1 570 0)"/>
-          <g fill="var(--type)" font-size="13">
-            <rect class="lift" x="45" y="30" width="480" height="290" rx="12" fill="var(--pane)"/>
-            <path d="M207 320H57a12 12 0 0 1-12-12V42a12 12 0 0 1 12-12h150z" fill="var(--side)"/>
-            <g fill="var(--dot)"><circle cx="67" cy="52" r="5"/><circle cx="84" cy="52" r="5"/><circle cx="101" cy="52" r="5"/></g>
-            <g fill="var(--edge)"><rect x="63" y="81" width="16" height="16" rx="4.500"/><rect x="88" y="85" width="72" height="8" rx="4"/><rect x="63" y="110" width="16" height="16" rx="4.500"/><rect x="88" y="114" width="54" height="8" rx="4"/><rect x="63" y="182" width="16" height="16" rx="4.500"/><rect x="88" y="186" width="80" height="8" rx="4"/><rect x="63" y="211" width="16" height="16" rx="4.500"/><rect x="88" y="215" width="60" height="8" rx="4"/></g>
-            <rect x="54" y="137" width="144" height="34" rx="8" fill="var(--pick)"/><text x="126" y="158.500" text-anchor="middle" font-weight="600" fill="var(--on)">Privacy &amp; Security</text>
-            <text x="231" y="101" font-size="18" font-weight="700" letter-spacing="-.2">Security</text>
-            <rect x="231" y="118" width="270" height="76" rx="12" fill="var(--box)" stroke="var(--edge)"/>
-            <text x="249" y="153" font-size="15" font-weight="650">ClodHopper</text><text x="249" y="172" fill="var(--faint)">was blocked</text>
-            <rect x="373" y="137" width="110" height="38" rx="8" fill="var(--pick)"/><text x="428" y="160.500" text-anchor="middle" font-size="14" font-weight="650" fill="var(--on)">Open Anyway</text>
+          <g fill="#fff" font-size="12">
+            <rect class="lift" x="65" y="30" width="440" height="290" rx="14" fill="var(--win)"/>
+            <g opacity=".3"><circle cx="89" cy="50" r="5"/><circle cx="105" cy="50" r="5"/><circle cx="121" cy="50" r="5"/></g>
+            <g data-m="before" opacity="0"><text x="84" y="91" font-size="24" font-weight="500" letter-spacing="-.3">&ldquo;ClodHopper&rdquo; Not Opened</text><text x="85" y="117">Apple could not verify &ldquo;ClodHopper&rdquo; is free of malware that may</text><text x="85" y="134">harm your Mac or compromise your privacy.</text><rect x="276" y="205" width="80" height="34" rx="9"/><text x="316" y="226.500" class="key">Done</text><rect x="366" y="205" width="117" height="34" rx="9" opacity=".18"/><text x="424.500" y="226.500" text-anchor="middle" font-weight="600">Move to Trash</text></g>
+            <g data-m="after"><text x="84" y="91" font-size="24" font-weight="500" letter-spacing="-.3">Privacy &amp; Security</text><text x="85" y="117">&ldquo;ClodHopper&rdquo; was blocked to protect your Mac.</text><rect x="367" y="205" width="116" height="34" rx="9"/><text x="425" y="226.500" class="key">Open Anyway</text></g>
           </g>
           <use href="#near" transform="matrix(-1 0 0 1 570 0)"/>
-          <g data-m="hand" data-from="translate(180px,162px)" style="transform:translate(473px,167px)"><circle class="tap" r="22" stroke="var(--type)"/><use href="#hand"/></g>
+          <g data-m="hand" data-from="translate(338px,232px)" style="transform:translate(471px,232px)"><circle class="tap" r="22" stroke="#fff"/><use href="#hand"/></g>
         </svg>
         <div>
           <h3><svg class="os" aria-hidden="true"><use href="#apple"/></svg>Mac</h3>
@@ -506,10 +501,10 @@ if (!calm && document.body.animate) {
     go(h, (v) => ({ transform: v }), [[0, last], [.8, last], [2, first], [3, first], [4.2, last], [8, last]], 8);
     go(h.querySelector('.tap'), ([o, s]) => ({ opacity: o, transform: `scale(${s})` }), [[0, [0, .3], 'steps(1)'], [2.2, [.8, .3], 'ease-out'], [2.9, [0, 1], 'steps(1)'], [4.4, [.8, .3], 'ease-out'], [5.1, [0, 1]], [8, [0, 1]]], 8);
   }
-  // Windows shows its second button only after More info is clicked.
-  const seen = (v) => ({ opacity: v }), part = (n) => document.querySelector(`[data-m=${n}]`);
-  go(part('before'), seen, [[0, 1, 'steps(1)'], [2.3, 1], [2.5, 0, 'steps(1)'], [7.7, 0], [8, 1]], 8);
-  go(part('after'), seen, [[0, 0, 'steps(1)'], [2.3, 0], [2.5, 1, 'steps(1)'], [7.7, 1], [8, 0]], 8);
+  // Both windows change after the first click.
+  const seen = (v) => ({ opacity: v }), each = (n, steps) => { for (const el of document.querySelectorAll(`[data-m=${n}]`)) go(el, seen, steps, 8); };
+  each('before', [[0, 1, 'steps(1)'], [2.3, 1], [2.5, 0, 'steps(1)'], [7.7, 0], [8, 1]]);
+  each('after', [[0, 0, 'steps(1)'], [2.3, 0], [2.5, 1, 'steps(1)'], [7.7, 1], [8, 0]]);
   const watch = new IntersectionObserver((seen) => { for (const s of seen) for (const a of running.get(s.target)) if (a.playState !== 'finished') s.isIntersecting ? a.play() : a.pause(); });
   for (const box of running.keys()) watch.observe(box);
   // The ribbons draw themselves once, when they come into view.
