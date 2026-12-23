@@ -1,12 +1,18 @@
-<img src="assets/logo.png" width="96" alt="ClodHopper logo">
-
-# ClodHopper
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-wide-dark.svg">
+    <img src="assets/logo-wide.svg" height="56" alt="ClodHopper">
+  </picture>
+</h1>
 
 Switch Claude accounts, keep coding sessions.
 
 ClodHopper is a small app for people who use Claude Desktop with more than one account. It switches accounts without signing out, and it makes the chats in Claude's **Code** tab show up in every account on your computer.
 
-<img src="assets/screenshot.png" width="560" alt="The ClodHopper window">
+<p>
+  <img src="assets/screenshot-light.png" width="49%" alt="The ClodHopper window in light mode">
+  <img src="assets/screenshot-dark.png" width="49%" alt="The ClodHopper window in dark mode">
+</p>
 
 > Unofficial. Not made, supported or endorsed by Anthropic. It relies on how Claude Desktop stores its files, so an update to Claude can break it.
 
@@ -43,8 +49,8 @@ Open Claude Desktop and sign in at least once before you start.
 | `windows/` | The Windows app (PowerShell and WPF), its build script and its tests |
 | `mac/` | The Mac app (Go) and its build script |
 | `terminal/` | The older text-only version for Windows: syncs chats, doesn't switch accounts |
-| `assets/` | The logo and the script that draws it |
-| `docs/` | The website, ready for GitHub Pages |
+| `assets/` | The logo, the script that draws it, and the screenshots |
+| `docs/` | The website. On Cloudflare Pages: no build command, output directory `docs` |
 | `dist/` | Finished builds. Not stored in the repository |
 
 ## Build it yourself
