@@ -74,7 +74,7 @@ class Sheet : Form {
     readonly Dictionary<string, GraphicsPath> shapes = new Dictionary<string, GraphicsPath>();
     readonly Dictionary<string, Color> colors = new Dictionary<string, Color>();
     readonly Stopwatch clock = new Stopwatch(); readonly System.Windows.Forms.Timer tick = new System.Windows.Forms.Timer();
-    readonly bool motion = true, quiet, dark; int accounts = 1; readonly List<RectangleF> bars = new List<RectangleF>();
+    readonly bool motion = true, quiet, dark, undo; int accounts = 1; readonly List<RectangleF> bars = new List<RectangleF>();
     float scale = 1; Bitmap page; IntPtr real; double leaving = -1; int alpha = -1, ticks; bool settled, tabGone, overClose;
     public volatile bool Gone;
     public double Seconds { get { return motion ? clock.Elapsed.TotalSeconds : RiseEnds; } }
@@ -82,6 +82,7 @@ class Sheet : Form {
     public Sheet(Point? at) {
         quiet = at != null;
         string kept = Settings(); dark = IsDark(kept);
+        try { undo = File.Exists(Path.Combine(Environment.GetEnvironmentVariable("APPDATA"), "Claude", "claude-code-sessions_last-sync.txt")); } catch { }   // "Undo last sync" shows then
         accounts = Math.Max(1, Regex.Matches(Regex.Match(kept, "\"Known\"\\s*:\\s*\\[([^\\]]*)\\]").Groups[1].Value, "\"[0-9a-fA-F-]{36}\"").Count);   // as many as last time
         int on = 1; if (SystemParametersInfo(0x1042, 0, ref on, 0)) motion = on != 0;
         Load(dark);
@@ -164,22 +165,24 @@ class Sheet : Form {
             Fill(g, colors["Logo"], "name", 71, Snap(12.4)); Fill(g, colors["Text"], "head1", 36, 64); Fill(g, colors["Text"], "head2", 36, 94);
             Fill(g, colors["Text"], "accounts", 38, 224);
             double y = 250.25; int[] name = { 96, 72, 118, 84 };
-            for (int i = 0; i < accounts; i++, y += 68) Card(g, foot, y, 64, name[i % 4], 72, i == 0 ? 32 : 126);
+            for (int i = 0; i < accounts; i++, y += 68) Card(g, foot, y, 64, name[i % 4], 72, i == 0 ? 32 : 126, 32);
             Card(g, foot, y, 64, 134, 330, 107); y += 68;                             // add another account
             Bar(foot, 38, y + 7, 480, 8); y += 6 + 15.6 + 28;
             Bar(foot, 38, y + 5, 98, 10); y += 26.25;
-            Card(g, foot, y, 75, 130, 248, 0); Card(g, foot, y + 79, 64, 172, 206, 0); Card(g, foot, y + 147, 64, 150, 226, 132);
+            Card(g, foot, y, 64, 130, 248, 0); y += 68; Card(g, foot, y, 64, 190, 240, 0); y += 68;
+            if (undo) { Card(g, foot, y, 64, 92, 330, 92); y += 68; }
+            Card(g, foot, y, 64, 150, 226, 132);
             using (var b = new SolidBrush(colors["Bg"])) g.FillRectangle(b, 0, Snap(foot), w, h);
             using (var b = new SolidBrush(colors["Line"])) g.FillRectangle(b, 0, Snap(foot), w, 1 / scale * Math.Max(1, (float)Math.Floor(scale)));
             bars.Add(Box(36, foot + 19, 8, 8)); bars.Add(Box(52, foot + 18, 92, 10));
         }
     }
     void Bar(float foot, double x, double y, double w, double h) { if (y + h < foot) bars.Add(Box(x, y, w, h)); }
-    void Card(Graphics g, float foot, double y, int tall, int name, int sub, int button) {
+    void Card(Graphics g, float foot, double y, int tall, int name, int sub, int button, int icon = 20) {
         if (y > foot) return;
         float line = Math.Max(1, (float)Math.Floor(scale)) / scale;
         var r = Box(36, y, 608, tall); Fill(g, colors["Line"], r, 6); r.Inflate(-line, -line); Fill(g, colors["CardBg"], r, 5);
-        Bar(foot, 53, y + tall / 2 - 10, 20, 20); Bar(foot, 89, y + 17, name, 10); Bar(foot, 89, y + 38, sub, 8);
+        Bar(foot, 63 - icon / 2, y + tall / 2 - icon / 2, icon, icon); Bar(foot, 89, y + 17, name, 10); Bar(foot, 89, y + 38, sub, 8);
         if (button > 0) Bar(foot, 627 - button, y + 16, button, 32);
     }
     static double Ease(double t, double from, double to) { t = Math.Max(0, Math.Min(1, (t - from) / (to - from))); return (1 - Math.Cos(Math.PI * t)) / 2; }
@@ -204,7 +207,7 @@ class Sheet : Form {
         }
         // Grey bars that gently pulse, as the app's own do.
         double beat = motion ? Math.Abs((t / .8 + 1) % 2 - 1) : 1; var c = Mix(colors["CardBg"], colors["Groove"], .45 + .55 * beat);
-        foreach (var r in bars) Fill(g, c, r, r.Height > 24 ? 4 : r.Height / 2);
+        foreach (var r in bars) Fill(g, c, r, r.Height > 24 && r.X > 100 ? 4 : r.Height / 2);
     }
     void Person(Graphics g, double x, double y) {
         Fill(g, colors["Paper"], new RectangleF((float)x, (float)y, 54, 110), 9); Fill(g, Orange, "person", x + 27, y + 20);

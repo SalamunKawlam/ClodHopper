@@ -616,6 +616,144 @@ $Dot = [string][char]0x00B7
       </Setter>
     </Style>
 
+    <!-- Avatars: a soft circle with a letter or an icon. Tag is the colour. -->
+    <Style x:Key="Avatar" TargetType="Border">
+      <Setter Property="Width" Value="32"/>
+      <Setter Property="Height" Value="32"/>
+      <Setter Property="CornerRadius" Value="16"/>
+      <Setter Property="Background" Value="{DynamicResource GrayBg}"/>
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource GrayInk}"/>
+      <Style.Triggers>
+        <Trigger Property="Tag" Value="orange"><Setter Property="Background" Value="{DynamicResource OrangeBg}"/><Setter Property="TextElement.Foreground" Value="{DynamicResource OrangeInk}"/></Trigger>
+        <Trigger Property="Tag" Value="blue"><Setter Property="Background" Value="{DynamicResource BlueBg}"/><Setter Property="TextElement.Foreground" Value="{DynamicResource BlueInk}"/></Trigger>
+        <Trigger Property="Tag" Value="green"><Setter Property="Background" Value="{DynamicResource GreenBg}"/><Setter Property="TextElement.Foreground" Value="{DynamicResource GreenInk}"/></Trigger>
+        <Trigger Property="Tag" Value="purple"><Setter Property="Background" Value="{DynamicResource PurpleBg}"/><Setter Property="TextElement.Foreground" Value="{DynamicResource PurpleInk}"/></Trigger>
+        <Trigger Property="Tag" Value="pink"><Setter Property="Background" Value="{DynamicResource PinkBg}"/><Setter Property="TextElement.Foreground" Value="{DynamicResource PinkInk}"/></Trigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="Letter" TargetType="TextBlock">
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="FontSize" Value="15"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <!-- An avatar's icon: thick lines, drawn on a 20 x 20 grid -->
+    <Style x:Key="LookIcon" TargetType="Path">
+      <Setter Property="Width" Value="20"/>
+      <Setter Property="Height" Value="20"/>
+      <Setter Property="Stroke" Value="{Binding (TextElement.Foreground), RelativeSource={RelativeSource Self}}"/>
+      <Setter Property="StrokeThickness" Value="2.2"/>
+      <Setter Property="StrokeStartLineCap" Value="Round"/>
+      <Setter Property="StrokeEndLineCap" Value="Round"/>
+      <Setter Property="StrokeLineJoin" Value="Round"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="LayoutTransform"><Setter.Value><ScaleTransform ScaleX="0.9" ScaleY="0.9"/></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="AvatarFocus">
+      <Setter Property="Control.Template">
+        <Setter.Value>
+          <ControlTemplate><Border BorderBrush="{DynamicResource Text}" BorderThickness="2" CornerRadius="19" Margin="-3"/></ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <!-- The avatar in an account's row: opens the box to change it -->
+    <Style x:Key="AvatarBtn" TargetType="Button">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource AvatarFocus}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Grid Background="Transparent">
+              <VisualStateManager.VisualStateGroups>
+                <VisualStateGroup x:Name="CommonStates">
+                  <VisualStateGroup.Transitions>
+                    <VisualTransition GeneratedDuration="0:0:0.12"/>
+                    <VisualTransition To="Pressed" GeneratedDuration="0:0:0.04"/>
+                  </VisualStateGroup.Transitions>
+                  <VisualState x:Name="Normal"/>
+                  <VisualState x:Name="MouseOver"><Storyboard><DoubleAnimation Storyboard.TargetName="ov" Storyboard.TargetProperty="Opacity" To="0.07" Duration="0"/></Storyboard></VisualState>
+                  <VisualState x:Name="Pressed"><Storyboard><DoubleAnimation Storyboard.TargetName="ov" Storyboard.TargetProperty="Opacity" To="0.14" Duration="0"/></Storyboard></VisualState>
+                  <VisualState x:Name="Disabled"/>
+                </VisualStateGroup>
+              </VisualStateManager.VisualStateGroups>
+              <ContentPresenter/>
+              <Ellipse x:Name="ov" Fill="{DynamicResource Tint}" Opacity="0"/>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <!-- Choices for an avatar: colours (Swatch), and a letter or icon (Mark). -->
+    <Style x:Key="Swatch" TargetType="RadioButton">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Margin" Value="0,0,10,0"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource AvatarFocus}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Grid Width="34" Height="34" Background="Transparent">
+              <VisualStateManager.VisualStateGroups>
+                <VisualStateGroup x:Name="CommonStates">
+                  <VisualStateGroup.Transitions>
+                    <VisualTransition GeneratedDuration="0:0:0.12"/>
+                    <VisualTransition To="Pressed" GeneratedDuration="0:0:0.04"/>
+                  </VisualStateGroup.Transitions>
+                  <VisualState x:Name="Normal"/>
+                  <VisualState x:Name="MouseOver"><Storyboard><DoubleAnimation Storyboard.TargetName="ov" Storyboard.TargetProperty="Opacity" To="0.07" Duration="0"/></Storyboard></VisualState>
+                  <VisualState x:Name="Pressed"><Storyboard><DoubleAnimation Storyboard.TargetName="ov" Storyboard.TargetProperty="Opacity" To="0.14" Duration="0"/></Storyboard></VisualState>
+                  <VisualState x:Name="Disabled"/>
+                </VisualStateGroup>
+                <VisualStateGroup x:Name="CheckStates">
+                  <VisualStateGroup.Transitions><VisualTransition GeneratedDuration="0:0:0.12"/></VisualStateGroup.Transitions>
+                  <VisualState x:Name="Unchecked"/>
+                  <VisualState x:Name="Indeterminate"/>
+                  <VisualState x:Name="Checked"><Storyboard><DoubleAnimation Storyboard.TargetName="on" Storyboard.TargetProperty="Opacity" To="1" Duration="0"/></Storyboard></VisualState>
+                </VisualStateGroup>
+              </VisualStateManager.VisualStateGroups>
+              <Border x:Name="face" Style="{StaticResource Avatar}" Width="26" Height="26" CornerRadius="13" Tag="{TemplateBinding Tag}"/>
+              <Ellipse x:Name="ov" Width="26" Height="26" Fill="{DynamicResource Tint}" Opacity="0"/>
+              <Grid x:Name="on" Opacity="0">
+                <Ellipse Stroke="{Binding (TextElement.Foreground), ElementName=face}" StrokeThickness="2"/>
+                <Path Style="{StaticResource LookIcon}" Data="M4,10.5 L8,14.5 L16,5.5" StrokeThickness="2.8" Stroke="{Binding (TextElement.Foreground), ElementName=face}"><Path.LayoutTransform><ScaleTransform ScaleX="0.7" ScaleY="0.7"/></Path.LayoutTransform></Path>
+              </Grid>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="Mark" TargetType="RadioButton" BasedOn="{StaticResource Swatch}">
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Grid Width="34" Height="34" Background="Transparent">
+              <VisualStateManager.VisualStateGroups>
+                <VisualStateGroup x:Name="CommonStates">
+                  <VisualStateGroup.Transitions>
+                    <VisualTransition GeneratedDuration="0:0:0.12"/>
+                    <VisualTransition To="Pressed" GeneratedDuration="0:0:0.04"/>
+                  </VisualStateGroup.Transitions>
+                  <VisualState x:Name="Normal"/>
+                  <VisualState x:Name="MouseOver"><Storyboard><DoubleAnimation Storyboard.TargetName="ov" Storyboard.TargetProperty="Opacity" To="0.06" Duration="0"/></Storyboard></VisualState>
+                  <VisualState x:Name="Pressed"><Storyboard><DoubleAnimation Storyboard.TargetName="ov" Storyboard.TargetProperty="Opacity" To="0.12" Duration="0"/></Storyboard></VisualState>
+                  <VisualState x:Name="Disabled"><Storyboard><DoubleAnimation Storyboard.TargetName="cp" Storyboard.TargetProperty="Opacity" To="0.35" Duration="0"/></Storyboard></VisualState>
+                </VisualStateGroup>
+                <VisualStateGroup x:Name="CheckStates">
+                  <VisualStateGroup.Transitions><VisualTransition GeneratedDuration="0:0:0.12"/></VisualStateGroup.Transitions>
+                  <VisualState x:Name="Unchecked"/>
+                  <VisualState x:Name="Indeterminate"/>
+                  <VisualState x:Name="Checked"><Storyboard><DoubleAnimation Storyboard.TargetName="face" Storyboard.TargetProperty="Opacity" To="1" Duration="0"/></Storyboard></VisualState>
+                </VisualStateGroup>
+              </VisualStateManager.VisualStateGroups>
+              <Border x:Name="face" Style="{StaticResource Avatar}" Width="34" Height="34" CornerRadius="17" Tag="{TemplateBinding Tag}" Opacity="0"/>
+              <Ellipse x:Name="ov" Fill="{DynamicResource Tint}" Opacity="0"/>
+              <ContentPresenter x:Name="cp" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
     <Style x:Key="Field" TargetType="TextBox">
       <Setter Property="Foreground" Value="{DynamicResource Text}"/>
       <Setter Property="Height" Value="32"/>
@@ -1022,10 +1160,17 @@ $Dot = [string][char]0x00B7
                       <ColumnDefinition Width="*"/>
                       <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock Style="{StaticResource Glyph}" Text="&#xE77B;" FontSize="20"/>
-                    <StackPanel Grid.Column="1" Margin="16,0,12,0" VerticalAlignment="Center">
+                    <Button Tag="look" Style="{StaticResource AvatarBtn}" Margin="-6,0,0,0" VerticalAlignment="Center" ToolTip="Change name, color or icon" AutomationProperties.Name="{Binding LookName}">
+                      <Border Style="{StaticResource Avatar}" Tag="{Binding Color}">
+                        <Grid>
+                          <TextBlock Style="{StaticResource Letter}" Text="{Binding Letter}"/>
+                          <Path Style="{StaticResource LookIcon}" Data="{Binding Glyph}"/>
+                        </Grid>
+                      </Border>
+                    </Button>
+                    <StackPanel Grid.Column="1" Margin="10,0,12,0" VerticalAlignment="Center">
                       <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
-                      <TextBlock Text="{Binding Sub}" Style="{StaticResource Caption}" Margin="0,1,0,0" Visibility="{Binding SubVis}"/>
+                      <TextBlock x:Name="Sub" Text="{Binding Sub}" Style="{StaticResource Caption}" Margin="0,1,0,0" Visibility="{Binding SubVis}"/>
                       <Border Style="{StaticResource Skeleton}" Width="72" Margin="0,5,0,2" Visibility="{Binding SkelVis}"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding HereVis}">
@@ -1077,28 +1222,28 @@ $Dot = [string][char]0x00B7
               <StackPanel Grid.Column="1" Margin="16,0,12,0" VerticalAlignment="Center">
                 <TextBlock x:Name="SyncTitle" TextWrapping="Wrap" Text="Checking your chats"/>
                 <TextBlock x:Name="SyncText" Style="{StaticResource Caption}" Margin="0,1,0,0" Text="Comparing every account. This takes a few seconds."/>
-                <Border x:Name="SyncProgress" Height="3" CornerRadius="1.5" Background="{DynamicResource Groove}" ClipToBounds="True" Margin="0,10,0,2">
-                  <Rectangle Width="90" Height="3" RadiusX="1.5" RadiusY="1.5" Fill="{DynamicResource Accent}" HorizontalAlignment="Left">
-                    <Rectangle.RenderTransform><TranslateTransform/></Rectangle.RenderTransform>
-                    <Rectangle.Style>
-                      <Style TargetType="Rectangle">
-                        <Style.Triggers>
-                          <Trigger Property="IsVisible" Value="True">
-                            <Trigger.EnterActions>
-                              <BeginStoryboard x:Name="run">
-                                <Storyboard RepeatBehavior="Forever">
-                                  <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)" From="-90" To="520" Duration="0:0:1.6"/>
-                                </Storyboard>
-                              </BeginStoryboard>
-                            </Trigger.EnterActions>
-                            <Trigger.ExitActions><RemoveStoryboard BeginStoryboardName="run"/></Trigger.ExitActions>
-                          </Trigger>
-                        </Style.Triggers>
-                      </Style>
-                    </Rectangle.Style>
-                  </Rectangle>
-                </Border>
               </StackPanel>
+              <Border x:Name="SyncProgress" Height="3" CornerRadius="1.5" Background="{DynamicResource Groove}" ClipToBounds="True" Grid.Column="1" Grid.ColumnSpan="2" VerticalAlignment="Bottom" Margin="16,0,0,-6">
+                <Rectangle Width="90" Height="3" RadiusX="1.5" RadiusY="1.5" Fill="{DynamicResource Accent}" HorizontalAlignment="Left">
+                  <Rectangle.RenderTransform><TranslateTransform/></Rectangle.RenderTransform>
+                  <Rectangle.Style>
+                    <Style TargetType="Rectangle">
+                      <Style.Triggers>
+                        <Trigger Property="IsVisible" Value="True">
+                          <Trigger.EnterActions>
+                            <BeginStoryboard x:Name="run">
+                              <Storyboard RepeatBehavior="Forever">
+                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)" From="-90" To="560" Duration="0:0:1.6"/>
+                              </Storyboard>
+                            </BeginStoryboard>
+                          </Trigger.EnterActions>
+                          <Trigger.ExitActions><RemoveStoryboard BeginStoryboardName="run"/></Trigger.ExitActions>
+                        </Trigger>
+                      </Style.Triggers>
+                    </Style>
+                  </Rectangle.Style>
+                </Rectangle>
+              </Border>
               <!-- Split button: sync everything, or open a menu with the other way. -->
               <StackPanel x:Name="SyncSplit" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
                 <Button x:Name="SyncAllBtn" Style="{StaticResource AccentBtn}" Content="Sync all">
@@ -1392,7 +1537,22 @@ $Dot = [string][char]0x00B7
               </StackPanel>
             </CheckBox>
             <TextBlock x:Name="DlgNote" Style="{StaticResource Caption}" FontSize="13" Margin="0,14,0,0" Visibility="Collapsed"/>
-            <TextBox x:Name="DlgInput" Style="{StaticResource Field}" Margin="0,16,0,0" Visibility="Collapsed"/>
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+              <Border x:Name="DlgAvatar" Style="{StaticResource Avatar}" Width="48" Height="48" CornerRadius="24" Margin="0,16,14,0" Visibility="Collapsed">
+                <Grid>
+                  <TextBlock x:Name="DlgLetter" Style="{StaticResource Letter}" FontSize="22"/>
+                  <Path x:Name="DlgGlyph" Style="{StaticResource LookIcon}"><Path.LayoutTransform><ScaleTransform ScaleX="1.3" ScaleY="1.3"/></Path.LayoutTransform></Path>
+                </Grid>
+              </Border>
+              <TextBox x:Name="DlgInput" Grid.Column="1" Style="{StaticResource Field}" Margin="0,16,0,0" VerticalAlignment="Center" AutomationProperties.Name="Name" Visibility="Collapsed"/>
+            </Grid>
+            <StackPanel x:Name="DlgLook" Visibility="Collapsed">
+              <TextBlock Style="{StaticResource Caption}" Text="Color" Margin="0,18,0,6"/>
+              <StackPanel x:Name="DlgColors" Orientation="Horizontal" Margin="-4,0,0,0"/>
+              <TextBlock Style="{StaticResource Caption}" Text="Letter or icon" Margin="0,14,0,6"/>
+              <StackPanel x:Name="DlgIcons" Orientation="Horizontal" Margin="-4,0,0,0"/>
+            </StackPanel>
           </StackPanel>
           <Border Background="{DynamicResource Bg}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" CornerRadius="0,0,8,8" Padding="24">
             <UniformGrid x:Name="DlgButtons" Rows="1">
@@ -1419,7 +1579,7 @@ foreach ($n in 'RootGrid','TopBar','BarMin','BarMax','BarClose','HomePage','Home
                'ClaudeDot','ClaudeState','ClaudeBtn',
                'SyncPage','SyncBack','SyncList','SyncEmpty','SyncSelectAll','SyncCancel','SyncGo',
                'CopyPage','CopyBack','FromChips','ToChips','CopySummary','CopyList','CopyEmpty','CopySelectAll','CopyCancel','CopyGo',
-               'Busy','BusyTitle','BusyText','DialogLayer','DlgTitle','DlgText','DlgInput','DlgButtons','DlgPrimary','DlgSecondary') {
+               'Busy','BusyTitle','BusyText','DialogLayer','DlgTitle','DlgText','DlgInput','DlgAvatar','DlgLetter','DlgGlyph','DlgLook','DlgColors','DlgIcons','DlgButtons','DlgPrimary','DlgSecondary') {
     $ui[$n] = $script:Win.FindName($n)
 }
 $script:Win.Height = [Math]::Min($script:Win.Height, [Math]::Max($script:Win.MinHeight, [System.Windows.SystemParameters]::WorkArea.Height - 24))   # fits small screens
@@ -1439,6 +1599,10 @@ $Palette = [ordered]@{
     Danger  = '#C42B1C', '#FF8F85';   DangerFill = '#C42B1C', '#C42B1C'; Amber      = '#C27C0E', '#E8A33D'
     Sky     = '#FFEDE2', '#33241D';   Hill    = '#FFD5BF', '#4D3428';   SkyText     = '#5C463C', '#D9C0B3'
     Paper   = '#FFFFFF', '#F6E6DC';   Ink     = '#FFD5BF', '#E9B79C';   Logo        = '#23110B', '#FFEFE6'
+    # Avatars
+    OrangeBg = '#FFE1D2', '#573222';  OrangeInk = '#A8401C', '#FFB797'; BlueBg   = '#DAE8FB', '#223B5A'; BlueInk   = '#1F5A9E', '#A3CBF7'
+    GreenBg  = '#D9EFDD', '#24442E';  GreenInk  = '#22683A', '#98D9A9'; PurpleBg = '#E8E1FA', '#3D3260'; PurpleInk = '#6244AE', '#CBBCFA'
+    PinkBg   = '#FBDFE9', '#562C3F';  PinkInk   = '#A1305C', '#F6AECA'; GrayBg   = '#E6E6E6', '#464646'; GrayInk   = '#4F4F4F', '#DCDCDC'
 }
 # Gives part of an element (Background, Fill...) a colour from $Palette. It
 # follows the theme from then on.
@@ -1473,6 +1637,7 @@ foreach ($list in $ui.SyncList, $ui.CopyList) {
 
 $script:State = $null
 $script:Names = Read-AccountNames
+$script:Looks = Read-AccountLooks
 $script:Job = $null
 $script:LastSignedIn = '?'
 $script:LastRunning = $null
@@ -1685,7 +1850,7 @@ if ($script:Motion) {
 # ---------------------------------------------------------------------------
 # Dialogs (in the window, like Windows 11's own)
 # ---------------------------------------------------------------------------
-function Set-DialogContent([string]$Title, [string]$Text, [string]$Primary, [string]$Secondary, $InputText, [switch]$Danger, $Switch = $null, [string]$Note) {
+function Set-DialogContent([string]$Title, [string]$Text, [string]$Primary, [string]$Secondary, $InputText, [switch]$Danger, $Switch = $null, [string]$Note, $Look = $null) {
     $ui.DlgTitle.Text = $Title
     $ui.DlgText.Text = $Text
     $ui.DlgText.Visibility = $(if ($Text) { 'Visible' } else { 'Collapsed' })
@@ -1696,6 +1861,9 @@ function Set-DialogContent([string]$Title, [string]$Text, [string]$Primary, [str
     else { $ui.DlgSecondary.Visibility = 'Collapsed'; $ui.DlgButtons.Columns = 1 }
     if ($null -ne $InputText) { $ui.DlgInput.Text = $InputText; $ui.DlgInput.Visibility = 'Visible' }
     else { $ui.DlgInput.Visibility = 'Collapsed' }
+    $script:DlgPick = $null
+    if ($Look) { $script:DlgPick = [pscustomobject]@{ Color = $Look.Color; Icon = $Look.Icon }; Update-DialogLook }
+    foreach ($n in 'DlgAvatar', 'DlgLook') { $ui[$n].Visibility = $(if ($Look) { 'Visible' } else { 'Collapsed' }) }
     if ($null -ne $Switch) { $ui.DlgSwitch.IsChecked = [bool]$Switch; $ui.DlgSwitch.Visibility = 'Visible'; Update-DialogSwitch }
     else { $ui.DlgSwitch.Visibility = 'Collapsed' }
     $ui.DlgNote.Text = $Note
@@ -1710,13 +1878,74 @@ function Update-DialogSwitch {
 }
 $ui.DlgSwitch.Add_Click({ Update-DialogSwitch })
 
-# Returns @{ Ok; Text; Switch }. $Switch: $null for no sync switch, else how it starts.
+# ---- Avatars ----
+# The same drawings as on the Mac.
+$IconShapes = @{
+    person = 'M10,3 A3.5,3.5 0 1 1 9.99,3 Z M3.5,17.5 C3.5,13.9 6.4,12 10,12 C13.6,12 16.5,13.9 16.5,17.5'
+    work   = 'M4.5,6.5 H15.5 A2,2 0 0 1 17.5,8.5 V15 A2,2 0 0 1 15.5,17 H4.5 A2,2 0 0 1 2.5,15 V8.5 A2,2 0 0 1 4.5,6.5 Z M7,6.5 V5 A1.5,1.5 0 0 1 8.5,3.5 H11.5 A1.5,1.5 0 0 1 13,5 V6.5 M2.5,11.2 H17.5'
+    home   = 'M3,9.5 L10,3 L17,9.5 V16 A1,1 0 0 1 16,17 H12.5 V12 H7.5 V17 H4 A1,1 0 0 1 3,16 Z'
+    school = 'M10,4 L1.5,8 L10,12 L18.5,8 Z M5,10 V14 C6.3,15.2 8,15.8 10,15.8 C12,15.8 13.7,15.2 15,14 V10'
+    code   = 'M7,5.5 L2.5,10 L7,14.5 M13,5.5 L17.5,10 L13,14.5'
+    star   = 'M10,2.8 L12.2,7.3 L17.2,8 L13.6,11.5 L14.45,16.5 L10,14.2 L5.55,16.5 L6.4,11.5 L2.8,8 L7.8,7.3 Z'
+    heart  = 'M10,16.5 C10,16.5 3,12.5 3,7.8 A3.8,3.8 0 0 1 10,5.7 A3.8,3.8 0 0 1 17,7.8 C17,12.5 10,16.5 10,16.5 Z'
+}
+# What an avatar shows: a letter, or an icon. Without a name there's no letter: a person then.
+function Get-Mark([string]$Name, [string]$Icon) {
+    $letter = Get-Initial $Name
+    if (-not $Icon -and -not $letter) { $Icon = 'person' }
+    if ($Icon) { return [pscustomobject]@{ Icon = $Icon; Letter = ''; Glyph = $IconShapes[$Icon] } }
+    return [pscustomobject]@{ Icon = ''; Letter = $letter; Glyph = '' }
+}
+
+# An account's look. One it has never had is picked now, and kept.
+function Get-Look([string]$Id) {
+    if (-not $script:Looks.ContainsKey($Id)) {
+        $script:Looks[$Id] = [pscustomobject]@{ Color = Get-FreeColor @($script:Looks.Values | ForEach-Object { $_.Color }); Icon = '' }
+        try { Save-AccountLooks $script:Looks } catch { }
+    }
+    return $script:Looks[$Id]
+}
+
+# The choices in the dialog, and its avatar, as they're picked now.
+function Update-DialogLook {
+    $script:DlgFilling = $true
+    $pick = $script:DlgPick; $mark = Get-Mark $ui.DlgInput.Text $pick.Icon
+    $ui.DlgAvatar.Tag = [string]$pick.Color; $ui.DlgLetter.Text = $mark.Letter; $ui.DlgGlyph.Data = [System.Windows.Media.Geometry]::Parse($mark.Glyph)
+    foreach ($b in $ui.DlgColors.Children) { $b.IsChecked = ($b.Uid -eq $pick.Color) }
+    foreach ($b in $ui.DlgIcons.Children) {
+        $b.Tag = [string]$pick.Color; $b.IsChecked = ($b.Uid -eq $mark.Icon)
+        Set-Paint $b 'Foreground' $(if ($b.IsChecked) { $pick.Color.Substring(0, 1).ToUpperInvariant() + $pick.Color.Substring(1) + 'Ink' } else { 'Dim' })
+        if (-not $b.Uid) { $letter = Get-Initial $ui.DlgInput.Text; $b.IsEnabled = [bool]$letter; $b.Content.Text = $(if ($letter) { $letter } else { 'A' }) }
+    }
+    $script:DlgFilling = $false
+}
+$ui.DlgInput.Add_TextChanged({ if ($script:DlgPick) { Update-DialogLook } })
+foreach ($c in $LookColors) {
+    $b = New-Object System.Windows.Controls.RadioButton
+    $b.Style = $script:Win.FindResource('Swatch'); $b.GroupName = 'LookColor'; $b.Uid = $c; $b.Tag = [string]$c
+    $b.ToolTip = $c.Substring(0, 1).ToUpper() + $c.Substring(1); [System.Windows.Automation.AutomationProperties]::SetName($b, $b.ToolTip)
+    $b.Add_Checked({ param($s) if ($script:DlgPick -and -not $script:DlgFilling) { $script:DlgPick.Color = $s.Uid; Update-DialogLook } })
+    [void]$ui.DlgColors.Children.Add($b)
+}
+foreach ($i in @('') + $LookIcons) {
+    $b = New-Object System.Windows.Controls.RadioButton
+    $b.Style = $script:Win.FindResource('Mark'); $b.GroupName = 'LookIcon'; $b.Uid = $i
+    if ($i) { $b.Content = New-Object System.Windows.Shapes.Path; $b.Content.Data = [System.Windows.Media.Geometry]::Parse($IconShapes[$i]) }
+    else { $b.Content = New-Object System.Windows.Controls.TextBlock }
+    $b.Content.Style = $script:Win.FindResource($(if ($i) { 'LookIcon' } else { 'Letter' }))
+    $b.ToolTip = $(if ($i) { $i.Substring(0, 1).ToUpper() + $i.Substring(1) } else { 'First letter of the name' }); [System.Windows.Automation.AutomationProperties]::SetName($b, $b.ToolTip)
+    $b.Add_Checked({ param($s) if ($script:DlgPick -and -not $script:DlgFilling) { $script:DlgPick.Icon = $s.Uid; Update-DialogLook } })
+    [void]$ui.DlgIcons.Children.Add($b)
+}
+
+# Returns @{ Ok; Text; Switch; Look }. $Switch: $null for no sync switch, else how it starts.
+# $Look: @{ Color; Icon } to also pick an avatar.
 function Show-Dialog {
-    param([string]$Title, [string]$Text, [string]$Primary = 'OK', [string]$Secondary, $InputText = $null, [switch]$Danger, $Switch = $null, [string]$Note)
+    param([string]$Title, [string]$Text, [string]$Primary = 'OK', [string]$Secondary, $InputText = $null, [switch]$Danger, $Switch = $null, [string]$Note, $Look = $null)
     if ($script:TestAnswer) { return (& $script:TestAnswer $Title $Text $InputText $Switch) }
     if ($script:Closed -or $script:DlgFrame) { return [pscustomobject]@{ Ok = $false; Text = ''; Switch = [bool]$Switch } }
     $focusBefore = [System.Windows.Input.Keyboard]::FocusedElement
-    Set-DialogContent $Title $Text $Primary $Secondary $InputText -Danger:$Danger -Switch $Switch -Note $Note
+    Set-DialogContent $Title $Text $Primary $Secondary $InputText -Danger:$Danger -Switch $Switch -Note $Note -Look $Look
     $script:DlgResult = $null
     $script:DlgFrame = New-Object System.Windows.Threading.DispatcherFrame
     $null = $script:Win.Dispatcher.BeginInvoke('Input', [Action]{
@@ -1727,7 +1956,7 @@ function Show-Dialog {
     $script:DlgFrame = $null
     Hide-Layer $ui.DialogLayer
     if (-not $script:Closed -and $focusBefore -is [System.Windows.UIElement]) { [void]$focusBefore.Focus() }
-    return [pscustomobject]@{ Ok = ($script:DlgResult -eq 'primary'); Text = $ui.DlgInput.Text; Switch = [bool]$ui.DlgSwitch.IsChecked }
+    return [pscustomobject]@{ Ok = ($script:DlgResult -eq 'primary'); Text = $ui.DlgInput.Text; Switch = [bool]$ui.DlgSwitch.IsChecked; Look = $script:DlgPick }
 }
 
 function Close-Dialog([string]$Result) {
@@ -2034,6 +2263,8 @@ function Get-KnownAccountIds {
     return ,$ids
 }
 
+$AccountRow = 'ClaudeAccounts.AccountRow' -as [type]
+function New-AccountRow([hashtable]$Values) { if ($AccountRow) { New-Object $AccountRow -Property $Values } else { [pscustomobject]$Values } }
 function Update-Accounts {
     # If Claude is writing its settings right now they can't be read: keep what was known.
     $signedIn = $(if ($script:LastSignedIn -ne '?') { $script:LastSignedIn })
@@ -2052,9 +2283,14 @@ function Update-Accounts {
         if ($script:State -and -not $chats.ContainsKey($id)) { $sub = 'Open its Code tab in Claude once, so chats can sync' }
         if (-not $here -and -not $isSaved) { $sub = "Not set up yet $Dot $sub" }
         $name = Get-ShortName $id
-        $items += [pscustomobject]@{
+        $look = Get-Look $id; $mark = Get-Mark (Get-Name $id) $look.Icon
+        $items += New-AccountRow @{
             Id      = $id
             Name    = $name
+            Color   = [string]$look.Color
+            Letter  = $mark.Letter
+            Glyph   = $mark.Glyph
+            LookName = "Change $name's name, color or icon"
             Sub     = $sub
             Here    = $here
             Saved   = $isSaved
@@ -2068,7 +2304,11 @@ function Update-Accounts {
             Sort    = ('{0}{1}{2}{3}' -f [int](-not $here), [int](-not $isSaved), [int](-not (Get-Name $id)), $name)
         }
     }
-    $ui.AccountList.ItemsSource = @($items | Sort-Object Sort)
+    $items = @($items | Sort-Object Sort); $now = @($ui.AccountList.ItemsSource)
+    # The same accounts in the same order: only fill in what is new. A new list would flicker.
+    if ($AccountRow -and $items.Count -and ($items.Id -join ' ') -eq ($now.Id -join ' ')) {
+        for ($i = 0; $i -lt $items.Count; $i++) { foreach ($p in $AccountRow.GetProperties()) { $p.SetValue($now[$i], $p.GetValue($items[$i])) } }
+    } else { $ui.AccountList.ItemsSource = $items }
 }
 
 # ---------------------------------------------------------------------------
@@ -2130,7 +2370,7 @@ function Get-ChatDetail($Row) {
 
 function Update-Home {
     $s = $script:State
-    $ui.UndoCard.Visibility = $(if ($s -and $s.CanUndo) { 'Visible' } else { 'Collapsed' })
+    $ui.UndoCard.Visibility = $(if ($(if ($s) { $s.CanUndo } else { Test-CanUndoSync })) { 'Visible' } else { 'Collapsed' })
     # Pages that need the chat list open once it's known.
     $ui.SyncProgress.Visibility = $(if ($s) { 'Collapsed' } else { 'Visible' })
     $ui.OpenCopyPage.IsEnabled = [bool]$s
@@ -2144,7 +2384,7 @@ function Update-Home {
         $ui.SyncIcon.Text = [string][char]0xE895
         Set-Paint $ui.SyncIcon 'Foreground' 'Text'
         $ui.SyncTitle.Text = $(if ($n -eq 1) { '1 chat is different between accounts' } else { "$n chats are different between accounts" })
-        $ui.SyncText.Text = 'Sync all gives every account every chat, with every message. Nothing is deleted.'
+        $ui.SyncText.Text = 'Every account gets every chat and message. Nothing is deleted.'
         $ui.SyncSplit.Visibility = 'Visible'; $ui.CheckBtn.Visibility = 'Collapsed'
     } else {
         $ui.SyncIcon.Text = [string][char]0xE930
@@ -2453,8 +2693,16 @@ function Invoke-Refresh([switch]$Quiet) {
         Update-Home
         $known = (Get-KnownAccountIds).ToArray()
         if (($known -join ',') -ne ($script:Settings.Known -join ',')) { $script:Settings.Known = $known; try { Save-AppSettings $script:Settings } catch { } }
-        # The placeholders give way softly.
-        if ($first -and $script:Motion) { $ui.AccountList.BeginAnimation($OpacityProp, (New-Anim 1 250 0.4)) }
+        # What was found out fades in; everything else stays as it is.
+        if ($first -and $script:Motion) {
+            $ui.AccountList.UpdateLayout()
+            $new = @($ui.SyncIcon, $ui.SyncTitle, $ui.SyncText, $ui.SyncSplit, $ui.CheckBtn)
+            foreach ($i in $ui.AccountList.ItemsSource) {
+                $row = $ui.AccountList.ItemContainerGenerator.ContainerFromItem($i)
+                if ($row) { $new += $row.ContentTemplate.FindName('Sub', $row) }
+            }
+            foreach ($el in $new) { if ($el) { $el.BeginAnimation($OpacityProp, (New-Anim 1 250 0)) } }
+        }
         # Back to the review page while there's still something to decide there.
         $back = $script:ReturnTo; $script:ReturnTo = $null
         if ($back -eq 'deleted' -and @($result.Rows | Where-Object { Test-DeletedSomewhere $_ }).Count) {
@@ -2684,12 +2932,13 @@ function Invoke-Rename($Item) {
     $current = Get-Name $Item.Id
     if (-not $current) { $current = '' }
     $ans = Show-Dialog -Title 'Rename account' -Text "The name is only used in this window. Account ID $($Item.Id.Substring(0, 8))." `
-        -InputText $current -Primary 'Save' -Secondary 'Cancel'
+        -InputText $current -Primary 'Save' -Secondary 'Cancel' -Look (Get-Look $Item.Id)
     if (-not $ans.Ok) { return }
     $new = ([string]$ans.Text).Trim()
     $script:Names = Read-AccountNames
     if ($new) { $script:Names[$Item.Id] = $new } else { $script:Names.Remove($Item.Id) }
     Save-AccountNames $script:Names
+    if ($ans.Look) { $script:Looks[$Item.Id] = $ans.Look; Save-AccountLooks $script:Looks }
     Update-Accounts
 }
 
@@ -2736,6 +2985,7 @@ function Invoke-DeleteAccount($Item) {
         Remove-AccountData $Item.Id
         $script:Names = Read-AccountNames
         if ($script:Names.ContainsKey($Item.Id)) { $script:Names.Remove($Item.Id); Save-AccountNames $script:Names }
+        if ($script:Looks.ContainsKey($Item.Id)) { $script:Looks.Remove($Item.Id); Save-AccountLooks $script:Looks }
     } catch { Show-Error "Couldn't delete $($Item.Name)'s chats" $_.Exception.Message; Invoke-Refresh; return }
     Show-Info "Removed $($Item.Name) and moved its chat list to the Recycle Bin."
     Invoke-Refresh
@@ -2813,6 +3063,7 @@ $ui.AccountList.AddHandler([System.Windows.Controls.Primitives.ButtonBase]::Clic
     $item = $btn.DataContext
     if (-not $item) { return }
     if ($btn.Tag -eq 'go') { Invoke-SwitchTo $item; return }
+    if ($btn.Tag -eq 'look') { Invoke-Rename $item; return }
     if ($btn.Tag -eq 'more') {
         if (Test-MenuJustClosed $btn) { return }
         Open-Menu (New-AccountMenu $item) $btn ([System.Windows.Media.VisualTreeHelper]::GetParent($btn))
@@ -2940,13 +3191,15 @@ function Start-HandOver {
     if (-not $script:Splash -or -not $script:Splash::Showing) { return }
     $script:Win.WindowStartupLocation = 'Manual'
     $h = (New-Object System.Windows.Interop.WindowInteropHelper $script:Win).EnsureHandle()
+    $script:Still = 1; try { [void][ClaudeAccounts.Dpi]::DwmSetWindowAttribute($h, 3, [ref]$script:Still, 4) } catch { }   # no opening animation: it would show through the fade
     $script:Win.ShowActivated = $script:Splash::HandOver($h)   # not if you went to another window meanwhile
     # "Rendered" comes before the picture is on the screen, sometimes by half a second:
     # wait for a few frames, or the empty window would flash. Never longer than 1.5 s.
     $script:Win.Add_ContentRendered({
         if ($script:Frames) { return }
         $script:Frames = @{ Count = 0; Last = $null; Tick = $null; Timer = New-Object System.Windows.Threading.DispatcherTimer }
-        $script:EndHandOver = { [System.Windows.Media.CompositionTarget]::remove_Rendering($script:Frames.Tick); $script:Frames.Timer.Stop(); $script:Splash::Leave() }
+        $script:EndHandOver = { [System.Windows.Media.CompositionTarget]::remove_Rendering($script:Frames.Tick); $script:Frames.Timer.Stop(); $script:Splash::Leave()
+            $script:Still = 0; try { [void][ClaudeAccounts.Dpi]::DwmSetWindowAttribute((New-Object System.Windows.Interop.WindowInteropHelper $script:Win).Handle, 3, [ref]$script:Still, 4) } catch { } }
         $script:Frames.Tick = [EventHandler] {
             param($from, $e)
             if ($e.RenderingTime -ne $script:Frames.Last) { $script:Frames.Last = $e.RenderingTime; $script:Frames.Count++ }

@@ -11,12 +11,14 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"math/rand"
 	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -30,6 +32,7 @@ type Core struct {
 	cache       map[string]*threadFile
 	trash       func(string) error
 	running     func() bool
+	looksMu     sync.Mutex
 }
 
 func (c *Core) manifest() string {
@@ -1028,6 +1031,90 @@ func (c *Core) rename(id, name string) error {
 	return writeJSON(c.namesPath(), m)
 }
 
+// An account's avatar: a colour, and an icon ("" for the first letter of its name).
+type look struct{ Color, Icon string }
+
+var lookColors = []string{"orange", "blue", "green", "purple", "pink", "gray"}
+var lookIcons = []string{"", "person", "work", "home", "school", "code", "star", "heart"}
+
+func oneOf(s string, all []string) bool {
+	for _, x := range all {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
+
+func (c *Core) looksPath() string { return filepath.Join(c.Store, "looks.json") }
+
+func (c *Core) readLooks() map[string]look {
+	m, out := map[string]look{}, map[string]look{}
+	readJSON(c.looksPath(), &m)
+	for id, l := range m {
+		if !oneOf(l.Color, lookColors) {
+			continue
+		}
+		if !oneOf(l.Icon, lookIcons) {
+			l.Icon = ""
+		}
+		out[id] = l
+	}
+	return out
+}
+
+// Everyone's avatar. An account without one gets a random colour that no other
+// account has, while there are some, and keeps it.
+func (c *Core) looks(ids []string) map[string]look {
+	c.looksMu.Lock()
+	defer c.looksMu.Unlock()
+	m, added := c.readLooks(), false
+	for _, id := range ids {
+		if _, ok := m[id]; ok {
+			continue
+		}
+		used, free, all := map[string]bool{}, []string{}, lookColors[:len(lookColors)-1] // gray only when picked
+		for _, l := range m {
+			used[l.Color] = true
+		}
+		for _, x := range all {
+			if !used[x] {
+				free = append(free, x)
+			}
+		}
+		if len(free) == 0 {
+			free = all
+		}
+		m[id], added = look{Color: free[rand.Intn(len(free))]}, true
+	}
+	if added {
+		writeJSON(c.looksPath(), m)
+	}
+	return m
+}
+
+func (c *Core) setLook(id string, l look) error {
+	if !accountID.MatchString(id) || !oneOf(l.Color, lookColors) || !oneOf(l.Icon, lookIcons) {
+		return errors.New("unexpected color or icon; nothing was changed")
+	}
+	c.looksMu.Lock()
+	defer c.looksMu.Unlock()
+	m := c.readLooks()
+	m[id] = l
+	return writeJSON(c.looksPath(), m)
+}
+
+func (c *Core) dropLook(id string) error {
+	c.looksMu.Lock()
+	defer c.looksMu.Unlock()
+	m := c.readLooks()
+	if _, ok := m[id]; !ok {
+		return nil
+	}
+	delete(m, id)
+	return writeJSON(c.looksPath(), m)
+}
+
 type settings struct {
 	SwitchSync string // ask, always, never
 	LastSync   bool   // what was picked last time it asked
@@ -1117,6 +1204,9 @@ func (c *Core) removeAccount(id string, withData bool) error {
 		}
 	}
 	if err := c.rename(id, ""); err != nil {
+		return err
+	}
+	if err := c.dropLook(id); err != nil {
 		return err
 	}
 	return c.setRemoved(id, false)

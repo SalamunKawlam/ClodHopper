@@ -112,6 +112,8 @@ type stateReply struct {
 	Saved    map[string]bool   `json:"saved"`
 	Names    map[string]string `json:"names"`
 	Settings settings          `json:"settings"`
+	Looks    map[string]look   `json:"looks"`
+	CanUndo  bool              `json:"canUndo"`
 }
 
 func (s *server) state() stateReply {
@@ -138,6 +140,7 @@ func (s *server) state() stateReply {
 		add(id)
 	}
 	add(r.SignedIn)
+	r.Looks, r.CanUndo = s.c.looks(r.Accounts), exists(s.c.manifest())
 	return r
 }
 
@@ -246,10 +249,10 @@ func (s *server) deletesElsewhere(q request) bool {
 }
 
 type request struct {
-	Id, Name, From, To, Mode, Theme string
-	Keys                            []string
-	Decide                          map[string]string
-	Sync, Data                      bool
+	Id, Name, From, To, Mode, Theme, Color, Icon string
+	Keys                                         []string
+	Decide                                       map[string]string
+	Sync, Data                                   bool
 }
 
 func (s *server) do(op string, q request) (any, error) {
@@ -300,6 +303,11 @@ func (s *server) do(op string, q request) (any, error) {
 		}
 		return r, nil
 	case "rename":
+		if q.Color != "" {
+			if err := s.c.setLook(q.Id, look{q.Color, q.Icon}); err != nil {
+				return nil, err
+			}
+		}
 		return nil, s.c.rename(q.Id, q.Name)
 	case "forget":
 		return nil, s.c.forgetLogin(q.Id)

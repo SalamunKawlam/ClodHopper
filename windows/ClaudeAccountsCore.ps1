@@ -226,6 +226,7 @@ function Initialize-SyncCore([string]$Root) {
     $script:LoginStore   = Join-Path $env:LOCALAPPDATA 'ClaudeAccountSwitcher\logins'
     $script:RemovedPath  = Join-Path $env:LOCALAPPDATA 'ClaudeAccountSwitcher\removed-accounts.json'
     $script:SettingsPath = Join-Path $env:LOCALAPPDATA 'ClaudeAccountSwitcher\settings.json'
+    $script:LooksPath    = Join-Path $env:LOCALAPPDATA 'ClaudeAccountSwitcher\looks.json'
     $script:ThreadCacheDir = Join-Path $env:LOCALAPPDATA 'ClaudeAccountSwitcher\thread-cache'
     $script:skippedMissing = 0
     $script:transcriptPaths = $null      # listed when first needed: with many chats it takes a while
@@ -325,6 +326,48 @@ function Save-AppSettings($Settings) {
     $dir = Split-Path -Parent $script:SettingsPath
     if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
     [System.IO.File]::WriteAllText($script:SettingsPath, ($Settings | ConvertTo-Json), $script:Utf8NoBom)
+}
+
+# ---- Avatars ----
+# Per account: a colour, and an icon ('' for the first letter of its name).
+$LookColors = 'orange', 'blue', 'green', 'purple', 'pink', 'gray'
+$LookIcons = 'person', 'work', 'home', 'school', 'code', 'star', 'heart'
+function Read-AccountLooks {
+    $looks = @{}
+    if (Test-Path -LiteralPath $script:LooksPath) {
+        try {
+            $saved = Get-Content -LiteralPath $script:LooksPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            foreach ($p in $saved.PSObject.Properties) {
+                if ($p.Value.Color -notin $LookColors) { continue }
+                $looks[$p.Name] = [pscustomobject]@{ Color = [string]$p.Value.Color; Icon = $(if ($p.Value.Icon -in $LookIcons) { [string]$p.Value.Icon } else { '' }) }
+            }
+        } catch { }
+    }
+    return $looks
+}
+
+function Save-AccountLooks([hashtable]$Looks) {
+    $dir = Split-Path -Parent $script:LooksPath
+    if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    $out = [ordered]@{}
+    foreach ($k in ($Looks.Keys | Sort-Object)) { $out[$k] = $Looks[$k] }
+    [System.IO.File]::WriteAllText($script:LooksPath, ($out | ConvertTo-Json), $script:Utf8NoBom)
+}
+
+# A colour for an account that has none: any that no other account has, while there are some.
+function Get-FreeColor([string[]]$Used) {
+    $free = @($LookColors | Where-Object { $_ -ne 'gray' -and $Used -notcontains $_ })
+    if (-not $free.Count) { $free = @($LookColors | Where-Object { $_ -ne 'gray' }) }
+    return (Get-Random -InputObject $free)
+}
+
+# The letter shown for a name: its first letter or digit, else its first character.
+function Get-Initial([string]$Name) {
+    $Name = $Name.Trim()
+    if (-not $Name) { return '' }
+    $i = 0
+    for ($n = 0; $n -lt $Name.Length; $n++) { if ([char]::IsLetterOrDigit($Name, $n)) { $i = $n; break } }
+    return [System.Globalization.StringInfo]::GetNextTextElement($Name, $i).ToUpper()
 }
 
 # ---- Removed accounts ----

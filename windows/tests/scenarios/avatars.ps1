@@ -1,0 +1,49 @@
+function Wait-J { while ($script:Job) { Start-Sleep -Milliseconds 100; Update-Job } }
+function Test-That($Ok, $What) { $(if ($Ok) { 'PASS' } else { 'FAIL' }) + " $What" }
+function Row($Id) { @($ui.AccountList.ItemsSource | ? { $_.Id -eq $Id })[0] }
+function Saved { Get-Content $script:LooksPath -Raw | ConvertFrom-Json }
+$script:Win.Left = -20000; $script:Win.Show()
+
+# As when the app is opened again: the accounts are known, the chats not yet.
+Invoke-Refresh -Quiet; Wait-J; $script:State = $null; Update-Accounts
+$rows = $ui.AccountList.ItemsSource; $first = @($rows)[0]
+"before the check: $(($rows | % { "$($_.Name) $($_.Color) '$($_.Letter)'" }) -join '; ')"
+Test-That (@($rows.Color | Sort-Object -Unique).Count -eq @($rows).Count -and $rows.Color -notcontains 'gray') 'every account has its own color, and gray only when picked'
+$named = @($rows | ? { $script:Names[$_.Id] }); $plain = @($rows | ? { -not $script:Names[$_.Id] })
+Test-That ($named.Count -and -not @($named | ? { $_.Letter -cne $_.Name.Substring(0, 1).ToUpper() -or $_.Glyph }).Count) 'a named account shows its first letter'
+Test-That (-not @($plain | ? { $_.Letter -or -not $_.Glyph }).Count) 'an account without a name shows a person, not a letter'
+$colors = $rows.Color -join ' '; $sub = $first.SkelVis
+Invoke-Refresh -Quiet; Wait-J
+Test-That ([object]::ReferenceEquals(@($ui.AccountList.ItemsSource)[0], $first) -and $sub -eq 'Visible' -and $first.SkelVis -ne 'Visible' -and $first.Sub -match '[1-9]\d* chat') "the check fills in the same rows instead of drawing new ones ($($first.Sub))"
+Test-That (($ui.AccountList.ItemsSource.Color -join ' ') -eq $colors) 'and the colors stay'
+Test-That ((Get-Initial ' "zoe') -ceq 'Z' -and (Get-Initial '3 cats') -ceq '3' -and (Get-Initial '  ') -eq '') 'the letter skips quotes and spaces'
+
+# Drive the real dialog: pick a color and an icon, then Save or Cancel.
+function Use-Dialog($Id, [scriptblock]$Do, $Button) {
+    $script:Do = $Do; $script:Press = $Button
+    $script:T2 = New-Object System.Windows.Threading.DispatcherTimer
+    $script:T2.Interval = [TimeSpan]::FromMilliseconds(300)
+    $script:T2.Add_Tick({
+        if ($ui.DialogLayer.Visibility -ne 'Visible') { return }
+        $script:T2.Stop(); . $script:Do
+        $script:Press.RaiseEvent((New-Object System.Windows.RoutedEventArgs ([System.Windows.Controls.Button]::ClickEvent)))
+    })
+    $script:T2.Start(); Invoke-Rename (Row $Id)
+}
+function Pick($Panel, $What) { @($Panel.Children | ? { $_.Uid -eq $What })[0].IsChecked = $true }
+$id = $named[0].Id; $other = @($rows | ? { $_.Id -ne $id })[0]; $was = $other.Color
+Use-Dialog $id { Pick $ui.DlgColors 'gray'; Pick $ui.DlgIcons 'star'; $script:Seen = "$($ui.DlgAvatar.Tag) $([bool]$ui.DlgLetter.Text) $($ui.DlgGlyph.Data.Bounds.Width -gt 5)" } $ui.DlgPrimary
+Test-That ($script:Seen -eq 'gray False True') "the box shows the choice at once ($($script:Seen))"
+Test-That ((Row $id).Color -eq 'gray' -and (Row $id).Glyph -and -not (Row $id).Letter) 'the row shows the picked color and icon'
+Test-That ((Saved).$id.Color -eq 'gray' -and (Saved).$id.Icon -eq 'star' -and (Read-AccountLooks)[$id].Icon -eq 'star') 'the choice is saved'
+Test-That ((Row $other.Id).Color -eq $was) 'other accounts keep theirs'
+Use-Dialog $id { Pick $ui.DlgColors 'blue'; Pick $ui.DlgIcons '' } $ui.DlgSecondary
+Test-That ((Row $id).Color -eq 'gray' -and (Saved).$id.Icon -eq 'star') 'Cancel changes nothing'
+Use-Dialog $id { Pick $ui.DlgIcons ''; $ui.DlgInput.Text = 'zed' } $ui.DlgPrimary
+Test-That ((Row $id).Letter -ceq 'Z' -and -not (Row $id).Glyph) 'back to a letter, of the new name'
+
+$gone = @($ui.AccountList.ItemsSource | ? { -not $_.Here })[0].Id
+$script:TestAnswer = { [pscustomobject]@{ Ok = $true; Text = ''; Switch = $false } }
+Invoke-DeleteAccount (Row $gone); Wait-J
+Test-That (-not (Row $gone) -and -not (Saved).$gone -and @((Saved).PSObject.Properties).Count -eq @($rows).Count - 1) 'removing an account and its chats drops only its avatar'
+$script:Win.Close()

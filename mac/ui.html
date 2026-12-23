@@ -47,6 +47,41 @@ h1{font-size:25px;line-height:1.2;font-weight:600;margin:0;letter-spacing:-.01em
 h2{font-size:14px;font-weight:600;margin:26px 2px 8px}
 .sub{font-size:12px;color:var(--dim)}
 .tip{margin:8px 2px 0}
+/* Avatars: a soft circle with a letter or an icon */
+.av{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;background:var(--soft);color:var(--deep);font-size:15px;font-weight:600;line-height:1;transition:background .12s,filter .12s}
+.av svg{width:18px;height:18px;stroke-width:2.2}
+.card>.av{margin:0 -6px}
+button.av:hover{filter:brightness(.96)}button.av:active{filter:brightness(.91)}
+.dark button.av:hover{filter:brightness(1.15)}.dark button.av:active{filter:brightness(1.3)}
+.orange{--soft:#ffe1d2;--deep:#a8401c}.dark .orange{--soft:#573222;--deep:#ffb797}
+.blue{--soft:#dae8fb;--deep:#1f5a9e}.dark .blue{--soft:#223b5a;--deep:#a3cbf7}
+.green{--soft:#d9efdd;--deep:#22683a}.dark .green{--soft:#24442e;--deep:#98d9a9}
+.purple{--soft:#e8e1fa;--deep:#6244ae}.dark .purple{--soft:#3d3260;--deep:#cbbcfa}
+.pink{--soft:#fbdfe9;--deep:#a1305c}.dark .pink{--soft:#562c3f;--deep:#f6aeca}
+.gray{--soft:#e6e6e6;--deep:#4f4f4f}.dark .gray{--soft:#464646;--deep:#dcdcdc}
+.who{display:flex;align-items:center;gap:14px;margin-top:16px}
+.who .av{width:48px;height:48px;font-size:22px}
+.who .av svg{width:26px;height:26px}
+.body .who input[type=text]{margin:0;flex:1;min-width:0}
+.choices{display:flex;gap:10px;margin:7px 0 0 -4px}
+.choices label{position:relative;width:34px;height:34px;display:grid;place-items:center}
+.choices input{position:absolute;inset:0;width:34px;height:34px;margin:0;opacity:0}
+.choices .av{pointer-events:none}
+.choices .swatch{width:26px;height:26px}
+.choices .swatch svg{width:14px;height:14px;opacity:0;stroke-width:2.8;transition:opacity .12s}
+.choices :checked+.swatch{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--deep)}
+.choices :checked+.swatch svg{opacity:1}
+.choices label:hover .swatch{filter:brightness(.96)}
+.choices .mark{width:34px;height:34px}
+.choices :not(:checked)+.mark{background:none;color:var(--dim)}
+.choices label:hover :not(:checked)+.mark{background:rgba(var(--tint),.06)}
+.choices :disabled+.mark{opacity:.35}
+.choices :focus-visible+.av{outline:2px solid var(--text);outline-offset:2px}
+.choices :checked:focus-visible+.swatch{outline-offset:5px}
+#syncCard{position:relative}
+#syncCard .bar{position:absolute;left:52px;right:16px;bottom:5px;margin:0}
+.fresh{animation:fade .25s ease-out}
+#home:not(.ready) .scroll>:not(.cover){visibility:hidden}
 .card{display:flex;align-items:center;gap:16px;width:100%;min-height:62px;padding:11px 16px;margin-bottom:5px;background:var(--card);border:1px solid var(--line);border-radius:9px}
 .card>div{flex:1;min-width:0}
 .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -153,7 +188,7 @@ dialog::backdrop{background:rgba(0,0,0,.38);animation:fade .15s}
 .menu svg{width:15px;height:15px}
 .menu hr{border:0;border-top:1px solid var(--line);margin:5px -5px}
 [hidden]{display:none!important}
-@media (prefers-reduced-motion:reduce){.page.on,.info,.menu,dialog[open],dialog::backdrop{animation:none}*{transition:none!important}}
+@media (prefers-reduced-motion:reduce){.page.on,.info,.menu,.fresh,dialog[open],dialog::backdrop{animation:none}*{transition:none!important}}
 </style>
 </head>
 <body>
@@ -208,7 +243,9 @@ dialog::backdrop{background:rgba(0,0,0,.38);animation:fade .15s}
 <dialog id="ask"><form method="dialog"><div class="body"><h3 id="askTitle"></h3><p id="askText"></p>
   <label class="sw" id="askSw"><div>Sync chats first<div class="sub" id="askSwText"></div></div><input type="checkbox" role="switch" id="askSwitch"></label>
   <p class="sub" id="askNote" style="font-size:13px"></p>
-  <input type="text" id="askInput" maxlength="40" autocomplete="off" spellcheck="false"></div>
+  <div class="who" id="askWho"><span class="av" id="askAv" aria-hidden="true"></span><input type="text" id="askInput" aria-label="Name" maxlength="40" autocomplete="off" spellcheck="false"></div>
+  <div id="askLook"><p class="sub" id="colorLabel" style="margin-top:18px">Color</p><div class="choices" id="askColors" role="radiogroup" aria-labelledby="colorLabel"></div>
+  <p class="sub" id="iconLabel" style="margin-top:12px">Letter or icon</p><div class="choices" id="askIcons" role="radiogroup" aria-labelledby="iconLabel"></div></div></div>
   <div class="foot"><button class="btn" value="no" id="askNo" type="button"></button><button class="btn main" value="yes" id="askYes"></button></div></form></dialog>
 <dialog id="busy"><div class="body"><h3 id="busyTitle"></h3><p id="busyText" class="sub" style="font-size:14px"></p><div class="bar" style="margin:16px 0 4px"><i></i></div></div></dialog>
 <script>
@@ -222,6 +259,12 @@ const I = {
   warn: '<path d="M10 3L2.500 16.500h15zM10 8v4M10 14.300v.1"/>', x: '<path d="M5 5l10 10M15 5L5 15"/>',
   trash: '<path d="M3.500 5.500h13M8 5V3h4v2M5 5.500l.800 11.500h8.400L15 5.500M8.300 8.500v5.500M11.700 8.500v5.500"/>',
   more: '<g fill="currentColor" stroke="none"><circle cx="4" cy="10" r="1.500"/><circle cx="10" cy="10" r="1.500"/><circle cx="16" cy="10" r="1.500"/></g>',
+  work: '<path d="M4.5 6.5h11a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2V8.500a2 2 0 0 1 2-2zM7 6.500V5a1.500 1.500 0 0 1 1.500-1.500h3A1.500 1.500 0 0 1 13 5v1.500M2.500 11.200h15"/>',
+  home: '<path d="M3 9.500L10 3l7 6.500V16a1 1 0 0 1-1 1h-3.500v-5h-5v5H4a1 1 0 0 1-1-1z"/>',
+  school: '<path d="M10 4L1.500 8 10 12l8.500-4zM5 10v4c1.300 1.200 3 1.800 5 1.800s3.700-.6 5-1.800v-4"/>',
+  code: '<path d="M7 5.500L2.500 10 7 14.500M13 5.500l4.500 4.500-4.500 4.500"/>',
+  star: '<path d="M10 2.800l2.200 4.500 5 .7-3.600 3.500.85 5L10 14.200l-4.450 2.300.85-5L2.800 8l5-.7z"/>',
+  heart: '<path d="M10 16.500S3 12.500 3 7.800A3.800 3.800 0 0 1 10 5.700 3.800 3.800 0 0 1 17 7.800C17 12.500 10 16.500 10 16.500z"/>',
   pen: '<path d="M12.500 4.500l3 3L7 16l-3.500.500L4 13z"/>', key: '<circle cx="7" cy="13" r="3.500"/><path d="M9.500 10.500L16.500 3.500M13.500 6.500l2.500 2.500"/>',
 };
 const svg = (n) => `<svg viewBox="0 0 20 20" aria-hidden="true">${I[n]}</svg>`;
@@ -232,6 +275,10 @@ const join = (a) => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' an
 
 let st = null, data = null, checkedAt = 0, checkError = '', opening = 0, busyOn = false, back = '';
 const nameOf = (id) => (st.names && st.names[id]) || 'Account ' + id.slice(0, 8);
+// The avatar: an icon, or the first letter or digit of the name.
+const COLORS = ['orange', 'blue', 'green', 'purple', 'pink', 'gray'], ICONS = ['', 'person', 'work', 'home', 'school', 'code', 'star', 'heart'];
+const initial = (name) => { const c = [...name.trim()]; return (c.find((x) => /[\p{L}\p{N}]/u.test(x)) || c[0] || '').toUpperCase(); };
+const face = (name, icon) => icon || !initial(name) ? svg(icon || 'person') : esc(initial(name));
 const has = (r, ...k) => Object.values(r.status).some((v) => k.includes(v));
 const isDeleted = (r) => has(r, 'deleted');
 const differs = (r) => has(r, 'behind', 'missing', 'split');
@@ -339,13 +386,14 @@ for (const e of ['focus', 'blur', 'pageshow']) addEventListener(e, turned);
 document.addEventListener('visibilitychange', turned);
 
 // ---- Dialogs ----
-function ask({ title, text = '', yes = 'OK', no = 'Cancel', danger = false, input = null, sync = null, note = '' }) {
+function ask({ title, text = '', yes = 'OK', no = 'Cancel', danger = false, input = null, look = null, sync = null, note = '' }) {
   return new Promise((done) => {
     const d = $('ask'), before = document.activeElement;
     $('askTitle').textContent = title;
     $('askText').textContent = text; $('askText').hidden = !text;
     $('askNote').textContent = note; $('askNote').hidden = !note;
-    $('askInput').hidden = input === null; $('askInput').value = input || '';
+    $('askWho').hidden = input === null; $('askInput').value = input || '';
+    pick = look && { ...look }; $('askLook').hidden = $('askAv').hidden = !look; drawPick();
     $('askSw').hidden = sync === null; $('askSwitch').checked = !!sync; swText();
     $('askYes').textContent = yes; $('askYes').classList.toggle('bad', danger);
     $('askNo').textContent = no || ''; $('askNo').hidden = !no;
@@ -354,7 +402,7 @@ function ask({ title, text = '', yes = 'OK', no = 'Cancel', danger = false, inpu
       if (answered) return; answered = true;
       if (d.open) d.close();
       if (before && before.focus) before.focus({ focusVisible: false });
-      done(ok ? { text: $('askInput').value, sync: $('askSwitch').checked } : null);
+      done(ok ? { text: $('askInput').value, sync: $('askSwitch').checked, look: pick } : null);
     };
     $('askYes').onclick = (e) => { e.preventDefault(); finish(true); };
     $('askNo').onclick = () => finish(false);
@@ -363,6 +411,25 @@ function ask({ title, text = '', yes = 'OK', no = 'Cancel', danger = false, inpu
     if (input !== null) $('askInput').select(); else $('askYes').focus({ focusVisible: false });
   });
 }
+// The avatar being picked in the box.
+let pick = null;
+const choice = (kind, v, label, inner) => `<label title="${label}"><input type="radio" name="${kind}" value="${v}" aria-label="${label}"><span class="av ${kind === 'color' ? 'swatch ' + v : 'mark'}">${inner}</span></label>`;
+const upper = (s) => s[0].toUpperCase() + s.slice(1);
+$('askColors').innerHTML = COLORS.map((c) => choice('color', c, upper(c), svg('check'))).join('');
+$('askIcons').innerHTML = ICONS.map((i) => choice('icon', i, i ? upper(i) : 'First letter of the name', i ? svg(i) : '')).join('');
+function drawPick() {
+  if (!pick) return;
+  const name = $('askInput').value, letter = initial(name), icon = pick.icon || (letter ? '' : 'person');
+  $('askAv').className = 'av ' + pick.color; $('askAv').innerHTML = face(name, icon);
+  for (const b of $('askColors').querySelectorAll('input')) b.checked = b.value === pick.color;
+  for (const b of $('askIcons').querySelectorAll('input')) {
+    b.checked = b.value === icon; b.nextSibling.className = 'av mark ' + pick.color;
+    if (!b.value) { b.disabled = !letter; b.nextSibling.textContent = letter || 'A'; }
+  }
+}
+$('askColors').onchange = (e) => { pick.color = e.target.value; drawPick(); };
+$('askIcons').onchange = (e) => { pick.icon = e.target.value; drawPick(); };
+$('askInput').oninput = drawPick;
 const swText = () => { $('askSwText').textContent = $('askSwitch').checked ? 'Every account gets every chat, with every message' : "Your newest messages here won't show in the other account until you sync"; };
 $('askSwitch').onchange = swText;
 $('ask').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.repeat) e.preventDefault(); });  // a key still held down doesn't confirm
@@ -422,23 +489,36 @@ const MODES = {
   always: ['Always', 'Every account gets every chat before Claude switches'],
   never: ['Never', 'Chats stay as they are until you sync them yourself'],
 };
+// Fills el, if that changes anything. What replaces a placeholder fades in.
+function put(el, html) {
+  if (el.html === html) return false;
+  const waited = /class="(skel|bar)"/.test(el.html || '');
+  el.html = html; el.innerHTML = html;
+  if (waited) for (const c of el.children) c.classList.add('fresh');
+  return true;
+}
 function draw() {
   const list = st.accounts.map((id) => ({ id, here: id === st.signedIn, saved: !!st.saved[id], named: !!st.names[id], name: nameOf(id) }))
     .sort((a, b) => (b.here - a.here) || (b.saved - a.saved) || (b.named - a.named) || a.name.localeCompare(b.name));
-  const box = $('accounts'); box.replaceChildren();
+  // Only what changed is drawn again, so nothing flickers.
+  const box = $('accounts');
+  if (list.map((a) => a.id).join() !== [...box.children].map((c) => c.id.slice(4)).join())
+    box.replaceChildren(...list.map((a) => { const c = document.createElement('div'); c.className = 'card'; c.id = 'acc-' + a.id; return c; }));
   for (const a of list) {
-    const c = document.createElement('div'); c.className = 'card';
+    const c = $('acc-' + a.id), look = st.looks[a.id];
     const sub = data ? `<div class="sub">${!a.here && !a.saved ? 'Not set up yet \u00b7 ' : ''}${(a.id in data.counts ? chats(data.counts[a.id]) : 'Open its Code tab in Claude once, so chats can be synced to it')}</div>` : (checkError ? '' : '<div class="skel"></div>');
     const more = `<button class="btn more" aria-label="More options for ${esc(a.name)}" title="More options" aria-haspopup="menu">${svg('more')}</button>`;
-    c.innerHTML = `${svg('person')}<div><div class="name">${esc(a.name)}</div>${sub}</div>` +
-      (a.here ? `<span class="here">${svg('check')}Signed in</span>` + more : `<span class="split"><button class="btn go">${a.saved ? 'Switch' : 'Set up'}</button>${more}</span>`);
-    if (!a.here) c.querySelector('.go').onclick = () => a.saved ? switchTo(a) : addAccount(a.name);
-    c.querySelector('.more').onclick = (e) => menu(e.currentTarget, [
-      { text: 'Rename', icon: 'pen', go: () => rename(a) },
-      ...(a.saved && !a.here ? [{ text: 'Forget saved sign-in', icon: 'key', go: () => forget(a) }] : []), null,
-      { text: 'Remove account', icon: 'x', red: 1, go: () => remove(a, false) },
-      { text: 'Remove and delete its chats', icon: 'trash', red: 1, go: () => remove(a, true) }]);
-    box.append(c);
+    if (put(c, `<button class="av ${look.Color}" title="Change name, color or icon" aria-label="Change ${esc(a.name)}'s name, color or icon">${face(a.named ? a.name : '', look.Icon)}</button><div><div class="name">${esc(a.name)}</div><div></div></div>` +
+      (a.here ? `<span class="here">${svg('check')}Signed in</span>` + more : `<span class="split"><button class="btn go">${a.saved ? 'Switch' : 'Set up'}</button>${more}</span>`))) {
+      c.firstChild.onclick = () => rename(a);
+      if (!a.here) c.querySelector('.go').onclick = () => a.saved ? switchTo(a) : addAccount(a.name);
+      c.querySelector('.more').onclick = (e) => menu(e.currentTarget, [
+        { text: 'Rename', icon: 'pen', go: () => rename(a) },
+        ...(a.saved && !a.here ? [{ text: 'Forget saved sign-in', icon: 'key', go: () => forget(a) }] : []), null,
+        { text: 'Remove account', icon: 'x', red: 1, go: () => remove(a, false) },
+        { text: 'Remove and delete its chats', icon: 'trash', red: 1, go: () => remove(a, true) }]);
+    }
+    put(c.children[1].lastChild, sub);
   }
   $('modeName').textContent = MODES[st.settings.SwitchSync][0]; $('modeText').textContent = MODES[st.settings.SwitchSync][1];
   const look = THEMES[st.settings.Theme]; $('themeName').textContent = look[0]; $('themeText').textContent = look[1];
@@ -454,22 +534,22 @@ function setOpening() { opening = Date.now() + 20000; drawClaude(); setTimeout(d
 function drawChats() {
   const c = $('syncCard');
   $('openCopy').disabled = !data;
-  $('undoCard').hidden = !(data && data.canUndo);
+  $('undoCard').hidden = !st.canUndo;
   if (!data) {
-    c.innerHTML = checkError ? `${svg('warn')}<div>Couldn't check your chats<div class="sub">${esc(checkError)}</div></div><button class="btn">Check again</button>`
-      : `${svg('sync')}<div>Checking your chats<div class="sub" id="checking">Comparing every account. This takes a few seconds.</div><div class="bar"><i></i></div></div>`;
+    put(c, checkError ? `${svg('warn')}<div>Couldn't check your chats<div class="sub">${esc(checkError)}</div></div><button class="btn">Check again</button>`
+      : `${svg('sync')}<div>Checking your chats<div class="sub" id="checking">Comparing every account. This takes a few seconds.</div><div class="bar"><i></i></div></div>`);
     if (checkError) c.querySelector('button').onclick = () => check();
     return;
   }
   const nd = data.rows.filter(isDeleted).length, n = data.rows.filter(differs).length, stuck = data.rows.filter((r) => has(r, 'stuck')).length;
   const stuckText = stuck ? ` ${chats(stuck)} went on separately in two accounts and can't be joined; each account keeps its own messages.` : '';
   if (n) {
-    c.innerHTML = `${svg('sync')}<div>${n === 1 ? '1 chat is' : n + ' chats are'} different between accounts<div class="sub">Sync all gives every account every chat, with every message. Nothing is deleted.${stuckText}</div></div><span class="split"><button class="btn main">Sync all</button><button class="btn main" aria-label="More ways to sync" title="More ways to sync" aria-haspopup="menu"><svg viewBox="0 0 20 20" stroke-width="2.400"><path d="M4 7l6 6 6-6"/></svg></button></span>`;
+    put(c, `${svg('sync')}<div>${n === 1 ? '1 chat is' : n + ' chats are'} different between accounts<div class="sub">Every account gets every chat and message. Nothing is deleted.${stuckText}</div></div><span class="split"><button class="btn main">Sync all</button><button class="btn main" aria-label="More ways to sync" title="More ways to sync" aria-haspopup="menu"><svg viewBox="0 0 20 20" stroke-width="2.400"><path d="M4 7l6 6 6-6"/></svg></button></span>`);
     c.querySelector('button').onclick = () => sync({}, { title: 'Sync all accounts?', text: 'Every account gets every chat, with every message. Nothing is deleted, and you can undo it.', yes: 'Sync' });
     c.querySelector('.split').lastChild.onclick = (e) => menu(e.currentTarget, [{ text: 'Sync specific chats', icon: 'list', go: openSync }]);
   } else {
     const at = new Date(checkedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    c.innerHTML = `${svg('done')}<div>${stuck || nd ? 'Everything that can be synced is synced' : 'Every account has the same chats'}<div class="sub">${chats(data.rows.length)}, all up to date. Checked at ${at}.${stuckText}</div></div><button class="btn">Check again</button>`;
+    put(c, `${svg('done')}<div>${stuck || nd ? 'Everything that can be synced is synced' : 'Every account has the same chats'}<div class="sub">${chats(data.rows.length)}, all up to date. Checked at ${at}.${stuckText}</div></div><button class="btn">Check again</button>`);
     c.firstChild.style.color = 'var(--ok)'; c.querySelector('button').onclick = () => check();
   }
   const d = $('deletedCard'); d.hidden = !nd;
@@ -570,8 +650,8 @@ async function addAccount(who) {
 $('add').onclick = () => addAccount();
 async function attempt(title, fn) { try { await fn(); return true; } catch (e) { await tell(title, e.message); return false; } }
 async function rename(a) {
-  const r = await ask({ title: 'Rename account', text: `The name is only used in this window. Account ID ${a.id.slice(0, 8)}.`, input: st.names[a.id] || '', yes: 'Save' });
-  if (r) await attempt("Couldn't rename it", async () => { await run('rename', { Id: a.id, Name: r.text }); await load(); });
+  const r = await ask({ title: 'Rename account', text: `The name is only used in this window. Account ID ${a.id.slice(0, 8)}.`, input: st.names[a.id] || '', look: { color: st.looks[a.id].Color, icon: st.looks[a.id].Icon }, yes: 'Save' });
+  if (r) await attempt("Couldn't rename it", async () => { await run('rename', { Id: a.id, Name: r.text, Color: r.look.color, Icon: r.look.icon }); await load(); });
 }
 async function forget(a) {
   if (await ask({ title: `Forget ${a.name}'s saved sign-in?`, text: "You'd need to set it up again to switch to it. Its chats aren't affected.", yes: 'Forget', danger: true }))
@@ -697,7 +777,7 @@ events.onmessage = async (m) => {
 // Coming back after a while: check again, quietly.
 addEventListener('focus', () => { if (data && !busyOn && !document.querySelector('dialog[open]') && $('home').classList.contains('on') && Date.now() - checkedAt > 3e5) check(true); });
 (async () => {
-  await load();
+  try { await load(); } finally { $('home').classList.add('ready'); }
   cover(true);
   turned();
   if (!st.found) { document.querySelectorAll('h2,.card,.tip').forEach((e) => e.remove()); $('claudeBtn').remove(); info("Claude hasn't been opened on this Mac yet. Open it once, then open ClodHopper again.", true); return; }

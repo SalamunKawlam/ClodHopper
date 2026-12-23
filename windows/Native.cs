@@ -1,11 +1,34 @@
 // What the window needs from Windows itself. Built into the exe, so opening the
 // app doesn't have to compile it; run as a script, the app compiles it once.
-using System; using System.Runtime.InteropServices; using System.Threading;
+using System; using System.Collections.Generic; using System.ComponentModel; using System.Runtime.InteropServices; using System.Threading;
 namespace ClaudeAccounts {
 public static class Dpi {
     [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr value);
     [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int processId);
     [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
+}
+// One account in the list. What changes is redrawn by itself, so the rest of the row stays still.
+public class AccountRow : INotifyPropertyChanged {
+    public event PropertyChangedEventHandler PropertyChanged;
+    readonly Dictionary<string, object> all = new Dictionary<string, object>();
+    object Get(string n) { object v; return all.TryGetValue(n, out v) ? v : null; }
+    void Set(string n, object v) { if (Equals(Get(n), v)) return; all[n] = v; var p = PropertyChanged; if (p != null) p(this, new PropertyChangedEventArgs(n)); }
+    public string Id { get { return (string)Get("Id"); } set { Set("Id", value); } }
+    public string Name { get { return (string)Get("Name"); } set { Set("Name", value); } }
+    public string Color { get { return (string)Get("Color"); } set { Set("Color", value); } }
+    public string Letter { get { return (string)Get("Letter"); } set { Set("Letter", value); } }
+    public string Glyph { get { return (string)Get("Glyph"); } set { Set("Glyph", value); } }
+    public string LookName { get { return (string)Get("LookName"); } set { Set("LookName", value); } }
+    public string Sub { get { return (string)Get("Sub"); } set { Set("Sub", value); } }
+    public bool Here { get { return Equals(Get("Here"), true); } set { Set("Here", value); } }
+    public bool Saved { get { return Equals(Get("Saved"), true); } set { Set("Saved", value); } }
+    public string Action { get { return (string)Get("Action"); } set { Set("Action", value); } }
+    public string GoTip { get { return (string)Get("GoTip"); } set { Set("GoTip", value); } }
+    public string SubVis { get { return (string)Get("SubVis"); } set { Set("SubVis", value); } }
+    public string SkelVis { get { return (string)Get("SkelVis"); } set { Set("SkelVis", value); } }
+    public string HereVis { get { return (string)Get("HereVis"); } set { Set("HereVis", value); } }
+    public string GoVis { get { return (string)Get("GoVis"); } set { Set("GoVis", value); } }
+    public string Sort { get { return (string)Get("Sort"); } set { Set("Sort", value); } }
 }
 // Tells Windows where the top bar's own Maximize button is, so pointing at it
 // still offers Windows 11's snap layouts. Windows then handles the mouse there,

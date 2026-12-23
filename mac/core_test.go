@@ -364,3 +364,40 @@ func TestDeleteWhileClaudeIsOpen(t *testing.T) {
 		}
 	}
 }
+
+func TestAvatars(t *testing.T) {
+	c := world(t)
+	ids := []string{idA, idB, "cccccccc-0000-0000-0000-000000000003", "dddddddd-0000-0000-0000-000000000004", "eeeeeeee-0000-0000-0000-000000000005"}
+	first, seen := c.looks(ids), map[string]bool{}
+	for _, id := range ids {
+		if l := first[id]; l.Color == "gray" || l.Icon != "" || seen[l.Color] {
+			t.Fatal("colors should differ, and never be gray by themselves:", first)
+		}
+		seen[first[id].Color] = true
+	}
+	if again := c.looks(ids); again[idA] != first[idA] || again[idB] != first[idB] {
+		t.Fatal("the colors changed by themselves")
+	}
+	if len(c.looks(append(ids, "ffffffff-0000-0000-0000-000000000006"))) != 6 {
+		t.Fatal("a sixth account got no color")
+	}
+	if err := c.setLook(idB, look{"gray", "star"}); err != nil || c.looks(ids)[idB] != (look{"gray", "star"}) || c.looks(ids)[idA] != first[idA] {
+		t.Fatal(err, c.looks(ids))
+	}
+	for _, l := range []look{{"red", ""}, {"blue", "<b>"}} {
+		if c.setLook(idB, l) == nil {
+			t.Fatal("accepted", l)
+		}
+	}
+	if err := c.removeAccount(idB, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := c.readLooks()[idB]; ok || len(c.readLooks()) != 5 {
+		t.Fatal("removing an account and its chats should drop its avatar only")
+	}
+	// A damaged file: everyone just gets a new color.
+	put(t, c.looksPath(), `{"`+idA+`":{"Color":"url(x)","Icon":"x"}}`)
+	if l := c.looks(ids)[idA]; !oneOf(l.Color, lookColors) || l.Icon != "" {
+		t.Fatal(l)
+	}
+}
