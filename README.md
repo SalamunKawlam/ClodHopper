@@ -44,6 +44,7 @@ Open Claude Desktop and sign in at least once before you start.
 | `mac/` | The Mac app (Go) and its build script |
 | `terminal/` | The older text-only version for Windows: syncs chats, doesn't switch accounts |
 | `assets/` | The logo and the script that draws it |
+| `docs/` | The website, ready for GitHub Pages |
 | `dist/` | Finished builds. Not stored in the repository |
 
 ## Build it yourself
@@ -67,3 +68,7 @@ powershell -ExecutionPolicy Bypass -File windows\tests\Run-Tests.ps1
 For the Mac code, run `go test .` inside `mac`.
 
 Both apps use the font [Hanken Grotesk](https://github.com/marcologous/hanken-grotesk) under the SIL Open Font License. The license text is next to the font files.
+
+## License
+
+[MIT](LICENSE)
