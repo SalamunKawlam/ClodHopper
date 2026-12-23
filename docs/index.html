@@ -26,8 +26,8 @@ paint();
 <style>
 @font-face{font-family:"Hanken Grotesk";src:url(fonts/hanken-grotesk.woff2) format("woff2");font-weight:100 900;font-display:swap}
 /* Colours are the app's own (see mac/ui.html), so the two always look related. */
-:root{color-scheme:light;--s1:#b8441f;--s2:#d9623b;--s3:#ec8a63;--s4:#f6b496;--s5:#fbd2bd;--g1:#8c8c95;--g2:#a3a3ab;--g3:#b9b9c0;--g4:#ccccd2;--g5:#dadade;--row:#fff;--mute:#e9e9eb;--bg:#f3f3f4;--card:#fff;--line:#e3e3e5;--text:#1d1d1f;--dim:#636368;--accent:#c24f2a;--accent-over:#a94321;--ok:#1a7f37;--track:#8a8a8f;--sky:#ffede2;--hill:#ffd5bf;--paper:#fff;--ink:#ffd5bf;--sky-text:#5c463c;--burst:#d9623b;--tint:rgba(0,0,0,.05)}
-:root[data-theme=dark]{color-scheme:dark;--s1:#ffc2a3;--s2:#f0946d;--s3:#d9623b;--s4:#a5492c;--s5:#6b3624;--g1:#8f8f98;--g2:#75757d;--g3:#5d5d65;--g4:#494950;--g5:#3a3a3f;--row:#5a3e31;--mute:#2a2a2d;--bg:#1e1e20;--card:#2a2a2d;--line:#3a3a3e;--text:#f2f2f4;--dim:#a6a6ad;--ok:#5fd07a;--sky:#33241d;--hill:#4d3428;--paper:#f6e6dc;--ink:#e9b79c;--sky-text:#d9c0b3;--tint:rgba(255,255,255,.07)}
+:root{color-scheme:light;--logo:#23110b;--s1:#b8441f;--s2:#d9623b;--s3:#ec8a63;--s4:#f6b496;--s5:#fbd2bd;--g1:#8c8c95;--g2:#a3a3ab;--g3:#b9b9c0;--g4:#ccccd2;--g5:#dadade;--row:#fff;--mute:#e9e9eb;--bg:#f3f3f4;--card:#fff;--line:#e3e3e5;--text:#1d1d1f;--dim:#636368;--accent:#c24f2a;--accent-over:#a94321;--ok:#1a7f37;--track:#8a8a8f;--sky:#ffede2;--hill:#ffd5bf;--paper:#fff;--ink:#ffd5bf;--sky-text:#5c463c;--burst:#d9623b;--tint:rgba(0,0,0,.05)}
+:root[data-theme=dark]{color-scheme:dark;--logo:#ffefe6;--s1:#ffc2a3;--s2:#f0946d;--s3:#d9623b;--s4:#a5492c;--s5:#6b3624;--g1:#8f8f98;--g2:#75757d;--g3:#5d5d65;--g4:#494950;--g5:#3a3a3f;--row:#5a3e31;--mute:#2a2a2d;--bg:#1e1e20;--card:#2a2a2d;--line:#3a3a3e;--text:#f2f2f4;--dim:#a6a6ad;--ok:#5fd07a;--sky:#33241d;--hill:#4d3428;--paper:#f6e6dc;--ink:#e9b79c;--sky-text:#d9c0b3;--tint:rgba(255,255,255,.07)}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 body{margin:0;font:18px/1.55 "Hanken Grotesk",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--text);overflow-x:hidden}
@@ -54,7 +54,7 @@ h3{font-size:1.2rem;font-weight:650;letter-spacing:-.01em;line-height:1.3}
 /* Hero: the app's cover, full size. --s is the width of the drawing; the hills scale with it. */
 .hero{--s:clamp(300px,53vw,820px);position:relative;overflow:hidden;padding:0;background:var(--sky);min-height:clamp(600px,54vw,820px)}
 .top{position:relative;z-index:3;display:flex;align-items:center;gap:28px;padding:20px 0}
-.brand{display:flex;align-items:center;gap:11px;margin-right:auto;font-weight:650;font-size:1.1rem;text-decoration:none;min-height:44px}
+.brand{display:flex;align-items:center;gap:11px;margin-right:auto;font-weight:600;color:var(--logo);font-size:1.1rem;text-decoration:none;min-height:44px}
 .brand img{width:34px;height:34px}
 .top a:not(.brand){display:flex;align-items:center;min-height:44px;font-size:1rem;color:var(--sky-text);text-decoration:none}
 .top a:not(.brand):hover{color:var(--text);text-decoration:underline;text-underline-offset:4px}
@@ -133,8 +133,7 @@ code{font:.88em/1.5 "Cascadia Mono",ui-monospace,Menlo,Consolas,monospace;overfl
 .cmd button:hover{background:var(--tint)}
 
 /* Download and footer, one scene */
-.get{--s:clamp(300px,50vw,700px);position:relative;overflow:hidden;background:var(--sky);padding-bottom:calc(var(--s)*62/284 + 72px)}
-.get .wrap{position:relative;z-index:2}
+.get{background:var(--sky)}
 .get .lead{color:var(--sky-text)}
 .files{display:grid;gap:12px;margin-top:36px;max-width:520px}
 .file{display:flex;align-items:center;gap:18px;min-height:88px;padding:16px 24px;border-radius:14px;background:var(--row);color:var(--text);text-decoration:none;font-weight:650;font-size:1.15rem;line-height:1.35;transition:background .15s,color .15s}
@@ -149,9 +148,12 @@ code{font:.88em/1.5 "Cascadia Mono",ui-monospace,Menlo,Consolas,monospace;overfl
 .os{fill:currentColor}
 .more{display:inline-flex;align-items:center;min-height:44px;margin-top:14px;color:var(--sky-text);text-underline-offset:4px}
 .more:hover{color:var(--text)}
-footer{position:relative;margin-top:-2px;background:var(--bg);padding:22px 0 40px;font-size:.95rem;color:var(--dim)}
-footer .wrap{display:flex;flex-wrap:wrap;gap:4px 32px;justify-content:space-between;align-items:center}
-footer a{display:inline-flex;align-items:center;min-height:44px;text-underline-offset:4px}
+footer{background:var(--sky);padding-bottom:28px;font-size:1rem;color:var(--sky-text)}
+.ending{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:center;padding-bottom:28px}
+.lockup{gap:12px;margin-right:auto;font-size:1.9rem;font-weight:600;letter-spacing:-.03em;color:var(--logo)} /* the logo: swirl and name */
+.lockup svg{width:50px;height:50px}
+.note{padding-top:22px;border-top:1px solid var(--hill);font-size:.95rem}
+footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;text-underline-offset:4px}footer a:not(.lockup):hover{color:var(--text);text-decoration:underline}
 
 @media (max-width:1240px){.hero{--s:45vw}}
 @media (max-width:860px){
@@ -160,7 +162,6 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-underline-o
   .say{padding-top:36px}
   .split,.vs{grid-template-columns:1fr}
   .cards{grid-template-columns:1fr 1fr}
-  .get{--s:min(100vw - 48px,480px);padding-bottom:calc(var(--s)*138/284 + 40px)}
 }
 @media (max-width:600px){
   .wrap{width:calc(100% - 40px)}
@@ -323,9 +324,6 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-underline-o
 </main>
 
 <section class="get" id="download">
-  <svg class="scene" viewBox="0 0 284 160" aria-hidden="true"><g transform="translate(142 74)"><g data-m="sun"><use href="#swirl" class="o" x="-54" y="-54" width="108" height="108"/></g></g></svg>
-  <svg class="hill" viewBox="0 98 664 62" preserveAspectRatio="none" aria-hidden="true"><path d="M0 160V138C110 124 220 118 330 116C450 113 560 126 664 98V160Z"/></svg>
-  <svg class="hill front" viewBox="0 132 664 28" preserveAspectRatio="none" aria-hidden="true"><path d="M0 180V150C150 138 260 156 390 146C500 138 590 124 664 132V180Z"/></svg>
   <div class="wrap">
     <h2 data-appear>Pick up where you left off.</h2>
     <div class="files">
@@ -336,7 +334,14 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-underline-o
     <a class="more" href="https://github.com/SalamunKawlam/ClodHopper/releases">All versions on GitHub</a>
   </div>
 </section>
-<footer><div class="wrap"><span>Unofficial. Not made, supported or endorsed by Anthropic.</span><a href="https://github.com/SalamunKawlam/ClodHopper/blob/main/LICENSE">Open source, MIT license</a><a href="https://github.com/SalamunKawlam/ClodHopper">ClodHopper on GitHub</a></div></footer>
+<footer><div class="wrap">
+  <div class="ending">
+    <a class="lockup" href="#top"><svg aria-hidden="true"><use href="#swirl" class="o"/></svg>ClodHopper</a>
+    <a href="https://github.com/SalamunKawlam/ClodHopper/blob/main/LICENSE">Open source</a>
+    <a href="https://github.com/SalamunKawlam/ClodHopper">GitHub</a>
+  </div>
+  <p class="note">Unofficial. Not made, supported or endorsed by Anthropic.</p>
+</div></footer>
 
 <script>
 'use strict';
@@ -365,7 +370,7 @@ if (!calm && document.body.animate) {
   // Each step: seconds, value, easing on the way to the next one.
   const go = (el, make, steps, secs, once) => {
     const a = el.animate(steps.map(([at, v, easing = mid]) => ({ offset: at / secs, easing, ...make(v) })), { duration: secs * 1000, delay: once ? 0 : 1800, iterations: once ? 1 : Infinity, fill: 'backwards' });
-    const box = el.closest('.hero,.get,.yes'); running.set(box, [...(running.get(box) || []), a]);
+    const box = el.closest('.hero,.yes'); running.set(box, [...(running.get(box) || []), a]);
   };
   const hero = $('top'), m = (n) => hero.querySelector(`[data-m=${n}]`);
   go(m('rise'), y, [[0, 110, up], [1.6, 0]], 1.6, true);
