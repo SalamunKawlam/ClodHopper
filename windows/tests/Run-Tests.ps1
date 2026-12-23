@@ -50,7 +50,7 @@ switch ($Name) {
     }
 }
 $app = Split-Path $PSScriptRoot
-Copy-Item "$app\Build-Exe.ps1", "$app\ClaudeAccounts.ico" $W
+Copy-Item "$app\Build-Exe.ps1", "$app\ClaudeAccounts.ico" $W; Copy-Item "$app\fonts" $W -Recurse
 & "$W\Build-Exe.ps1" -Out "$W\test.exe" | Out-Null
 if (-not (Get-Content "$W\ClaudeAccountsCore.ps1" -Raw).Contains('return [bool]$env:FAKE_CLAUDE_RUNNING')) { throw 'The copy could touch the real Claude; stopping.' }
 # The last line proves the test ran to its end instead of stopping halfway.

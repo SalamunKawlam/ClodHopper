@@ -16,7 +16,7 @@ $ErrorActionPreference = 'Stop'
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (-not (Test-Path -LiteralPath $csc)) { $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe' }
 $sma = [System.Management.Automation.PSObject].Assembly.Location
-$files = 'Claude-Accounts.ps1', 'ClaudeAccountsCore.ps1', 'ClaudeAccountsWorker.ps1', 'ClaudeAccounts.ico'
+$files = 'Claude-Accounts.ps1', 'ClaudeAccountsCore.ps1', 'ClaudeAccountsWorker.ps1', 'ClaudeAccounts.ico', 'fonts\HankenGrotesk-Regular.ttf', 'fonts\HankenGrotesk-SemiBold.ttf', 'fonts\OFL.txt'
 foreach ($f in $files) { if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot $f))) { throw "Missing $f next to this script." } }
 
 $source = @'
@@ -36,7 +36,7 @@ using System.Windows.Forms;
 [assembly: AssemblyFileVersion("1.5.0.0")]
 
 static class Program {
-    static readonly string[] Files = { "Claude-Accounts.ps1", "ClaudeAccountsCore.ps1", "ClaudeAccountsWorker.ps1", "ClaudeAccounts.ico" };
+    static readonly string[] Files = { "Claude-Accounts.ps1", "ClaudeAccountsCore.ps1", "ClaudeAccountsWorker.ps1", "ClaudeAccounts.ico", @"fonts\HankenGrotesk-Regular.ttf", @"fonts\HankenGrotesk-SemiBold.ttf", @"fonts\OFL.txt" };
 
     [STAThread]
     static int Main(string[] args) {
@@ -99,7 +99,7 @@ static class Program {
         string dir = Path.Combine(root, hash);
         if (!File.Exists(Path.Combine(dir, ".complete"))) {
             string tmp = dir + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            Directory.CreateDirectory(tmp);
+            Directory.CreateDirectory(Path.Combine(tmp, "fonts"));
             for (int i = 0; i < Files.Length; i++) File.WriteAllBytes(Path.Combine(tmp, Files[i]), data[i]);
             File.WriteAllText(Path.Combine(tmp, ".complete"), "");
             try { Directory.Move(tmp, dir); }

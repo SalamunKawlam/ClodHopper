@@ -83,6 +83,7 @@ func main() {
 	add(app+"PkgInfo", []byte("APPL????"), 0o644)
 	add(app+"MacOS/clodhopper", fat(must(os.ReadFile(filepath.Join(work, "amd64"))), must(os.ReadFile(filepath.Join(work, "arm64")))), 0o755)
 	add(app+"Resources/AppIcon.icns", icns(work), 0o644)
+	add(app+"Resources/Hanken Grotesk licence.txt", must(os.ReadFile("fonts/OFL.txt")), 0o644)
 	if err := z.Close(); err != nil {
 		panic(err)
 	}

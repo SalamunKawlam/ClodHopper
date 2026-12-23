@@ -8,16 +8,21 @@ function Test-WindowsDark { return $script:PcDark }
 $script:Win.WindowStartupLocation='Manual'; $script:Win.Left=-20000; $script:Win.Top=-20000; $script:Win.ShowInTaskbar=$false; $script:Win.Show(); Pump 200
 $bg = { $ui.RootGrid.Background.Color.ToString() }
 Ok ((& $bg) -eq '#FFF3F3F3') 'starts light, as saved'
-$light = $script:BarColor
-Ok ($light -eq 0xE2EDFF) 'title bar has the colour of the cover'
-Show-Page 'sync'; Ok ($script:BarColor -eq 0xF3F3F3) 'title bar follows the page'
-Show-Page 'home'; Ok ($script:BarColor -eq $light) 'and goes back with it'
-Set-Busy 'x' 'y'; Ok ($script:BarColor -ne $light) 'title bar dims with the window'; Clear-Busy; Ok ($script:BarColor -eq $light) 'and lights up again'
+$bar = { $ui.TopBar.Background.Color.ToString() }; $light = & $bar
+Ok ($light -eq '#FFFFEDE2') 'title bar has the colour of the cover'
+Show-Page 'sync'; Ok ((& $bar) -eq '#FFF3F3F3') 'title bar follows the page'
+Show-Page 'home'; Ok ((& $bar) -eq $light) 'and goes back with it'
+Set-Busy 'x' 'y'; Pump 50; Ok ($ui.Busy.ActualHeight -eq $ui.RootGrid.ActualHeight) 'title bar dims with the window'; Clear-Busy
+$files = foreach ($w in 'Normal', 'SemiBold') {
+    $g = $null; $face = New-Object System.Windows.Media.Typeface $ui.AddBtn.FontFamily, 'Normal', $w, 'Normal'
+    if ($face.TryGetGlyphTypeface([ref]$g)) { Split-Path -Leaf $g.FontUri.LocalPath }
+}
+Ok ("$files" -eq 'HankenGrotesk-Regular.ttf HankenGrotesk-SemiBold.ttf') 'text uses the app''s own font, with a real bold'
 $ui.HomeScroll.ScrollToEnd(); Pump 100
-Ok ($ui.HomeScroll.VerticalOffset -lt 130 -or $script:BarColor -eq 0xF3F3F3) 'title bar matches the page below the cover'
+Ok ($ui.HomeScroll.VerticalOffset -lt 130 -or (& $bar) -eq '#FFF3F3F3') 'title bar matches the page below the cover'
 $ui.HomeScroll.ScrollToTop(); Pump 100
 Set-Theme 'dark'; Pump 100
-Ok ((& $bg) -eq '#FF202020' -and $script:BarColor -eq 0x1D2433) 'dark: window and title bar'
+Ok ((& $bg) -eq '#FF202020' -and (& $bar) -eq '#FF33241D') 'dark: window and title bar'
 Ok ((Read-AppSettings).Theme -eq 'dark' -and (Read-AppSettings).SwitchSync -eq 'ask') 'theme is saved, other settings kept'
 Ok ($ui.ThemeName.Text -eq 'Dark' -and $ui.AddBtn.Foreground.Color.ToString() -eq '#FFF3F3F3') 'card and buttons follow'
 $menu = New-Menu; [void]$menu.Items.Add((New-MenuEntry 'Remove' 'Show-Page' 'home' -Danger)); [void]$menu.Items.Add((New-MenuEntry 'Plain' 'Show-Page' 'home'))

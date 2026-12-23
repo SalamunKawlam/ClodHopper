@@ -12,35 +12,38 @@ document.documentElement.classList.toggle('dark', systemDark.matches);
 document.documentElement.classList.toggle('window', location.hash === '#window');  // in the app's own window
 </script>
 <style>
-:root{color-scheme:light;--link:#0064d1;--bg:#f3f3f4;--card:#fff;--line:#e3e3e5;--text:#1d1d1f;--dim:#636368;--accent:#0064d1;--on-accent:#fff;--tint:0,0,0;--field:#fff;--ok:#1a7f37;--danger:#c42b1c;--good-bg:#e2f5e3;--good-line:#c5e6c8;--warn-bg:#fff4d6;--warn-line:#eedda5;--warn:#8a5300;--amber:#c27c0e;--track:#8a8a8f;--sky:#ffede2;--hill:#ffd5bf;--paper:#fff;--ink:#ffd5bf;--sky-text:#5c463c}
-:root.dark{color-scheme:dark;--link:#6db0ff;--bg:#1e1e20;--card:#2a2a2d;--line:#3a3a3e;--text:#f2f2f4;--dim:#a6a6ad;--accent:#0a6fe0;--tint:255,255,255;--field:#1f1f22;--ok:#5fd07a;--danger:#ff7b6e;--good-bg:#1e3524;--good-line:#2d4f36;--warn-bg:#3a3018;--warn-line:#574823;--warn:#f0c060;--amber:#f0b040;--sky:#33241d;--hill:#4d3428;--paper:#f6e6dc;--ink:#e9b79c;--sky-text:#d9c0b3}
+@font-face{font-family:"Hanken Grotesk";src:url(font.woff2) format("woff2");font-weight:100 900;font-display:block}
+:root{--bar:48px;--logo:#23110b;color-scheme:light;--link:#0064d1;--bg:#f3f3f4;--card:#fff;--line:#e3e3e5;--text:#1d1d1f;--dim:#636368;--accent:#0064d1;--on-accent:#fff;--tint:0,0,0;--field:#fff;--ok:#1a7f37;--danger:#c42b1c;--good-bg:#e2f5e3;--good-line:#c5e6c8;--warn-bg:#fff4d6;--warn-line:#eedda5;--warn:#8a5300;--amber:#c27c0e;--track:#8a8a8f;--sky:#ffede2;--hill:#ffd5bf;--paper:#fff;--ink:#ffd5bf;--sky-text:#5c463c}
+:root.dark{--logo:#ffefe6;color-scheme:dark;--link:#6db0ff;--bg:#1e1e20;--card:#2a2a2d;--line:#3a3a3e;--text:#f2f2f4;--dim:#a6a6ad;--accent:#0a6fe0;--tint:255,255,255;--field:#1f1f22;--ok:#5fd07a;--danger:#ff7b6e;--good-bg:#1e3524;--good-line:#2d4f36;--warn-bg:#3a3018;--warn-line:#574823;--warn:#f0c060;--amber:#f0b040;--sky:#33241d;--hill:#4d3428;--paper:#f6e6dc;--ink:#e9b79c;--sky-text:#d9c0b3}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--top,var(--sky));color:var(--text);-webkit-user-select:none;user-select:none;cursor:default;overflow:hidden}
+body{font:14px/1.4 "Hanken Grotesk",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--top,var(--sky));color:var(--text);-webkit-user-select:none;user-select:none;cursor:default;overflow:hidden}
 button,input{font:inherit;color:inherit}
 button{background:none;border:0;padding:0;text-align:inherit}
 svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
 :focus{outline:none}
 :focus-visible{outline:2px solid var(--text);outline-offset:2px}
-.window{--bar:28px}
-#bar{height:var(--bar,0);background:var(--top,var(--sky))}
-.page{position:absolute;inset:var(--bar,0) 0 0;display:none;flex-direction:column;background:var(--bg)}
+#bar{display:flex;align-items:center;gap:8px;height:var(--bar);padding-left:32px;background:var(--top,var(--sky));color:var(--logo);font-size:17px;font-weight:600}
+#bar svg{width:27px;height:27px;stroke:none;fill:#d9623b}
+/* In its own window on a Mac: beside the round window buttons, level with them */
+.window{--bar:36px}
+.window #bar{padding:0 0 8px 82px;gap:6px;font-size:14px}
+.window #bar svg{width:22px;height:22px}
+.page{position:absolute;inset:var(--bar) 0 0;display:none;flex-direction:column;background:var(--bg)}
 .page.on{display:flex;animation:in .2s ease-out}
 .page.on.back{animation-name:inback}
 @keyframes in{from{opacity:0;transform:translateX(20px)}}
 @keyframes inback{from{opacity:0;transform:translateX(-20px)}}
 @keyframes drop{from{opacity:0;transform:translateY(-8px)}}
 .scroll{flex:1;overflow-y:auto;padding:0 32px 26px}
-.cover{position:relative;height:160px;margin:0 -32px;padding:42px 32px 0;background:var(--sky);overflow:hidden}
+.cover{position:relative;height:160px;margin:0 -32px;padding:18px 32px 0;background:var(--sky);overflow:hidden}
 .cover svg{position:absolute;right:24px;bottom:0;width:284px;height:160px;stroke:none;overflow:visible}
 .cover .hill{left:0;right:0;bottom:-1px;width:100%;height:62px;fill:var(--hill)}
 .cover .front{height:34px;fill:var(--bg)}
-.cover h1,.cover .sub{position:relative;color:var(--sky-text)}
-.cover h1{color:var(--text)}
-.cover .sub{font-size:13px;margin-top:2px}
+.cover h1{position:relative}
 .cover .o{fill:#d9623b}.cover .w{fill:var(--paper)}.cover .p{fill:var(--ink)}
 .cover+.info{margin-top:12px}
-h1{font-size:26px;font-weight:650;margin:0;letter-spacing:-.01em}
+h1{font-size:25px;line-height:1.2;font-weight:600;margin:0;letter-spacing:-.01em}
 h2{font-size:14px;font-weight:600;margin:26px 2px 8px}
 .sub{font-size:12px;color:var(--dim)}
 .tip{margin:8px 2px 0}
@@ -101,7 +104,7 @@ footer span{flex:1}
 .dot.open{background:var(--ok)}.dot.wait{background:var(--amber)}
 .sheet{padding:22px 32px 20px}
 .head{display:flex;align-items:center;gap:8px;margin-left:-8px}
-.head h1{font-size:22px}
+.head h1{font-size:23px}
 .sheet p{margin:8px 0 14px;color:var(--dim)}
 .list{flex:1;min-height:0;overflow-y:auto;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:4px;position:relative}
 .none{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--dim);padding:24px}
@@ -128,7 +131,7 @@ dialog::backdrop{background:rgba(0,0,0,.38);animation:fade .15s}
 @keyframes pop{from{opacity:0;transform:scale(1.04)}}
 @keyframes fade{from{opacity:0}}
 .body{padding:20px 22px}
-.body h3{font-size:18px;font-weight:650;margin:0;overflow-wrap:anywhere}
+.body h3{font-size:19px;font-weight:600;margin:0;overflow-wrap:anywhere}
 .body p{margin:10px 0 0;white-space:pre-line;-webkit-user-select:text;user-select:text;overflow-wrap:anywhere}
 .body input[type=text]{width:100%;height:32px;margin-top:14px;padding:0 10px;border:1px solid var(--line);border-radius:7px;background:var(--field);-webkit-user-select:text;user-select:text}
 .body input[type=text]:focus{outline:2px solid var(--accent);outline-offset:-1px}
@@ -154,7 +157,7 @@ dialog::backdrop{background:rgba(0,0,0,.38);animation:fade .15s}
 </style>
 </head>
 <body>
-<div id="bar"></div>
+<div id="bar"><svg viewBox="2.2 2.2 23.6 23.6" aria-hidden="true"><path d="M12.97,14.2L12.76,13.32 12.65,12.34 12.67,11.33 12.84,10.3 13.17,9.29 13.66,8.31 14.31,7.39 15.11,6.54 16.07,5.79 17.16,5.16 18.37,4.66 19.59,4.34A1.54,1.54 0 0 1 20.26,7.35L19.22,7.54 18.35,7.82 17.58,8.19 16.9,8.64 16.32,9.15 15.83,9.72 15.45,10.33 15.17,10.98 14.99,11.64 14.91,12.33 14.92,13.03 15.03,13.8ZM13.13,13.41L13.6,12.64 14.22,11.87 14.95,11.17 15.79,10.57 16.74,10.08 17.78,9.74 18.9,9.54 20.06,9.51 21.27,9.65 22.49,9.98 23.69,10.49 24.78,11.12A1.54,1.54 0 0 1 23.13,13.72L22.26,13.12 21.45,12.7 20.64,12.42 19.84,12.26 19.07,12.21 18.32,12.27 17.62,12.43 16.97,12.69 16.37,13.04 15.82,13.46 15.34,13.96 14.87,14.59ZM13.8,12.97L14.68,12.76 15.66,12.65 16.67,12.67 17.7,12.84 18.71,13.17 19.69,13.66 20.61,14.31 21.46,15.11 22.21,16.07 22.84,17.16 23.34,18.37 23.66,19.59A1.54,1.54 0 0 1 20.65,20.26L20.46,19.22 20.18,18.35 19.81,17.58 19.36,16.9 18.85,16.32 18.28,15.83 17.67,15.45 17.02,15.17 16.36,14.99 15.67,14.91 14.97,14.92 14.2,15.03ZM14.59,13.13L15.36,13.6 16.13,14.22 16.83,14.95 17.43,15.79 17.92,16.74 18.26,17.78 18.46,18.9 18.49,20.06 18.35,21.27 18.02,22.49 17.51,23.69 16.88,24.78A1.54,1.54 0 0 1 14.28,23.13L14.88,22.26 15.3,21.45 15.58,20.64 15.74,19.84 15.79,19.07 15.73,18.32 15.57,17.62 15.31,16.97 14.96,16.37 14.54,15.82 14.04,15.34 13.41,14.87ZM15.03,13.8L15.24,14.68 15.35,15.66 15.33,16.67 15.16,17.7 14.83,18.71 14.34,19.69 13.69,20.61 12.89,21.46 11.93,22.21 10.84,22.84 9.63,23.34 8.41,23.66A1.54,1.54 0 0 1 7.74,20.65L8.78,20.46 9.65,20.18 10.42,19.81 11.1,19.36 11.68,18.85 12.17,18.28 12.55,17.67 12.83,17.02 13.01,16.36 13.09,15.67 13.08,14.97 12.97,14.2ZM14.87,14.59L14.4,15.36 13.78,16.13 13.05,16.83 12.21,17.43 11.26,17.92 10.22,18.26 9.1,18.46 7.94,18.49 6.73,18.35 5.51,18.02 4.31,17.51 3.22,16.88A1.54,1.54 0 0 1 4.87,14.28L5.74,14.88 6.55,15.3 7.36,15.58 8.16,15.74 8.93,15.79 9.68,15.73 10.38,15.57 11.03,15.31 11.63,14.96 12.18,14.54 12.66,14.04 13.13,13.41ZM14.2,15.03L13.32,15.24 12.34,15.35 11.33,15.33 10.3,15.16 9.29,14.83 8.31,14.34 7.39,13.69 6.54,12.89 5.79,11.93 5.16,10.84 4.66,9.63 4.34,8.41A1.54,1.54 0 0 1 7.35,7.74L7.54,8.78 7.82,9.65 8.19,10.42 8.64,11.1 9.15,11.68 9.72,12.17 10.33,12.55 10.98,12.83 11.64,13.01 12.33,13.09 13.03,13.08 13.8,12.97ZM13.41,14.87L12.64,14.4 11.87,13.78 11.17,13.05 10.57,12.21 10.08,11.26 9.74,10.22 9.54,9.1 9.51,7.94 9.65,6.73 9.98,5.51 10.49,4.31 11.12,3.22A1.54,1.54 0 0 1 13.72,4.87L13.12,5.74 12.7,6.55 12.42,7.36 12.26,8.16 12.21,8.93 12.27,9.68 12.43,10.38 12.69,11.03 13.04,11.63 13.46,12.18 13.96,12.66 14.59,13.13Z"/></svg>ClodHopper</div>
 <div class="page on" id="home">
   <div class="scroll" id="homeScroll">
     <div class="cover" id="cover">
@@ -163,8 +166,7 @@ dialog::backdrop{background:rgba(0,0,0,.38);animation:fade .15s}
       <svg viewBox="0 0 284 160" aria-hidden="true"><g transform="translate(4 80)"><g id="cardL"><rect class="w" width="54" height="110" rx="9"/><path class="o" d="M21.5 14a5.500 5.500 0 1 1 11 0a5.500 5.500 0 1 1-11 0zM17 31a10 8.500 0 0 1 20 0q0 2-2 2h-16q-2 0-2-2z"/><rect class="p" x="10" y="42" width="34" height="5" rx="2.500"/><rect class="p" x="10" y="52" width="24" height="5" rx="2.500"/></g></g><g transform="translate(226 68)"><g id="cardR"><rect class="w" width="54" height="110" rx="9"/><path class="o" d="M21.5 14a5.500 5.500 0 1 1 11 0a5.500 5.500 0 1 1-11 0zM17 31a10 8.500 0 0 1 20 0q0 2-2 2h-16q-2 0-2-2z"/><rect class="p" x="10" y="42" width="34" height="5" rx="2.500"/><rect class="p" x="10" y="52" width="24" height="5" rx="2.500"/></g></g></svg>
       <svg class="hill front" viewBox="0 132 664 28" preserveAspectRatio="none" aria-hidden="true"><path d="M0 160V150C150 138 260 156 390 146C500 138 590 124 664 132V160Z"/></svg>
       <svg viewBox="0 0 284 160" aria-hidden="true"><g id="chatAX" style="transform:translateX(142px)"><g id="chatAY" style="transform:translateY(22px)"><g id="chatA" style="opacity:1"><path class="w" d="M-13-11h26a6 6 0 0 1 6 6v9a6 6 0 0 1-6 6h-16l-8 7v-7h-2a6 6 0 0 1-6-6v-9a6 6 0 0 1 6-6z"/><rect x="-11" y="-5.500" width="22" height="3.600" rx="1.800" fill="#f2b08f"/><rect x="-11" y="1" width="14" height="3.600" rx="1.800" fill="#f2b08f"/></g></g></g><g id="chatBX" style="transform:translateX(142px)"><g id="chatBY" style="transform:translateY(22px)"><g id="chatB" style="opacity:0"><path class="w" d="M-13-11h26a6 6 0 0 1 6 6v9a6 6 0 0 1-6 6h-16l-8 7v-7h-2a6 6 0 0 1-6-6v-9a6 6 0 0 1 6-6z"/><rect x="-11" y="-5.500" width="22" height="3.600" rx="1.800" fill="#f2b08f"/><rect x="-11" y="1" width="14" height="3.600" rx="1.800" fill="#f2b08f"/></g></g></g></svg>
-      <h1>ClodHopper</h1>
-      <div class="sub">Switch accounts, keep your chats</div>
+      <h1>Switch accounts,<br>keep your chats</h1>
     </div>
     <div id="info" class="info" role="status" hidden></div>
     <h2>Accounts</h2>

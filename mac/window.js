@@ -47,7 +47,7 @@ function run(argv) {
   let page = url;
   try {
     win.titlebarAppearsTransparent = true;
-    win.titleVisibility = 1;           // hidden: the cover shows the name
+    win.titleVisibility = 1;           // hidden: the page shows the logo and name there
     win.styleMask = style | (1 << 15); // the page goes under the title bar
     page = url + '#window';
   } catch (e) { }

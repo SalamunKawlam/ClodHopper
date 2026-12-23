@@ -22,7 +22,58 @@ $ErrorActionPreference = 'Stop'
 try {
     [AppContext]::SetSwitch('Switch.System.Windows.DoNotScaleForDpiChanges', $false)
     if (-not ('ClaudeAccounts.Dpi' -as [type])) {
-        Add-Type -Namespace ClaudeAccounts -Name Dpi -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(System.IntPtr value); [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int processId); [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(System.IntPtr window, int attribute, ref int value, int size);'
+        Add-Type -TypeDefinition @"
+using System; using System.Runtime.InteropServices;
+namespace ClaudeAccounts {
+public static class Dpi {
+    [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr value);
+    [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int processId);
+    [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
+}
+// Tells Windows where the top bar's own Maximize button is, so pointing at it
+// still offers Windows 11's snap layouts. Windows then handles the mouse there,
+// so this also reports when the button is pointed at (1), pressed (2) or neither (0).
+public static class MaxButton {
+    delegate IntPtr Proc(IntPtr h, uint m, IntPtr w, IntPtr l, IntPtr id, IntPtr data);
+    [StructLayout(LayoutKind.Sequential)] struct Rect { public int L, T, R, B; }
+    [StructLayout(LayoutKind.Sequential)] struct Pt { public int X, Y; }
+    [StructLayout(LayoutKind.Sequential)] struct Track { public int Size, Flags; public IntPtr Window; public int Time; }
+    [DllImport("comctl32.dll")] static extern bool SetWindowSubclass(IntPtr h, Proc p, IntPtr id, IntPtr data);
+    [DllImport("comctl32.dll")] static extern IntPtr DefSubclassProc(IntPtr h, uint m, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h, out Rect r);
+    [DllImport("user32.dll")] static extern bool ScreenToClient(IntPtr h, ref Pt p);
+    [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
+    [DllImport("user32.dll")] static extern bool TrackMouseEvent(ref Track t);
+    [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+    static Proc keep; static Action<int> tell; static int state;
+    [DllImport("user32.dll")] static extern int GetSystemMetricsForDpi(int what, uint dpi);
+    // How far a maximized window reaches beyond the screen on each side.
+    public static double Overhang() { try { uint d = (uint)Math.Round(96 * Scale); return (GetSystemMetricsForDpi(32, d) + GetSystemMetricsForDpi(92, d)) / Scale; } catch (EntryPointNotFoundException) { return 8; } }
+    public static double FromRight, Width, Height, Inset, Scale = 1;   // where it is, in the window's units
+    public static void Attach(IntPtr window, Action<int> changed) { tell = changed; keep = Hook; SetWindowSubclass(window, keep, (IntPtr)1, IntPtr.Zero); }
+    static void Set(int s) { if (s != state) { state = s; tell(s); } }
+    static IntPtr Hook(IntPtr h, uint m, IntPtr w, IntPtr l, IntPtr id, IntPtr data) {
+        bool on = (long)w == 9;
+        if (m == 0x84) {                                      // what is under the mouse?
+            long v = (long)l; Pt p; p.X = (short)(v & 0xFFFF); p.Y = (short)((v >> 16) & 0xFFFF);
+            l = (IntPtr)unchecked((int)v);                    // WPF can fail on positions left of or above the main screen
+            Rect r; ScreenToClient(h, ref p); GetClientRect(h, out r);
+            double x = (r.R - p.X) / Scale - Inset - FromRight, y = p.Y / Scale - Inset;
+            if (x > 0 && x <= Width && y >= 0 && y < Height) return (IntPtr)9;
+        } else if (m == 0xA0) {                               // moving over the bar
+            if (on) { if (state == 0) { Track t; t.Size = Marshal.SizeOf(typeof(Track)); t.Flags = 0x12; t.Window = h; t.Time = 0; TrackMouseEvent(ref t); Set(1); } } else Set(0);
+        } else if (m == 0x2A2 || m == 0x200) Set(0);          // left it
+        else if (on && (m == 0xA1 || m == 0xA3)) { Set(2); return IntPtr.Zero; }
+        else if (on && m == 0xA2) {
+            bool go = state == 2; Set(1);
+            if (go) SendMessage(h, 0x112, (IntPtr)(IsZoomed(h) ? 0xF120 : 0xF030), IntPtr.Zero);
+            return IntPtr.Zero;
+        }
+        return DefSubclassProc(h, m, w, l);
+    }
+}
+}
+"@
     }
     [void][ClaudeAccounts.Dpi]::SetProcessDpiAwarenessContext([IntPtr](-4))   # per monitor, v2
 } catch { }
@@ -55,15 +106,16 @@ $Dot = [string][char]0x00B7
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="ClodHopper" Width="680" Height="900" MinWidth="560" MinHeight="560"
         WindowStartupLocation="CenterScreen" Background="{DynamicResource Bg}"
-        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" Foreground="{DynamicResource Text}"
+        FontFamily="{DynamicResource Ui}" FontSize="14" Foreground="{DynamicResource Text}"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
-        TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="ClearType" TextOptions.TextHintingMode="Animated">
+        TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="ClearType" TextOptions.TextHintingMode="Fixed">
   <Window.Resources>
     <FontFamily x:Key="Icons">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
     <!-- Colours are named here and set by Update-Theme, from $Palette. -->
 
     <Style x:Key="Glyph" TargetType="TextBlock">
       <Setter Property="FontFamily" Value="{StaticResource Icons}"/>
+      <Setter Property="TextOptions.TextHintingMode" Value="Animated"/>
       <Setter Property="VerticalAlignment" Value="Center"/>
       <Setter Property="FontSize" Value="16"/>
     </Style>
@@ -278,6 +330,37 @@ $Dot = [string][char]0x00B7
       <Setter Property="Width" Value="32"/>
       <Setter Property="Height" Value="32"/>
       <Setter Property="Padding" Value="0"/>
+    </Style>
+    <!-- The window's own buttons, in the top bar. Tag: the Maximize button's state, see MaxButton -->
+    <Style x:Key="BarBtn" TargetType="Button">
+      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+      <Setter Property="Width" Value="46"/>
+      <Setter Property="Focusable" Value="False"/>
+      <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Grid Background="Transparent">
+              <Border x:Name="ov" Background="{DynamicResource Tint}" Opacity="0"/>
+              <TextBlock x:Name="icon" Style="{StaticResource Glyph}" Text="{TemplateBinding Content}" FontSize="10" HorizontalAlignment="Center"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <DataTrigger Binding="{Binding IsActive, RelativeSource={RelativeSource AncestorType=Window}}" Value="False"><Setter TargetName="icon" Property="Opacity" Value="0.5"/></DataTrigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ov" Property="Opacity" Value="0.07"/><Setter TargetName="icon" Property="Opacity" Value="1"/></Trigger>
+              <Trigger Property="Tag" Value="1"><Setter TargetName="ov" Property="Opacity" Value="0.07"/><Setter TargetName="icon" Property="Opacity" Value="1"/></Trigger>
+              <Trigger Property="Tag" Value="2"><Setter TargetName="ov" Property="Opacity" Value="0.04"/></Trigger>
+              <MultiTrigger>
+                <MultiTrigger.Conditions><Condition Property="IsMouseOver" Value="True"/><Condition Property="Tag" Value="close"/></MultiTrigger.Conditions>
+                <Setter TargetName="ov" Property="Background" Value="#C42B1C"/><Setter TargetName="ov" Property="Opacity" Value="1"/><Setter Property="Foreground" Value="#FFFFFF"/>
+              </MultiTrigger>
+              <MultiTrigger>
+                <MultiTrigger.Conditions><Condition Property="IsPressed" Value="True"/><Condition Property="Tag" Value="close"/></MultiTrigger.Conditions>
+                <Setter TargetName="ov" Property="Opacity" Value="0.85"/>
+              </MultiTrigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
     </Style>
     <!-- A whole card that opens another page; its arrow moves a little on hover -->
     <Style x:Key="RowBtn" TargetType="Button">
@@ -625,9 +708,9 @@ $Dot = [string][char]0x00B7
 
     <!-- Menu -->
     <Style x:Key="Menu" TargetType="ContextMenu">
-      <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI"/>
+      <Setter Property="FontFamily" Value="{DynamicResource Ui}"/>
       <Setter Property="TextOptions.TextRenderingMode" Value="ClearType"/>
-      <Setter Property="TextOptions.TextHintingMode" Value="Animated"/>
+      <Setter Property="TextOptions.TextHintingMode" Value="Fixed"/>
       <Setter Property="Foreground" Value="{DynamicResource Text}"/>
       <Setter Property="Template">
         <Setter.Value>
@@ -635,7 +718,7 @@ $Dot = [string][char]0x00B7
             <Border x:Name="box" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Groove}" BorderThickness="1" CornerRadius="8" Padding="4" Margin="0,4,10,12">
               <Border.Effect><DropShadowEffect BlurRadius="12" ShadowDepth="3" Direction="270" Opacity="0.14"/></Border.Effect>
               <Border.RenderTransform><TranslateTransform x:Name="drop"/></Border.RenderTransform>
-              <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle"/>
+              <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" RenderOptions.ClearTypeHint="Enabled"/>
             </Border>
             <ControlTemplate.Triggers>
               <EventTrigger RoutedEvent="FrameworkElement.Loaded">
@@ -740,9 +823,9 @@ $Dot = [string][char]0x00B7
       </Setter>
     </Style>
     <Style TargetType="ToolTip">
-      <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI"/>
+      <Setter Property="FontFamily" Value="{DynamicResource Ui}"/>
       <Setter Property="TextOptions.TextRenderingMode" Value="ClearType"/>
-      <Setter Property="TextOptions.TextHintingMode" Value="Animated"/>
+      <Setter Property="TextOptions.TextHintingMode" Value="Fixed"/>
       <Setter Property="FontSize" Value="12"/>
       <Setter Property="Foreground" Value="{DynamicResource Text}"/>
       <Setter Property="HasDropShadow" Value="False"/>
@@ -750,7 +833,7 @@ $Dot = [string][char]0x00B7
         <Setter.Value>
           <ControlTemplate TargetType="ToolTip">
             <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Groove}" BorderThickness="1" CornerRadius="4" Padding="9,5,9,6" MaxWidth="380">
-              <ContentPresenter>
+              <ContentPresenter RenderOptions.ClearTypeHint="Enabled">
                 <ContentPresenter.Resources><Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/></Style></ContentPresenter.Resources>
               </ContentPresenter>
             </Border>
@@ -760,10 +843,31 @@ $Dot = [string][char]0x00B7
     </Style>
   </Window.Resources>
 
-  <Grid x:Name="RootGrid" Background="{DynamicResource Bg}">
+  <!-- ClearTypeHint: with its own top bar the window counts as see-through, and
+       Windows then draws text less sharply unless told that what is behind it is solid.
+       (Anything that scrolls, or has a shadow, has to be told again.) -->
+  <Grid x:Name="RootGrid" Background="{DynamicResource Bg}" RenderOptions.ClearTypeHint="Enabled">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="48"/>
+      <RowDefinition Height="*"/>
+    </Grid.RowDefinitions>
+
+    <!-- ============ Top bar: logo and name, and the window's buttons ============ -->
+    <Border x:Name="TopBar">
+      <StackPanel Orientation="Horizontal" Margin="36,0,0,0" VerticalAlignment="Center">
+        <!-- The burst from the app's icon (assets\Icon.ps1) as a shape, so it's sharp at any scale -->
+        <Path Width="27" Height="27" Stretch="Uniform" SnapsToDevicePixels="False" Fill="#D9623B" Data="F1M12.97,14.2L12.76,13.32 12.65,12.34 12.67,11.33 12.84,10.3 13.17,9.29 13.66,8.31 14.31,7.39 15.11,6.54 16.07,5.79 17.16,5.16 18.37,4.66 19.59,4.34A1.54,1.54 0 0 1 20.26,7.35L19.22,7.54 18.35,7.82 17.58,8.19 16.9,8.64 16.32,9.15 15.83,9.72 15.45,10.33 15.17,10.98 14.99,11.64 14.91,12.33 14.92,13.03 15.03,13.8ZM13.13,13.41L13.6,12.64 14.22,11.87 14.95,11.17 15.79,10.57 16.74,10.08 17.78,9.74 18.9,9.54 20.06,9.51 21.27,9.65 22.49,9.98 23.69,10.49 24.78,11.12A1.54,1.54 0 0 1 23.13,13.72L22.26,13.12 21.45,12.7 20.64,12.42 19.84,12.26 19.07,12.21 18.32,12.27 17.62,12.43 16.97,12.69 16.37,13.04 15.82,13.46 15.34,13.96 14.87,14.59ZM13.8,12.97L14.68,12.76 15.66,12.65 16.67,12.67 17.7,12.84 18.71,13.17 19.69,13.66 20.61,14.31 21.46,15.11 22.21,16.07 22.84,17.16 23.34,18.37 23.66,19.59A1.54,1.54 0 0 1 20.65,20.26L20.46,19.22 20.18,18.35 19.81,17.58 19.36,16.9 18.85,16.32 18.28,15.83 17.67,15.45 17.02,15.17 16.36,14.99 15.67,14.91 14.97,14.92 14.2,15.03ZM14.59,13.13L15.36,13.6 16.13,14.22 16.83,14.95 17.43,15.79 17.92,16.74 18.26,17.78 18.46,18.9 18.49,20.06 18.35,21.27 18.02,22.49 17.51,23.69 16.88,24.78A1.54,1.54 0 0 1 14.28,23.13L14.88,22.26 15.3,21.45 15.58,20.64 15.74,19.84 15.79,19.07 15.73,18.32 15.57,17.62 15.31,16.97 14.96,16.37 14.54,15.82 14.04,15.34 13.41,14.87ZM15.03,13.8L15.24,14.68 15.35,15.66 15.33,16.67 15.16,17.7 14.83,18.71 14.34,19.69 13.69,20.61 12.89,21.46 11.93,22.21 10.84,22.84 9.63,23.34 8.41,23.66A1.54,1.54 0 0 1 7.74,20.65L8.78,20.46 9.65,20.18 10.42,19.81 11.1,19.36 11.68,18.85 12.17,18.28 12.55,17.67 12.83,17.02 13.01,16.36 13.09,15.67 13.08,14.97 12.97,14.2ZM14.87,14.59L14.4,15.36 13.78,16.13 13.05,16.83 12.21,17.43 11.26,17.92 10.22,18.26 9.1,18.46 7.94,18.49 6.73,18.35 5.51,18.02 4.31,17.51 3.22,16.88A1.54,1.54 0 0 1 4.87,14.28L5.74,14.88 6.55,15.3 7.36,15.58 8.16,15.74 8.93,15.79 9.68,15.73 10.38,15.57 11.03,15.31 11.63,14.96 12.18,14.54 12.66,14.04 13.13,13.41ZM14.2,15.03L13.32,15.24 12.34,15.35 11.33,15.33 10.3,15.16 9.29,14.83 8.31,14.34 7.39,13.69 6.54,12.89 5.79,11.93 5.16,10.84 4.66,9.63 4.34,8.41A1.54,1.54 0 0 1 7.35,7.74L7.54,8.78 7.82,9.65 8.19,10.42 8.64,11.1 9.15,11.68 9.72,12.17 10.33,12.55 10.98,12.83 11.64,13.01 12.33,13.09 13.03,13.08 13.8,12.97ZM13.41,14.87L12.64,14.4 11.87,13.78 11.17,13.05 10.57,12.21 10.08,11.26 9.74,10.22 9.54,9.1 9.51,7.94 9.65,6.73 9.98,5.51 10.49,4.31 11.12,3.22A1.54,1.54 0 0 1 13.72,4.87L13.12,5.74 12.7,6.55 12.42,7.36 12.26,8.16 12.21,8.93 12.27,9.68 12.43,10.38 12.69,11.03 13.04,11.63 13.46,12.18 13.96,12.66 14.59,13.13Z"/>
+        <TextBlock Text="ClodHopper" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource Logo}" Margin="8,0,0,1" VerticalAlignment="Center"/>
+      </StackPanel>
+    </Border>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Panel.ZIndex="1">
+      <Button x:Name="BarMin" Style="{StaticResource BarBtn}" Content="&#xE921;" AutomationProperties.Name="Minimize"/>
+      <Button x:Name="BarMax" Style="{StaticResource BarBtn}" Content="&#xE922;" AutomationProperties.Name="Maximize"/>
+      <Button x:Name="BarClose" Style="{StaticResource BarBtn}" Content="&#xE8BB;" Tag="close" AutomationProperties.Name="Close"/>
+    </StackPanel>
 
     <!-- ============ Home ============ -->
-    <Grid x:Name="HomePage">
+    <Grid x:Name="HomePage" Grid.Row="1">
       <Grid.RowDefinitions>
         <RowDefinition Height="*"/>
         <RowDefinition Height="Auto"/>
@@ -779,7 +883,7 @@ $Dot = [string][char]0x00B7
             </Grid>
           </ControlTemplate>
         </ScrollViewer.Template>
-        <StackPanel>
+        <StackPanel RenderOptions.ClearTypeHint="Enabled">
           <!-- Cover: a burst rises behind the hills while two accounts pass
                chats over it. It plays once when the window opens and after
                something was done (Start-Cover), then rests. -->
@@ -931,10 +1035,7 @@ $Dot = [string][char]0x00B7
                     <Border Canvas.Left="-11" Canvas.Top="1" Width="14" Height="3.6" CornerRadius="1.8" Background="#F2B08F"/>
                   </Canvas>
             </Canvas>
-            <StackPanel Margin="36,40,0,0" HorizontalAlignment="Left">
-              <TextBlock Text="ClodHopper" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="28" FontWeight="SemiBold"/>
-              <TextBlock Margin="1,2,0,0" FontSize="13" Foreground="{DynamicResource SkyText}" Text="Switch accounts, keep your chats"/>
-            </StackPanel>
+            <TextBlock Margin="36,18,0,0" HorizontalAlignment="Left" FontSize="25" FontWeight="SemiBold" LineHeight="30" LineStackingStrategy="BlockLineHeight">Switch accounts,<LineBreak/>keep your chats</TextBlock>
           </Grid>
         <StackPanel Margin="36,0,36,16">
 
@@ -1166,7 +1267,7 @@ $Dot = [string][char]0x00B7
     </Grid>
 
     <!-- ============ Sync specific chats ============ -->
-    <Grid x:Name="SyncPage" Visibility="Collapsed" Margin="36,24,36,20">
+    <Grid x:Name="SyncPage" Grid.Row="1" Visibility="Collapsed" Margin="36,12,36,20">
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto"/>
         <RowDefinition Height="Auto"/>
@@ -1177,14 +1278,14 @@ $Dot = [string][char]0x00B7
         <Button x:Name="SyncBack" Style="{StaticResource IconBtn}" Margin="-8,0,8,0" ToolTip="Back" AutomationProperties.Name="Back">
           <TextBlock Style="{StaticResource Glyph}" Text="&#xE72B;" FontSize="14"/>
         </Button>
-        <TextBlock Text="Sync specific chats" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        <TextBlock Text="Sync specific chats" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center"/>
       </StackPanel>
       <TextBlock Grid.Row="1" Style="{StaticResource Caption}" FontSize="14" Margin="0,8,0,16"
                  Text="These chats are different between accounts. Tick the ones to sync; each ends up in every account, with every message."/>
       <Border Grid.Row="2" Style="{StaticResource Card}" Padding="0" Margin="0">
         <Grid>
           <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,4">
-            <ItemsControl x:Name="SyncList" Focusable="False"/>
+            <ItemsControl x:Name="SyncList" RenderOptions.ClearTypeHint="Enabled" Focusable="False"/>
           </ScrollViewer>
           <TextBlock x:Name="SyncEmpty" Style="{StaticResource Caption}" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"
                      Text="Every chat is already the same in every account." Visibility="Collapsed"/>
@@ -1200,7 +1301,7 @@ $Dot = [string][char]0x00B7
     </Grid>
 
     <!-- ============ Copy chats ============ -->
-    <Grid x:Name="CopyPage" Visibility="Collapsed" Margin="36,24,36,20">
+    <Grid x:Name="CopyPage" Grid.Row="1" Visibility="Collapsed" Margin="36,12,36,20">
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto"/>
         <RowDefinition Height="Auto"/>
@@ -1212,7 +1313,7 @@ $Dot = [string][char]0x00B7
         <Button x:Name="CopyBack" Style="{StaticResource IconBtn}" Margin="-8,0,8,0" ToolTip="Back" AutomationProperties.Name="Back">
           <TextBlock Style="{StaticResource Glyph}" Text="&#xE72B;" FontSize="14"/>
         </Button>
-        <TextBlock Text="Copy chats to another account" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        <TextBlock Text="Copy chats to another account" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center"/>
       </StackPanel>
       <StackPanel Grid.Row="1" Margin="0,16,0,0">
         <TextBlock Text="Copy from" FontWeight="SemiBold" Margin="0,0,0,8"/>
@@ -1224,7 +1325,7 @@ $Dot = [string][char]0x00B7
       <Border Grid.Row="3" Style="{StaticResource Card}" Padding="0" Margin="0">
         <Grid>
           <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,4">
-            <ItemsControl x:Name="CopyList" Focusable="False"/>
+            <ItemsControl x:Name="CopyList" RenderOptions.ClearTypeHint="Enabled" Focusable="False"/>
           </ScrollViewer>
           <TextBlock x:Name="CopyEmpty" Style="{StaticResource Caption}" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"
                      TextAlignment="Center" Margin="24" Visibility="Collapsed"/>
@@ -1240,7 +1341,7 @@ $Dot = [string][char]0x00B7
     </Grid>
 
     <!-- ============ Chats deleted in some accounts ============ -->
-    <Grid x:Name="DeletedPage" Visibility="Collapsed" Margin="36,24,36,20">
+    <Grid x:Name="DeletedPage" Grid.Row="1" Visibility="Collapsed" Margin="36,12,36,20">
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto"/>
         <RowDefinition Height="Auto"/>
@@ -1251,14 +1352,14 @@ $Dot = [string][char]0x00B7
         <Button x:Name="DeletedBack" Style="{StaticResource IconBtn}" Margin="-8,0,8,0" ToolTip="Back" AutomationProperties.Name="Back">
           <TextBlock Style="{StaticResource Glyph}" Text="&#xE72B;" FontSize="14"/>
         </Button>
-        <TextBlock Text="Deleted in some accounts" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        <TextBlock Text="Deleted in some accounts" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center"/>
       </StackPanel>
       <TextBlock Grid.Row="1" Style="{StaticResource Caption}" FontSize="14" Margin="0,8,0,16"
                  Text="Each of these chats was deleted in one account but is still in another. Bring it back to put it in every account again, or delete it everywhere."/>
       <Border Grid.Row="2" Style="{StaticResource Card}" Padding="0" Margin="0">
         <Grid>
           <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-            <ItemsControl x:Name="DeletedList" Focusable="False">
+            <ItemsControl x:Name="DeletedList" RenderOptions.ClearTypeHint="Enabled" Focusable="False">
               <ItemsControl.ItemTemplate>
                 <DataTemplate>
                   <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="16,12">
@@ -1289,11 +1390,11 @@ $Dot = [string][char]0x00B7
     </Grid>
 
     <!-- ============ Working ============ -->
-    <Grid x:Name="Busy" Background="#66000000" Visibility="Collapsed">
+    <Grid x:Name="Busy" Grid.RowSpan="2" Background="#66000000" Visibility="Collapsed">
       <Border x:Name="BusyCard" Width="400" Background="{DynamicResource CardBg}" CornerRadius="8" Padding="24,22,24,26" HorizontalAlignment="Center" VerticalAlignment="Center">
         <Border.Effect><DropShadowEffect BlurRadius="32" ShadowDepth="8" Opacity="0.2"/></Border.Effect>
-        <StackPanel>
-          <TextBlock x:Name="BusyTitle" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="20" FontWeight="SemiBold"/>
+        <StackPanel RenderOptions.ClearTypeHint="Enabled">
+          <TextBlock x:Name="BusyTitle" FontSize="20" FontWeight="SemiBold"/>
           <TextBlock x:Name="BusyText" Foreground="{DynamicResource Dim}" Margin="0,8,0,18" TextWrapping="Wrap"/>
           <Border Height="3" CornerRadius="1.5" Background="{DynamicResource Groove}" ClipToBounds="True">
             <Rectangle Width="100" Height="3" RadiusX="1.5" RadiusY="1.5" Fill="{DynamicResource Accent}" HorizontalAlignment="Left">
@@ -1321,13 +1422,13 @@ $Dot = [string][char]0x00B7
     </Grid>
 
     <!-- ============ Dialog ============ -->
-    <Grid x:Name="DialogLayer" Background="#66000000" Visibility="Collapsed"
+    <Grid x:Name="DialogLayer" Grid.RowSpan="2" Background="#66000000" Visibility="Collapsed"
           KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.ControlTabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Cycle">
       <Border x:Name="DialogCard" Width="440" Background="{DynamicResource CardBg}" CornerRadius="8" HorizontalAlignment="Center" VerticalAlignment="Center">
         <Border.Effect><DropShadowEffect BlurRadius="32" ShadowDepth="8" Opacity="0.2"/></Border.Effect>
-        <StackPanel>
+        <StackPanel RenderOptions.ClearTypeHint="Enabled">
           <StackPanel Margin="24,22,24,24">
-            <TextBlock x:Name="DlgTitle" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            <TextBlock x:Name="DlgTitle" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap"/>
             <TextBlock x:Name="DlgText" Margin="0,12,0,0" TextWrapping="Wrap" LineHeight="20"/>
             <CheckBox x:Name="DlgSwitch" Style="{StaticResource Switch}" Margin="0,16,0,0" Visibility="Collapsed" AutomationProperties.Name="Sync chats first">
               <StackPanel>
@@ -1357,7 +1458,7 @@ if (Test-Path -LiteralPath $iconPath) {
     try { $script:Win.Icon = [System.Windows.Media.Imaging.BitmapFrame]::Create([Uri]$iconPath) } catch { }
 }
 $ui = @{}
-foreach ($n in 'RootGrid','HomePage','HomeScroll','Cover','SunTurn','SunMove','LeftMove','RightMove','BubbleA','ModeArrow','SyncArrow','ModeText','ModeBtn','ModeName','ThemeArrow','ThemeText','ThemeBtn','ThemeName','BusyCard','DialogCard','DlgSwitch','DlgSwitchText','DlgNote','InfoBar','InfoIcon','InfoText','InfoClose','AccountList','AddBtn',
+foreach ($n in 'RootGrid','TopBar','BarMin','BarMax','BarClose','HomePage','HomeScroll','Cover','SunTurn','SunMove','LeftMove','RightMove','BubbleA','ModeArrow','SyncArrow','ModeText','ModeBtn','ModeName','ThemeArrow','ThemeText','ThemeBtn','ThemeName','BusyCard','DialogCard','DlgSwitch','DlgSwitchText','DlgNote','InfoBar','InfoIcon','InfoText','InfoClose','AccountList','AddBtn',
                'SyncIcon','SyncTitle','SyncText','SyncProgress','SyncAllBtn','CheckBtn','SyncSplit', 'SyncMoreBtn','OpenCopyPage','UndoCard','UndoBtn',
                'DeletedCard','DeletedTitle','DeletedBtn','DeletedPage','DeletedBack','DeletedList','DeletedEmpty','DeletedDone',
                'ClaudeDot','ClaudeState','ClaudeBtn',
@@ -1367,6 +1468,8 @@ foreach ($n in 'RootGrid','HomePage','HomeScroll','Cover','SunTurn','SunMove','L
     $ui[$n] = $script:Win.FindName($n)
 }
 $script:Win.Height = [Math]::Min($script:Win.Height, [Math]::Max($script:Win.MinHeight, [System.Windows.SystemParameters]::WorkArea.Height - 24))   # fits small screens
+# The app's own font, from the fonts folder. Letters it doesn't have come from Segoe UI.
+$script:UiFont = (New-Object System.Windows.Media.FontFamily ([Uri]"$PSScriptRoot\fonts\"), './#Hanken Grotesk, Segoe UI Variable Text, Segoe UI').PSObject.BaseObject
 # Colours by name: light, dark.
 $Palette = [ordered]@{
     Bg      = '#F3F3F3', '#202020';   CardBg  = '#FFFFFF', '#2B2B2B';   Soft        = '#F7F7F7', '#323232'
@@ -1380,7 +1483,7 @@ $Palette = [ordered]@{
     Warn    = '#9D5D00', '#FCC860';   WarnBg  = '#FFF4CE', '#40331A';   WarnLine    = '#F2E2A8', '#5E4B22'
     Danger  = '#C42B1C', '#FF8F85';   DangerFill = '#C42B1C', '#C42B1C'; Amber      = '#C27C0E', '#E8A33D'
     Sky     = '#FFEDE2', '#33241D';   Hill    = '#FFD5BF', '#4D3428';   SkyText     = '#5C463C', '#D9C0B3'
-    Paper   = '#FFFFFF', '#F6E6DC';   Ink     = '#FFD5BF', '#E9B79C'
+    Paper   = '#FFFFFF', '#F6E6DC';   Ink     = '#FFD5BF', '#E9B79C';   Logo        = '#23110B', '#FFEFE6'
 }
 # Gives part of an element (Background, Fill...) a colour from $Palette. It
 # follows the theme from then on.
@@ -1443,32 +1546,60 @@ function Update-Theme {
     if ($dark -eq $script:Dark) { return }
     $script:Dark = $dark
     $script:Colors = New-Object System.Windows.ResourceDictionary
+    $script:Colors['Ui'] = $script:UiFont
     foreach ($k in $Palette.Keys) {
         $b = New-Object System.Windows.Media.SolidColorBrush ([System.Windows.Media.ColorConverter]::ConvertFromString($Palette[$k][[int]$dark]))
         $b.Freeze(); $script:Colors[$k] = $b.PSObject.BaseObject   # WPF refuses PowerShell's wrapper
     }
     $all = $script:Win.Resources.MergedDictionaries
     if ($all.Count) { $all[0] = $script:Colors } else { $all.Add($script:Colors) }
-    $script:BarColor = $null
-    Update-TitleBar
+    Update-Frame
 }
-# Gives the title bar the colour of what is under it: the cover, or the page. It
-# dims along with the page while a dialog is up. (Windows 10 has no colours for
-# it, only light or dark.)
+# Gives the top bar the colour of what is under it: the cover, or the page.
 function Update-TitleBar {
-    $h = (New-Object System.Windows.Interop.WindowInteropHelper $script:Win).Handle
-    if ($h -eq [IntPtr]::Zero) { return }
     $top = $(if ($ui.HomePage.Visibility -eq 'Visible' -and $ui.HomeScroll.VerticalOffset -lt 130) { 'Sky' } else { 'Bg' })
-    $c = $script:Colors[$top].Color; $t = $script:Colors['Text'].Color
-    $k = $(if (@($ui.Busy, $ui.DialogLayer | Where-Object { $_.Visibility -eq 'Visible' -and $_.IsHitTestVisible }).Count) { 0.6 } else { 1 })
-    $bar = [int]($c.R * $k) + 256 * [int]($c.G * $k) + 65536 * [int]($c.B * $k)
-    if ($bar -eq $script:BarColor) { return }
-    $script:BarColor = $bar
-    $text = $t.R + 256 * $t.G + 65536 * $t.B; $dark = [int]$script:Dark
-    try { foreach ($a in @(20, $dark), @(35, $bar), @(36, $text)) { $v = [int]$a[1]; [void][ClaudeAccounts.Dpi]::DwmSetWindowAttribute($h, $a[0], [ref]$v, 4) } } catch { }
+    if ($top -eq $script:BarColor) { return }
+    $script:BarColor = $top
+    Set-Paint $ui.TopBar 'Background' $top
+}
+# The window's thin border and its right-click menu: light or dark.
+function Update-Frame {
+    $h = (New-Object System.Windows.Interop.WindowInteropHelper $script:Win).Handle
+    $dark = [int]$script:Dark
+    if ($h -ne [IntPtr]::Zero) { try { [void][ClaudeAccounts.Dpi]::DwmSetWindowAttribute($h, 20, [ref]$dark, 4) } catch { } }
 }
 Update-Theme
-$script:Win.Add_SourceInitialized({ Update-TitleBar })
+# The top bar is part of the page: Windows' own one is switched off, but dragging,
+# double-clicking, snapping and the right-click menu work the same.
+$script:MaxButton = 'ClaudeAccounts.MaxButton' -as [type]   # missing where Windows forbids compiling; all else still works
+$script:Win.Add_SourceInitialized({
+    Update-Frame
+    $h = (New-Object System.Windows.Interop.WindowInteropHelper $script:Win).Handle
+    $m = $script:MaxButton
+    if ($m) {
+        $m::FromRight = 46; $m::Width = 46; $m::Height = 48
+        $m::Scale = [System.Windows.PresentationSource]::FromVisual($script:Win).CompositionTarget.TransformToDevice.M11
+        $m::Attach($h, [Action[int]]{ param($state) $ui.BarMax.Tag = [string]$state })
+    }
+    $chrome = New-Object System.Windows.Shell.WindowChrome
+    $chrome.CaptionHeight = 42; $chrome.ResizeBorderThickness = 6; $chrome.CornerRadius = 0; $chrome.UseAeroCaptionButtons = $false
+    $chrome.GlassFrameThickness = '0,0,0,1'      # keeps the shadow and round corners
+    [System.Windows.Shell.WindowChrome]::SetWindowChrome($script:Win, $chrome)
+})
+function Update-Maximized {
+    $big = $script:Win.WindowState -eq 'Maximized'
+    $edge = $(if (-not $big) { 0 } elseif ($script:MaxButton) { $script:MaxButton::Overhang() } else { 8 })
+    $ui.RootGrid.Margin = $edge
+    if ($script:MaxButton) { $script:MaxButton::Inset = $edge }
+    $ui.BarMax.Content = [string][char]$(if ($big) { 0xE923 } else { 0xE922 })
+    [System.Windows.Automation.AutomationProperties]::SetName($ui.BarMax, $(if ($big) { 'Restore' } else { 'Maximize' }))
+}
+$script:Win.Add_StateChanged({ Update-Maximized })
+$script:Win.Add_DpiChanged({ param($s, $e) if ($script:MaxButton) { $script:MaxButton::Scale = $e.NewDpi.DpiScaleX }; Update-Maximized })
+$ui.BarMin.Add_Click({ $script:Win.WindowState = 'Minimized' })
+$ui.BarMax.Add_Click({ $script:Win.WindowState = $(if ($script:Win.WindowState -eq 'Maximized') { 'Normal' } else { 'Maximized' }) })
+$ui.BarClose.Add_Click({ $script:Win.Close() })
+Update-TitleBar
 $ui.HomeScroll.Add_ScrollChanged({ Update-TitleBar })
 
 # ---------------------------------------------------------------------------

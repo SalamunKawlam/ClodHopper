@@ -65,3 +65,5 @@ powershell -ExecutionPolicy Bypass -File windows\tests\Run-Tests.ps1
 ```
 
 For the Mac code, run `go test .` inside `mac`.
+
+Both apps use the font [Hanken Grotesk](https://github.com/marcologous/hanken-grotesk) under the SIL Open Font License. The license text is next to the font files.
