@@ -65,6 +65,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+# Started from PowerShell 7, this would use that one's modules, which Windows PowerShell can't load.
+if ($env:PSModulePath -notlike "$PSHOME\Modules;*") { $env:PSModulePath = "$PSHOME\Modules;$env:PSModulePath" }
 . (Join-Path (Split-Path $PSScriptRoot) 'windows\ClaudeAccountsCore.ps1')
 
 function Say([string]$Message, [string]$Color = 'Gray') {
@@ -151,6 +153,7 @@ if ($Undo) {
     Say ""
     Say ("Removed {0} card(s) the last run added, put back {1} refreshed card(s) and split {2} joined chat(s) back. No messages were deleted." -f $r.Removed, $r.Restored, $r.Unjoined) 'Green'
     if ($r.KeptInUse) { Say ("Left {0} change(s) in place: those chats were used after the sync, and undoing them would hide newer messages." -f $r.KeptInUse) 'Yellow' }
+    if ($r.Failed + $r.Problems) { Say ("{0} change(s) couldn't be undone (see above); no messages are missing. Run this again to try once more." -f ($r.Failed + $r.Problems)) 'Yellow' }
     exit 0
 }
 

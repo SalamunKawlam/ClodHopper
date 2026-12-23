@@ -138,23 +138,52 @@ func rawStr(v json.RawMessage) string {
 	return s
 }
 
-// Writes a file whole or not at all.
+// Writes a file whole or not at all, also if the Mac turns off half way. Its
+// folder keeps its date, because accounts() tells by that which workspace was
+// used last.
 func writeFile(path string, data []byte, mode os.FileMode) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
+	}
+	if fi, err := os.Stat(dir); err == nil {
+		defer os.Chtimes(dir, time.Time{}, fi.ModTime())
 	}
 	if fi, err := os.Stat(path); err == nil {
 		mode = fi.Mode().Perm()
 	}
-	tmp := path + ".switch-tmp"
+	tmp := path + tmpEnd
 	if err := os.WriteFile(tmp, data, mode); err != nil {
+		os.Remove(tmp)
 		return err
 	}
+	syncFile(tmp)
 	if err := os.Rename(tmp, path); err != nil {
 		os.Remove(tmp)
 		return err
 	}
 	return nil
+}
+
+const tmpEnd = ".switch-tmp"
+
+// Has the Mac write a file's contents to the disk now, not in a while: they must
+// be there before the only other copy is changed or deleted.
+func syncFile(path string) {
+	if f, err := os.OpenFile(path, os.O_RDWR, 0); err == nil {
+		f.Sync()
+		f.Close()
+	}
+}
+
+// The same for everything in a folder.
+func syncTree(dir string) {
+	filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err == nil && d.Type().IsRegular() {
+			syncFile(p)
+		}
+		return nil
+	})
 }
 
 func exists(p string) bool { _, err := os.Lstat(p); return err == nil }
@@ -668,7 +697,7 @@ func (c *Core) plan(from, to []*account, decided map[string]string) ([]entry, in
 				}
 			}
 			dest := filepath.Join(d.path, org, filepath.Base(r.best.path))
-			if !exists(dest) {
+			if !exists(dest) || damaged(dest) {
 				e.Actions = append(e.Actions, action{"Add", d.id, r.best.path, dest, r.tip, r.tipCli})
 			}
 		}
@@ -722,12 +751,23 @@ func refreshedCard(newer, stale, leaf, leafCli string) ([]byte, error) {
 	return n.bytes(), nil
 }
 
+func print1(b []byte) string { return fmt.Sprintf("%X", sha1.Sum(b)) }
 func fingerprint(path string) string {
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return ""
 	}
-	return fmt.Sprintf("%X", sha1.Sum(b))
+	return print1(b)
+}
+
+// Whether a chat card can't be read as a card at all (empty, or cut off half way).
+func damaged(path string) bool {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return false
+	}
+	_, err = parseObject(b)
+	return err != nil
 }
 
 type syncResult struct {
@@ -782,6 +822,13 @@ func (c *Core) runPlan(plan []entry) (r syncResult, err error) {
 	if len(plan) == 0 {
 		return r, nil // leave the last sync's undo record alone
 	}
+	// Files a sync that was cut short left half written.
+	filepath.WalkDir(c.Root, func(p string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() && strings.HasSuffix(p, tmpEnd) {
+			os.Remove(p)
+		}
+		return nil
+	})
 	stamp := "claude-code-sessions_backup_" + time.Now().Format("20060102_150405")
 	backup := filepath.Join(c.AppDir, stamp)
 	for n := 2; exists(backup); n++ {
@@ -806,26 +853,34 @@ func (c *Core) runPlan(plan []entry) (r syncResult, err error) {
 		os.RemoveAll(backup) // half a backup is no backup
 		return r, fmt.Errorf("couldn't make a backup first, so nothing was changed: %w", err)
 	}
-	// Keep the 10 most recent backups.
-	if olds, _ := filepath.Glob(filepath.Join(c.AppDir, "claude-code-sessions_backup_*")); len(olds) > 10 {
-		sort.Strings(olds)
-		for _, o := range olds[:len(olds)-10] {
+	// Keep the 10 most recent backups. The one just made and the one the last
+	// sync's undo needs always stay (with a clock that was wrong, they may not
+	// look recent).
+	lines, _ := c.undoLines()
+	needed := strings.Join(lines, "\n")
+	olds, _ := filepath.Glob(filepath.Join(c.AppDir, "claude-code-sessions_backup_*"))
+	sort.Sort(sort.Reverse(sort.StringSlice(olds)))
+	left := 9
+	for _, o := range olds {
+		if o == backup {
+			continue
+		}
+		if left--; left < 0 && !strings.Contains(needed, filepath.Base(o)+string(filepath.Separator)) {
 			os.RemoveAll(o)
 		}
 	}
 	saved := func(p string) string { return backup + strings.TrimPrefix(p, c.Root) }
 
-	var log []string
-	note := func(parts ...string) { log = append(log, strings.Join(parts, "\t")) }
-	// The undo record is written even if something below fails part way.
+	rec := &undoRecord{path: c.manifest()}
 	defer func() {
-		if e := writeFile(c.manifest(), []byte(strings.Join(log, "\n")+"\n"), 0o600); e != nil && err == nil {
+		if e := rec.close(); e != nil && err == nil {
 			err = e
 		}
 	}()
 	copied := map[string]bool{}
 	for _, e := range plan {
-		joinOk := true
+		// One chat that can't be synced doesn't stop the others.
+		failed, joinOk := false, true
 		for _, j := range e.Joins {
 			jerr := error(nil)
 			if !copied[j.Path] {
@@ -833,78 +888,86 @@ func (c *Core) runPlan(plan []entry) (r syncResult, err error) {
 				copied[j.Path] = jerr == nil
 			}
 			if jerr == nil {
-				jerr = c.setLink(j, j.Old, j.New)
+				// The size (joining doesn't change it): if it has grown by undo
+				// time, the chat was used since, and undo leaves it joined.
+				var fi os.FileInfo
+				if fi, jerr = os.Stat(j.Path); jerr == nil {
+					jerr = rec.change(func() error { return c.setLink(j, j.Old, j.New) }, "JOINED", j.Path, j.Node, j.Field, j.Old, j.New, strconv.FormatInt(fi.Size(), 10))
+				}
 			}
 			if jerr != nil {
 				logf("couldn't join a chat: %v", jerr)
-				joinOk = false
-				r.Failed++
+				if now, e := linkNow(j.Path, j.Node); e == nil && now == j.New {
+					rec.changed = true
+				}
+				joinOk, failed = false, true
 				break
 			}
-			// The size afterwards: if it has grown by undo time, the chat was
-			// used since, and undo leaves it joined.
-			fi, serr := os.Stat(j.Path)
-			if serr != nil {
-				return r, serr
-			}
-			note("JOINED", j.Path, j.Node, j.Field, j.Old, j.New, strconv.FormatInt(fi.Size(), 10))
 		}
 		if len(e.Joins) > 0 && joinOk {
 			r.Joined++
 		}
 		back, gone := false, false
 		for _, a := range e.Actions {
+			if !joinOk && (a.Kind == "Update" || a.Kind == "Add") {
+				continue // pointing a card at a thread that wasn't joined would hide messages
+			}
+			syncFile(saved(a.Dest)) // what undo needs is on the disk before the change is
+			var aerr error
 			switch a.Kind {
 			case "Unmark":
 				if exists(a.Dest) {
-					if err := os.Remove(a.Dest); err != nil {
-						return r, err
-					}
-					note("UNMARKED", a.Dest, saved(a.Dest))
+					aerr = rec.change(func() error { return os.Remove(a.Dest) }, "UNMARKED", a.Dest, saved(a.Dest))
 				}
-				back = true
+				back = aerr == nil
 			case "Remove":
 				if !exists(saved(a.Dest)) {
-					return r, errors.New("the backup of that chat is missing; nothing was deleted")
+					aerr = errors.New("its backup is missing, so it wasn't deleted")
+				} else if !exists(a.Source) {
+					aerr = rec.change(func() error {
+						return writeFile(a.Source, []byte(strconv.FormatInt(time.Now().UnixMilli(), 10)), 0o600)
+					}, "MARKED", a.Source)
 				}
-				if !exists(a.Source) {
-					if err := os.WriteFile(a.Source, []byte(strconv.FormatInt(time.Now().UnixMilli(), 10)), 0o600); err != nil {
-						return r, err
-					}
-					note("MARKED", a.Source)
+				if aerr == nil {
+					aerr = rec.change(func() error { return os.Remove(a.Dest) }, "REMOVED", a.Dest, saved(a.Dest))
 				}
-				if err := os.Remove(a.Dest); err != nil {
-					return r, err
-				}
-				note("REMOVED", a.Dest, saved(a.Dest))
-				gone = true
+				gone = aerr == nil
 			case "Update", "Add":
-				if !joinOk { // pointing a card at a thread that wasn't joined would hide messages
-					continue
-				}
-				stale := ""
+				stale, there := "", exists(a.Dest)
 				if a.Kind == "Update" {
 					stale = a.Dest
-				} else if exists(a.Dest) {
-					return r, errors.New("a chat appeared in that account while syncing")
+				} else if there && !damaged(a.Dest) {
+					aerr = errors.New("it appeared in that account while syncing")
 				}
-				b, cerr := refreshedCard(a.Source, stale, a.Leaf, a.LeafCli)
-				if cerr == nil {
-					cerr = writeFile(a.Dest, b, 0o600)
+				var b []byte
+				if aerr == nil {
+					b, aerr = refreshedCard(a.Source, stale, a.Leaf, a.LeafCli)
 				}
-				if cerr != nil {
-					logf("couldn't write a chat card: %v", cerr)
-					r.Failed++
-					continue
+				if aerr == nil {
+					write := func() error { return writeFile(a.Dest, b, 0o600) }
+					if there { // also a damaged card that is replaced: undo puts it back
+						aerr = rec.change(write, "UPDATED", a.Dest, saved(a.Dest), print1(b))
+					} else {
+						aerr = rec.change(write, "ADDED", a.Dest, print1(b))
+					}
 				}
-				if a.Kind == "Update" {
-					note("UPDATED", a.Dest, saved(a.Dest), fingerprint(a.Dest))
+				if aerr == nil && a.Kind == "Update" {
 					r.Updated++
-				} else {
-					note("ADDED", a.Dest, fingerprint(a.Dest))
+				} else if aerr == nil {
 					r.Added++
 				}
 			}
+			if aerr != nil {
+				logf("couldn't change a chat (%s): %v", a.Kind, aerr)
+				failed = true
+				if a.Kind == "Unmark" || a.Kind == "Remove" {
+					break
+				}
+			}
+		}
+		if failed {
+			r.Failed++
+			continue
 		}
 		if back {
 			r.ChatsBack++
@@ -916,86 +979,277 @@ func (c *Core) runPlan(plan []entry) (r syncResult, err error) {
 	return r, nil
 }
 
-type undoResult struct{ Problems, KeptInUse int }
+// ---- The undo record ----
 
-// Reverses exactly what the last sync did, newest change first.
+// One line per change. Each is on the disk before its change is made, so a sync
+// that's cut short (the Mac turned off) can be undone as well; undo skips a
+// change that wasn't made after all. The record of the sync before is kept as
+// ".prev" until this one has changed something.
+type undoRecord struct {
+	path    string
+	f       *os.File
+	broken  error
+	changed bool
+}
+
+// Notes a change, then makes it.
+func (u *undoRecord) change(fn func() error, parts ...string) error {
+	if err := u.note(strings.Join(parts, "\t")); err != nil {
+		return err
+	}
+	if err := step(); err != nil {
+		return err
+	}
+	if err := fn(); err != nil {
+		return err
+	}
+	u.changed = true
+	return nil
+}
+
+func (u *undoRecord) note(line string) error {
+	if u.broken != nil {
+		return u.broken
+	}
+	err := step()
+	if err == nil && u.f == nil {
+		if exists(u.path) {
+			err = os.Rename(u.path, u.path+".prev")
+		}
+		if err == nil {
+			u.f, err = os.OpenFile(u.path, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+		}
+	}
+	if err == nil {
+		if _, err = u.f.WriteString(line + "\n"); err == nil {
+			err = u.f.Sync()
+		}
+	}
+	if err != nil {
+		u.broken = fmt.Errorf("the undo record couldn't be written: %w", err)
+	}
+	return u.broken
+}
+
+func (u *undoRecord) close() error {
+	if u.f != nil {
+		u.f.Close()
+	}
+	if step() != nil {
+		return nil
+	}
+	if u.changed {
+		os.Remove(u.path + ".prev")
+		return nil
+	}
+	// Nothing was changed: the sync before can still be undone.
+	if u.f != nil {
+		os.Remove(u.path)
+	}
+	if exists(u.path+".prev") && !exists(u.path) {
+		return os.Rename(u.path+".prev", u.path)
+	}
+	return nil
+}
+
+// Called before each change to Claude's files. Tests make it fail from some
+// moment on, as if the Mac turned off then.
+var step = func() error { return nil }
+
+// The lines of the last sync's record. (A last line without its end was cut
+// short, before its change was made.)
+func (c *Core) undoLines() ([]string, error) {
+	var first error
+	for _, p := range []string{c.manifest(), c.manifest() + ".prev"} {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			if first == nil && !errors.Is(err, os.ErrNotExist) {
+				first = err
+			}
+			continue
+		}
+		var lines []string
+		for _, l := range strings.Split(string(b[:bytes.LastIndexByte(b, '\n')+1]), "\n") {
+			if l = strings.TrimRight(l, "\r"); strings.TrimSpace(l) != "" {
+				lines = append(lines, l)
+			}
+		}
+		if len(lines) > 0 {
+			return lines, nil
+		}
+	}
+	return nil, first
+}
+
+func (c *Core) canUndo() bool { l, err := c.undoLines(); return len(l) > 0 || err != nil }
+
+// The message that one message of a conversation file follows, as the file is now.
+func linkNow(path, node string) (string, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return "", err
+	}
+	t := &threadFile{links: map[string]string{}, fields: map[string]string{}, meta: map[string]msgMeta{}}
+	tails := map[string]string{}
+	for _, l := range bytes.SplitAfter(b, []byte("\n")) {
+		if bytes.HasSuffix(l, []byte("\n")) && bytes.Contains(l, []byte(node)) {
+			t.line(l, tails)
+		}
+	}
+	return t.links[node], nil
+}
+
+// KeptInUse: left alone, because the chat was used since. Problems: chats that
+// couldn't be split back. Failed: files that couldn't be put back.
+type undoResult struct{ Problems, KeptInUse, Failed int }
+
+// Reverses exactly what the last sync did, newest change first. Doing this twice
+// is fine: what is already back as it was is skipped. So if something couldn't
+// be put back, the record stays and undo can be used again.
 func (c *Core) undo() (r undoResult, err error) {
 	if c.running() {
 		return r, errRunning
 	}
-	b, err := os.ReadFile(c.manifest())
+	lines, err := c.undoLines()
 	if err != nil {
+		return r, err
+	}
+	if len(lines) == 0 {
 		return r, errors.New("nothing to undo: no previous sync was found")
 	}
-	lines := strings.Split(strings.TrimSpace(string(b)), "\n")
 	kept := map[string]bool{}
 	for i := len(lines) - 1; i >= 0; i-- {
-		p := strings.Split(strings.TrimRight(lines[i], "\r"), "\t")
+		p := strings.Split(lines[i], "\t")
 		if len(p) < 2 {
 			continue
 		}
-		kind, path := p[0], p[1]
-		if kind == "JOINED" {
-			if len(p) < 7 || !strings.HasPrefix(path, c.Projects) {
+		if p[0] == "JOINED" {
+			// A card that couldn't be put back may point past the join: next time.
+			if len(p) < 7 || r.Failed > 0 {
 				continue
 			}
-			// Messages sent since continue the joined thread; splitting it
-			// again would hide some of them, so it stays joined.
-			fi, serr := os.Stat(path)
-			if (serr == nil && strconv.FormatInt(fi.Size(), 10) != p[6]) || r.KeptInUse > 0 {
-				r.KeptInUse++
-				continue
-			}
-			if e := c.setLink(join{Path: path, Node: p[2], Field: p[3]}, p[5], p[4]); e != nil {
+			if e := c.unjoin(p, &r); e != nil {
 				logf("couldn't split a joined chat back: %v", e)
 				r.Problems++
 			}
-			continue
+		} else if e := c.putBack(p, kept, &r); e != nil {
+			logf("couldn't put a file back: %v", e)
+			r.Failed++
 		}
-		rel := strings.TrimPrefix(path, c.Root+string(filepath.Separator))
-		if rel == path || !exists(filepath.Join(c.Root, strings.Split(rel, string(filepath.Separator))[0])) {
-			continue // not ours, or that account's data was deleted since
+	}
+	if r.Problems == 0 && r.Failed == 0 && step() == nil {
+		os.Remove(c.manifest() + ".prev")
+		if err = os.Remove(c.manifest()); errors.Is(err, os.ErrNotExist) {
+			err = nil
 		}
-		fp := ""
+	}
+	return r, err
+}
+
+func (c *Core) unjoin(p []string, r *undoResult) error {
+	path, node, field, old, joined, size := p[1], p[2], p[3], p[4], p[5], p[6]
+	if !strings.HasPrefix(path, c.Projects+string(filepath.Separator)) {
+		return errors.New("its conversation file is somewhere else now")
+	}
+	fi, err := os.Stat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil // deleted since
+	} else if err != nil {
+		return err
+	}
+	now, err := linkNow(path, node)
+	if err != nil {
+		return err
+	}
+	if now == old {
+		return nil // it never was joined, or is split already
+	}
+	// Messages sent since continue the joined thread; splitting it again would
+	// hide some of them, so it stays joined. A card left as it is may point past
+	// the join, so its chat stays joined too. (Cards come before their joins.)
+	if strconv.FormatInt(fi.Size(), 10) != size || now != joined || r.KeptInUse > 0 {
+		r.KeptInUse++
+		return nil
+	}
+	if err := step(); err != nil {
+		return err
+	}
+	return c.setLink(join{Path: path, Node: node, Field: field}, joined, old)
+}
+
+// Undoes one change to an account's files.
+func (c *Core) putBack(p []string, kept map[string]bool, r *undoResult) error {
+	sep := string(filepath.Separator)
+	kind, path, orig := p[0], p[1], ""
+	rel := strings.TrimPrefix(path, c.Root+sep)
+	if rel == path {
+		return errors.New("it isn't in Claude's data folder")
+	}
+	if !exists(filepath.Join(c.Root, strings.Split(rel, sep)[0])) {
+		return nil // that account's data was deleted since
+	}
+	if kind != "ADDED" && len(p) >= 3 && exists(p[2]) {
+		orig = p[2]
+	}
+	there := exists(path)
+	restore := func() error {
+		if orig == "" {
+			return errors.New("its backup is missing")
+		}
+		b, err := os.ReadFile(orig)
+		if err != nil {
+			return err
+		}
+		if err := step(); err != nil {
+			return err
+		}
+		return writeFile(path, b, 0o600)
+	}
+	remove := func() error {
+		if err := step(); err != nil {
+			return err
+		}
+		return os.Remove(path)
+	}
+	switch kind {
+	case "ADDED", "UPDATED":
+		if !there {
+			return nil // never written, or deleted there since
+		}
+		is, fp := fingerprint(path), ""
+		if orig != "" && is == fingerprint(orig) {
+			return nil // as it was already
+		}
 		if kind == "UPDATED" && len(p) >= 4 {
 			fp = p[3]
 		} else if kind == "ADDED" && len(p) >= 3 {
 			fp = p[2]
 		}
 		// A card that changed after the sync has been used since: leave it.
-		if fp != "" && exists(path) && fingerprint(path) != fp {
+		if fp != "" && is != fp {
 			r.KeptInUse++
 			kept[strings.ToLower(path)] = true
-			continue
+			return nil
 		}
-		var e error
-		switch kind {
-		case "REMOVED":
-			if len(p) >= 3 && !exists(path) && exists(p[2]) {
-				e = copyFile(p[2], path)
-			}
-		case "MARKED", "ADDED":
-			if exists(path) {
-				e = os.Remove(path)
-			}
-		case "UNMARKED":
-			cardPath := filepath.Join(filepath.Dir(path), "local_"+filepath.Base(path)[8:]+".json")
-			if !kept[strings.ToLower(cardPath)] && len(p) >= 3 && !exists(path) && exists(p[2]) {
-				e = copyFile(p[2], path)
-			}
-		case "UPDATED":
-			if len(p) >= 3 && exists(p[2]) {
-				e = copyFile(p[2], path)
-			}
+		if kind == "ADDED" {
+			return remove()
 		}
-		if e != nil {
-			return r, e
+		return restore()
+	case "MARKED":
+		if there {
+			return remove()
+		}
+	case "REMOVED":
+		if !there {
+			return restore()
+		}
+	case "UNMARKED":
+		cardPath := filepath.Join(filepath.Dir(path), "local_"+filepath.Base(path)[8:]+".json")
+		if !there && !kept[strings.ToLower(cardPath)] {
+			return restore()
 		}
 	}
-	if r.Problems == 0 {
-		err = os.Remove(c.manifest())
-	}
-	return r, err
+	return nil
 }
 
 // ---- Names, settings, removed accounts ----

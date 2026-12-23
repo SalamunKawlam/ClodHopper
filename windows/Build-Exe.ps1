@@ -36,15 +36,15 @@ using System.Windows.Forms;
 [assembly: AssemblyFileVersion("1.5.0.0")]
 
 static class Program {
-    static readonly string[] Files = { "Claude-Accounts.ps1", "ClaudeAccountsCore.ps1", "ClaudeAccountsWorker.ps1", "ClaudeAccounts.ico", @"fonts\HankenGrotesk-Regular.ttf", @"fonts\HankenGrotesk-SemiBold.ttf", @"fonts\OFL.txt" };
+    static readonly string[] Files = { "Claude-Accounts.ps1", "ClaudeAccountsCore.ps1", "ClaudeAccountsCore.dll", "ClaudeAccountsWorker.ps1", "ClaudeAccounts.ico", @"fonts\HankenGrotesk-Regular.ttf", @"fonts\HankenGrotesk-SemiBold.ttf", @"fonts\OFL.txt" };
 
     [STAThread]
     static int Main(string[] args) {
         // .NET treats an exe built this way as an old one and refuses long paths (\\?\...).
         AppContext.SetSwitch("Switch.System.IO.UseLegacyPathHandling", false);
         AppContext.SetSwitch("Switch.System.IO.BlockLongPaths", false);
-        // A first picture of the window while the rest loads (tests drive the window themselves).
-        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("TEST_ACTIONS")) && !ClaudeAccounts.Splash.Start()) return 0;
+        // A first picture of the window while the rest loads.
+        if (!ClaudeAccounts.Splash.Start()) return 0;
         try {
             string dir = Unpack();
             var iss = InitialSessionState.CreateDefault();
@@ -105,6 +105,7 @@ static class Program {
             Directory.CreateDirectory(Path.Combine(tmp, "fonts"));
             for (int i = 0; i < Files.Length; i++) File.WriteAllBytes(Path.Combine(tmp, Files[i]), data[i]);
             File.WriteAllText(Path.Combine(tmp, ".complete"), "");
+            try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch { }   // only partly there
             try { Directory.Move(tmp, dir); }
             catch (IOException) { try { Directory.Delete(tmp, true); } catch { } }   // another copy got there first
         }
@@ -161,7 +162,14 @@ try {
     $cs = Join-Path $work 'Program.cs'
     [System.IO.File]::WriteAllText($cs, $source)
     [System.IO.File]::WriteAllLines((Join-Path $work 'splash.txt'), [string[]]@(Get-SplashData))
-    $res = @('/resource:"{0}",splash.txt' -f (Join-Path $work 'splash.txt')) + @($files | ForEach-Object { '/resource:"{0}",{1}' -f (Join-Path $PSScriptRoot $_), $_ })
+    # The core's own C#, compiled here: on some PCs it can't be (see ClaudeAccountsCore.ps1).
+    $m = [regex]::Match([System.IO.File]::ReadAllText((Join-Path $PSScriptRoot 'ClaudeAccountsCore.ps1')), "(?s)ScannerSource = @'\r?\n(.*?)\n'@")
+    if (-not $m.Success) { throw 'The C# in ClaudeAccountsCore.ps1 was not found.' }
+    [System.IO.File]::WriteAllText((Join-Path $work 'Core.cs'), $m.Groups[1].Value)
+    $dll = Join-Path $work 'ClaudeAccountsCore.dll'
+    $p = Start-Process -FilePath $csc -ArgumentList '/nologo', '/target:library', '/optimize+', "/out:`"$dll`"", "`"$(Join-Path $work 'Core.cs')`"" -NoNewWindow -Wait -PassThru -RedirectStandardOutput (Join-Path $work 'out.txt')
+    if ($p.ExitCode -ne 0) { throw ("Build failed:`n" + (Get-Content (Join-Path $work 'out.txt') -Raw)) }
+    $res = @(('/resource:"{0}",splash.txt' -f (Join-Path $work 'splash.txt')), ('/resource:"{0}",ClaudeAccountsCore.dll' -f $dll)) + @($files | ForEach-Object { '/resource:"{0}",{1}' -f (Join-Path $PSScriptRoot $_), $_ })
     $argsList = @('/nologo', '/target:winexe', '/optimize+', '/platform:anycpu',
         ('/out:"{0}"' -f $Out),
         ('/win32icon:"{0}"' -f (Join-Path $PSScriptRoot 'ClaudeAccounts.ico')),

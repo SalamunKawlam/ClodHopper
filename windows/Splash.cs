@@ -82,7 +82,12 @@ class Sheet : Form {
     public Sheet(Point? at) {
         quiet = at != null;
         string kept = Settings(); dark = IsDark(kept);
-        try { undo = File.Exists(Path.Combine(Environment.GetEnvironmentVariable("APPDATA"), "Claude", "claude-code-sessions_last-sync.txt")); } catch { }   // "Undo last sync" shows then
+        try {   // "Undo last sync" shows then
+            var homes = new List<string> { Path.Combine(Environment.GetEnvironmentVariable("APPDATA"), "Claude") };
+            string newer = Path.Combine(Environment.GetEnvironmentVariable("LOCALAPPDATA"), "Claude-Data");
+            if (Directory.Exists(newer)) { homes.Clear(); homes.Add(newer); homes.AddRange(Directory.GetDirectories(newer)); }
+            undo = homes.Exists(d => File.Exists(Path.Combine(d, "claude-code-sessions_last-sync.txt")));
+        } catch { }
         accounts = Math.Max(1, Regex.Matches(Regex.Match(kept, "\"Known\"\\s*:\\s*\\[([^\\]]*)\\]").Groups[1].Value, "\"[0-9a-fA-F-]{36}\"").Count);   // as many as last time
         int on = 1; if (SystemParametersInfo(0x1042, 0, ref on, 0)) motion = on != 0;
         Load(dark);

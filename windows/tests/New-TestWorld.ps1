@@ -25,8 +25,18 @@ Card $C local_s3 $cli3 $x3 'Only in C' 1700000300000
 # Light, so the colours checked don't depend on this PC's own setting.
 New-Item -ItemType Directory "$W\local\ClaudeAccountSwitcher" | Out-Null; [IO.File]::WriteAllText("$W\local\ClaudeAccountSwitcher\settings.json", '{"Theme":"light"}')
 $i | ConvertTo-Json | Set-Content "$W\ids.json"
+# What only tests need isn't in the app itself: it's put into the copy here. Stops if the app changed so that it doesn't fit.
+function Swap([string]$Text, [string]$Old, [string]$New) { if (-not $Text.Contains($Old)) { throw "not in the app any more: $Old" }; $Text.Replace($Old, $New) }
 foreach ($f in 'ClaudeAccountsCore.ps1','Claude-Accounts.ps1','ClaudeAccountsWorker.ps1') {
-  $src = Get-Content "$(Split-Path $PSScriptRoot)\$f" -Raw
+  $src = (Get-Content "$(Split-Path $PSScriptRoot)\$f" -Raw).Replace("`r`n", "`n")
+  if ($f -eq 'ClaudeAccountsCore.ps1') {
+    $src = Swap $src 'function Move-ToRecycleBin([string]$Dir) {' 'function Move-ToRecycleBin([string]$Dir) { Remove-Folder $Dir; return'
+  }
+  if ($f -eq 'Claude-Accounts.ps1') {
+    $src = Swap $src '    if ($RenderTo) { [Console]::Error' '    if ($true) { [Console]::Error'    # an error mustn't wait for a click
+    $src = Swap $src 'if (-not $RenderTo) {' 'if ($false) {'                               # several windows at once are fine
+    $src = Swap $src "if (`$RenderTo) {`n    `$script:Win.ShowInTaskbar" ". `"`$PSScriptRoot\..\..\..\..\actions.ps1`"; return`nif (`$RenderTo) {`n    `$script:Win.ShowInTaskbar"
+  }
   $src = $src.Replace('function Test-ClaudeDesktopRunning {', 'function Test-ClaudeDesktopRunning { return [bool]$env:FAKE_CLAUDE_RUNNING')
   $src = $src.Replace('function Request-ClaudeClose {', 'function Request-ClaudeClose { Add-Content "$env:USERPROFILE\claude-actions.txt" close; return')
   $src = $src.Replace('function Stop-ClaudeDesktop {', 'function Stop-ClaudeDesktop { Add-Content "$env:USERPROFILE\claude-actions.txt" forcequit; return')
@@ -36,6 +46,8 @@ foreach ($f in 'ClaudeAccountsCore.ps1','Claude-Accounts.ps1','ClaudeAccountsWor
   [IO.File]::WriteAllText("$W\$f", $src, (New-Object Text.UTF8Encoding $true))
 }
 Copy-Item "$(Split-Path $PSScriptRoot)\Native.cs", "$(Split-Path $PSScriptRoot)\Splash.cs" $W
+$build = (Get-Content "$(Split-Path $PSScriptRoot)\Build-Exe.ps1" -Raw).Replace("`r`n", "`n")
+[IO.File]::WriteAllText("$W\Build-Exe.ps1", (Swap $build 'if (!ClaudeAccounts.Splash.Start()) return 0;' ''))      # tests drive the window themselves
 $all = (Get-Content "$W\ClaudeAccountsCore.ps1","$W\Claude-Accounts.ps1" -Raw) -join ''
 foreach ($p in 'Request-ClaudeClose { Add-Content','Stop-ClaudeDesktop { Add-Content','Start-ClaudeDesktop { Add-Content','return [bool]$env:FAKE_CLAUDE_RUNNING') { if (-not $all.Contains($p)) { throw "stub missing: $p" } }
 "world ready, transcript lines: $((Get-Content "$proj\$cli1.jsonl").Count)"

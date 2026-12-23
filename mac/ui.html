@@ -591,7 +591,7 @@ function result(r) {
   return [s ? s[0].toUpperCase() + s.slice(1) + '.' : '', bad].filter(Boolean).join(' ') || 'Nothing needed changing.';
 }
 const held = (n) => !n ? '' : n === 1 ? " 1 chat wasn't put back in the account where it was deleted. To change that, use Review." : ` ${n} chats weren't put back in the accounts where they were deleted. To change that, use Review.`;
-const CLOSES = 'Claude will close while this happens, so it can\u2019t overwrite the change, and open again afterwards.';
+const CLOSES = 'Claude will close while this happens, so it can\u2019t overwrite the change, and open again afterwards. If a chat is still working, let it finish first.';
 
 async function sync(what, q, page) {
   await load();
@@ -614,7 +614,8 @@ $('undo').onclick = async () => {
   try {
     const r = await run('undo');
     if (r.KeptInUse) msg = `The last sync was undone, except for ${count(r.KeptInUse, 'change', 'changes')} to chats you've used since. Those were left as they are, so nothing you said since goes missing.`;
-    if (r.Problems) { msg += ` ${count(r.Problems, 'joined chat', 'joined chats')} couldn't be split back and stay joined; no messages are missing.`; warn = true; }
+    if (r.Failed) { msg = `${count(r.Failed, 'change', 'changes')} couldn't be undone; no messages are missing. Use Undo again to try once more.`; warn = true; }
+    else if (r.Problems) { msg += ` ${count(r.Problems, 'joined chat', 'joined chats')} couldn't be split back and stay joined; no messages are missing.`; warn = true; }
   } catch (e) { msg = 'Undo stopped: ' + e.message; warn = true; }
   if (was) setOpening();
   await check(true); idle(); info(msg, warn);
@@ -689,7 +690,7 @@ $('theme').onclick = () => menu($('theme'), Object.keys(THEMES).map((k) => ({ te
   go: () => attempt("Couldn't save that", async () => { await save({ Theme: k }); await load(); }) })));
 $('claudeBtn').onclick = async () => {
   if (!st.running) { setOpening(); if (!await attempt("Couldn't open Claude", () => run('open'))) { opening = 0; drawClaude(); } return; }
-  if (!await ask({ title: 'Quit Claude?', text: 'Your chats are saved.', yes: 'Quit' })) return;
+  if (!await ask({ title: 'Quit Claude?', text: 'Your chats are saved. If one is still working, let it finish first.', yes: 'Quit' })) return;
   busy('Closing Claude', 'Waiting for Claude to close...');
   let fail = ''; try { await run('quit'); } catch (e) { fail = e.message; }
   await load(); idle(); if (fail) await tell("Claude didn't close", fail);

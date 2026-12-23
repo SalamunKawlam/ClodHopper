@@ -50,13 +50,26 @@ switch ($Name) {
     }
 }
 $app = Split-Path $PSScriptRoot
-Copy-Item "$app\Build-Exe.ps1", "$app\ClaudeAccounts.ico" $W; Copy-Item "$app\fonts" $W -Recurse
+Copy-Item "$app\ClaudeAccounts.ico" $W; Copy-Item "$app\fonts" $W -Recurse
 & "$W\Build-Exe.ps1" -Out "$W\test.exe" | Out-Null
 if (-not (Get-Content "$W\ClaudeAccountsCore.ps1" -Raw).Contains('return [bool]$env:FAKE_CLAUDE_RUNNING')) { throw 'The copy could touch the real Claude; stopping.' }
+$H = $W      # what holds the pretend user's folders
+if ($Name -eq 'names') {
+    # Polish and Chinese letters in the user's name, and PowerShell 7's modules, which this app can't use.
+    $H = "$W\" + [char]0x0141 + 'ukasz ' + [char]0x674E + [char]0x660E
+    New-Item -ItemType Directory $H, "$H\temp" | Out-Null
+    foreach ($d in 'appdata', 'local', 'home') { [IO.Directory]::Move("$W\$d", "$H\$d") }
+    $env:TEMP = "$H\temp"; $env:TMP = "$H\temp"
+    foreach ($m in 'Microsoft.PowerShell.Management', 'Microsoft.PowerShell.Utility') {
+        $dir = "$W\ps7\$m"; New-Item -ItemType Directory $dir | Out-Null
+        [IO.File]::WriteAllText("$dir\$m.psd1", "@{ ModuleVersion = '7.0.0.0'; GUID = '$([guid]::NewGuid())'; PowerShellVersion = '7.0'; CompatiblePSEditions = @('Core'); CmdletsToExport = @('*') }")
+    }
+}
 # The last line proves the test ran to its end instead of stopping halfway.
-[IO.File]::WriteAllText("$W\actions.ps1", "try {`n" + [IO.File]::ReadAllText("$PSScriptRoot\scenarios\$Name.ps1") + "`n'   (reached the end)'`n} catch { 'FAIL: ' + `$_ + `$_.InvocationInfo.PositionMessage }`n", $utf8)
-$env:APPDATA = "$W\appdata"; $env:LOCALAPPDATA = "$W\local"; $env:USERPROFILE = "$W\home"
-$env:FAKE_CLAUDE_RUNNING = ''; $env:TEST_ACTIONS = "$W\actions.ps1"; $env:CLAUDE_ACCOUNTS_TEST_NO_RECYCLE = '1'
+[IO.File]::WriteAllText("$H\actions.ps1", "try {`n" + [IO.File]::ReadAllText("$PSScriptRoot\scenarios\$Name.ps1") + "`n'   (reached the end)'`n} catch { 'FAIL: ' + `$_ + `$_.InvocationInfo.PositionMessage }`n", $utf8)
+$env:APPDATA = "$H\appdata"; $env:LOCALAPPDATA = "$H\local"; $env:USERPROFILE = "$H\home"
+$env:FAKE_CLAUDE_RUNNING = ''
+if ($Name -eq 'names') { $env:PSModulePath = "$W\ps7;$env:PSModulePath" }
 $p = Start-Process "$W\test.exe" -PassThru -NoNewWindow -RedirectStandardOutput "$W\out.txt" -RedirectStandardError "$W\err.txt"
 if (-not $p.WaitForExit(150000)) { Stop-Process -Id $p.Id -Force; 'FAIL: timed out' ; exit 1 }
 $out = @(Get-Content "$W\out.txt"); $out

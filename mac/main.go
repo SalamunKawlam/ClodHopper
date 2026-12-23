@@ -57,11 +57,15 @@ func logf(f string, a ...any) {
 
 var anyID = regexp.MustCompile(`[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}`)
 
+// The folder of a project's conversations is named after the project's own
+// folder, so it holds this person's name too.
+var projectName = regexp.MustCompile(`([/\\]projects[/\\])[^/\\:]+`)
+
 func hideHome(s string) string {
-	if homeDir == "" {
-		return s
+	if homeDir != "" {
+		s = strings.ReplaceAll(s, homeDir, "~")
 	}
-	return strings.ReplaceAll(s, homeDir, "~")
+	return projectName.ReplaceAllString(s, "${1}<project>")
 }
 
 type event struct {
@@ -140,7 +144,7 @@ func (s *server) state() stateReply {
 		add(id)
 	}
 	add(r.SignedIn)
-	r.Looks, r.CanUndo = s.c.looks(r.Accounts), exists(s.c.manifest())
+	r.Looks, r.CanUndo = s.c.looks(r.Accounts), s.c.canUndo()
 	return r
 }
 
@@ -162,7 +166,7 @@ func (s *server) check() (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	r := checkReply{map[string]int{}, rows, exists(s.c.manifest())}
+	r := checkReply{map[string]int{}, rows, s.c.canUndo()}
 	for _, a := range accts {
 		n := 0
 		for _, k := range a.cards {

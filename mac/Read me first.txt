@@ -58,3 +58,9 @@ REMOVING IT
 Delete the app, and the folder
 ~/Library/Application Support/ClaudeAccountSwitcher
 That folder holds the saved sign-ins. Never send it to anyone.
+
+The chat backups, account names and undo files are in
+~/Library/Application Support/Claude
+Delete everything there whose name starts with "claude-code-sessions_", with
+the underscore. Keep "claude-code-sessions" itself: that is Claude's own list
+of your chats.

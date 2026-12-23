@@ -16,6 +16,9 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+# Started from PowerShell 7, this would use that one's modules, which Windows PowerShell can't load.
+if ($env:PSModulePath -notlike "$PSHOME\Modules;*") { $env:PSModulePath = "$PSHOME\Modules;$env:PSModulePath" }
+
 # Sharp text and icons at any display scaling: tell Windows this window draws
 # itself at the monitor's real scale (otherwise Windows stretches a 100% image,
 # which blurs it). Must happen before WPF loads.
@@ -34,7 +37,7 @@ function Close-Splash { if ($script:Splash) { $script:Splash::Close() } }
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
 trap {
     Close-Splash
-    if ($RenderTo -or $env:TEST_ACTIONS) { [Console]::Error.WriteLine("$_ $($_.InvocationInfo.PositionMessage)"); exit 1 }   # a test mustn't wait for a click
+    if ($RenderTo) { [Console]::Error.WriteLine("$_ $($_.InvocationInfo.PositionMessage)"); exit 1 }   # a test mustn't wait for a click
     [void][System.Windows.MessageBox]::Show("Something went wrong:`n`n$($_.Exception.Message)", 'ClodHopper', 'OK', 'Error')
     exit 1
 }
@@ -1649,6 +1652,7 @@ $script:Names = Read-AccountNames
 $script:Looks = Read-AccountLooks
 $script:Job = $null
 $script:LastSignedIn = '?'
+$script:AddingFrom = $null      # after Add account, until someone signs in: the account from before
 $script:LastRunning = $null
 $script:ConfigChanged = $null
 $script:SyncRows = @()
@@ -2028,7 +2032,7 @@ function Show-Page([string]$Name) {
 # the progress bar stutter.)
 # ---------------------------------------------------------------------------
 $script:WorkerPath = Join-Path $PSScriptRoot 'ClaudeAccountsWorker.ps1'
-$script:Inbox = Join-Path $env:TEMP ('ClaudeAccounts\' + $PID)
+$script:Inbox = $null
 $script:WorkerProc = $null
 $script:WorkSignal = New-Object System.Threading.EventWaitHandle ($false, [System.Threading.EventResetMode]::AutoReset, "Local\ClaudeAccounts-work-$PID")   # wakes the worker
 
@@ -2087,11 +2091,23 @@ function Start-Work([string]$Title, [scriptblock]$Work, $Arg, [scriptblock]$Done
     Update-Pace
 }
 
+# A folder for a new worker to find its work in. Never an old one: that could still hold
+# work from before. Folders of windows that have gone are cleared away.
+function New-Inbox {
+    $all = Join-Path $env:TEMP 'ClaudeAccounts'
+    foreach ($d in @(Get-ChildItem -LiteralPath $all -Directory -ErrorAction SilentlyContinue)) {
+        $id = ($d.Name -split '-')[0] -as [int]
+        if ($id -and ($id -eq $PID -or -not (Get-Process -Id $id -ErrorAction SilentlyContinue))) { Remove-Item -LiteralPath $d.FullName -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+    $script:Inbox = Join-Path $all ("$PID-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
+    New-Item -ItemType Directory -Path $script:Inbox -Force | Out-Null
+}
+
 # The worker process: started once and kept running (it ends with the window).
 function Start-Worker {
     $p = $script:WorkerProc
     if ($p -and -not $p.HasExited) { return $p }
-    if (-not (Test-Path -LiteralPath $script:Inbox)) { New-Item -ItemType Directory -Path $script:Inbox -Force | Out-Null }
+    New-Inbox
     $si = New-Object System.Diagnostics.ProcessStartInfo
     $psExe = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
     if ($PSHOME -and (Test-Path -LiteralPath (Join-Path $PSHOME 'powershell.exe'))) { $psExe = Join-Path $PSHOME 'powershell.exe' }
@@ -2108,7 +2124,7 @@ function Stop-Worker {
     $p = $script:WorkerProc
     $script:WorkerProc = $null
     if ($p) { try { if (-not $p.HasExited) { $p.Kill(); [void]$p.WaitForExit(3000) } } catch { } }
-    Remove-Item -LiteralPath $script:Inbox -Recurse -Force -ErrorAction SilentlyContinue
+    if ($script:Inbox) { Remove-Item -LiteralPath $script:Inbox -Recurse -Force -ErrorAction SilentlyContinue }
 }
 
 function Update-Job {
@@ -2322,6 +2338,12 @@ function Update-Accounts {
         # window then never hears that something in it changed.
         if ($AccountRow) { $items = $items -as $AccountRow.MakeArrayType() }
         $ui.AccountList.ItemsSource = $items
+    }
+    # After Add account: a browser that was still signed in brings back the same account.
+    if ($script:AddingFrom -and $signedIn) {
+        $same = ($signedIn -eq $script:AddingFrom)
+        $script:AddingFrom = $null
+        if ($same) { Show-Info "Claude signed in to $(Get-ShortName $signedIn) again, not a different account. If your browser did that, sign out of claude.ai there first, then use Add account again." 'warning' }
     }
 }
 
@@ -2636,7 +2658,7 @@ function Close-Claude {
     }
     Clear-Busy
     Update-ClaudeState -Force
-    if (-not $closed) { Show-Error "Claude didn't close" 'Quit it from its icon in the system tray (right-click, Quit), then try again.' }
+    if (-not $closed) { Show-Error "Claude didn't close" 'Quit it from its icon in the system tray (right-click, Quit), then try again. If that doesn''t help, it may be running as administrator: end it in Task Manager.' }
     return $closed
 }
 
@@ -2645,7 +2667,7 @@ function Close-Claude {
 # touch anything Claude is using, so it can stay open.
 function Confirm-Action([string]$Title, [string]$Text, [string]$Primary, [switch]$Danger, [switch]$KeepOpen) {
     $running = (Test-ClaudeDesktopRunning) -and -not $KeepOpen
-    if ($running) { $Text = ($Text + "`n`nClaude will close while this happens, so it can't overwrite the change, and open again afterwards.").Trim() }
+    if ($running) { $Text = ($Text + "`n`nClaude will close while this happens, so it can't overwrite the change, and open again afterwards. If a chat is still working, let it finish first.").Trim() }
     if ($running -or $Text) {
         $ans = Show-Dialog -Title $Title -Text $Text -Primary $Primary -Secondary 'Cancel' -Danger:$Danger
         if (-not $ans.Ok) { return $false }
@@ -2825,7 +2847,9 @@ $ui.UndoBtn.Add_Click({
         if ($result -and $result.KeptInUse) {
             $msg = "The last sync was undone, except for $(Format-Count $result.KeptInUse 'change' 'changes') to chats you've used since. Those were left as they are, so nothing you said since goes missing."
         }
-        if ($result -and $result.Problems) {
+        if ($result -and $result.Failed) {
+            Show-Info "$(Format-Count $result.Failed 'change' 'changes') couldn't be undone; no messages are missing. Use Undo again to try once more." 'warning'
+        } elseif ($result -and $result.Problems) {
             Show-Info "$msg $(Format-Count $result.Problems 'joined chat' 'joined chats') couldn't be split back and stay joined; no messages are missing." 'warning'
         } else {
             Show-Info $msg
@@ -2836,7 +2860,8 @@ $ui.UndoBtn.Add_Click({
 
 function Start-Switch([string]$Mode, $Target, [bool]$Sync, [bool]$Reopen) {
     $title = $(if ($Mode -eq 'add') { 'Getting the sign-in screen ready' } else { "Switching to $(Get-ShortName $Target)" })
-    $script:Switching = @{ Mode = $Mode; Target = $Target; Sync = $Sync; Reopen = $Reopen }
+    $script:Switching = @{ Mode = $Mode; Target = $Target; Sync = $Sync; Reopen = $Reopen; From = $script:LastSignedIn }
+    $script:AddingFrom = $null
     Start-Work $title $JobSwitch ([pscustomobject]@{ Mode = $Mode; Target = $Target; Sync = $Sync; Reopen = $Reopen }) {
         param($result, $err)
         $sw = $script:Switching
@@ -2864,6 +2889,7 @@ function Start-Switch([string]$Mode, $Target, [bool]$Sync, [bool]$Reopen) {
         }
         if ($result.HeldDeleted) { $msg += Format-Held $result.HeldDeleted }
         Show-Info $msg $(if ($warn) { 'warning' } else { 'success' })
+        if ($sw.Mode -eq 'add' -and $sw.From -ne '?') { $script:AddingFrom = $sw.From }
         Invoke-Refresh
     }
 }
@@ -2931,7 +2957,7 @@ function Confirm-Switch([string]$Title, [string]$Text, [string]$Primary, [switch
     if ($mode -eq 'ask' -or $running -or $AlwaysAsk) {
         $first = $(if ($mode -eq 'always') { 'Your chats are synced first, so nothing is left behind.' } elseif ($mode -eq 'never') { "Your chats aren't synced first; you set that to Never." })
         $body = (@($Text, $first) | Where-Object { $_ }) -join "`n`n"
-        $note = $(if ($running) { 'Claude will close while this happens and open again afterwards.' })
+        $note = $(if ($running) { 'Claude will close while this happens and open again afterwards. If a chat is still working, let it finish first.' })
         $start = $(if ($mode -eq 'ask') { [bool]$script:Settings.LastSync })
         $ans = Show-Dialog -Title $Title -Text $body -Primary $Primary -Secondary 'Cancel' -Switch $start -Note $note
         if (-not $ans.Ok) { return $null }
@@ -2951,7 +2977,7 @@ function Confirm-Switch([string]$Title, [string]$Text, [string]$Primary, [switch
 function Invoke-AddAccount([string]$Who) {
     if (Test-Working) { return }
     $title = $(if ($Who) { "Set up $Who" } else { 'Add another account' })
-    $text = "Claude will open on its sign-in screen. Sign in with " + $(if ($Who) { "$Who's account" } else { 'the other account' }) + " there, just this once."
+    $text = "Claude will open on its sign-in screen. Sign in with " + $(if ($Who) { "$Who's account" } else { 'the other account' }) + " there, just this once. If a browser opens, make sure it uses that account too."
     if ($script:LastSignedIn) { $text += " $(Get-ShortName $script:LastSignedIn) stays saved here, so you can switch back any time." }
     $go = Confirm-Switch $title $text 'Continue' -AlwaysAsk
     if ($go) { Start-Switch 'add' $null $go.Sync $go.Reopen }
@@ -3110,7 +3136,7 @@ $ui.AddBtn.Add_Click({ Invoke-AddAccount $null })
 $ui.ClaudeBtn.Add_Click({
     if (Test-Working) { return }
     if (Test-ClaudeDesktopRunning) {
-        $ans = Show-Dialog -Title 'Quit Claude?' -Text 'Your chats are saved.' -Primary 'Quit' -Secondary 'Cancel'
+        $ans = Show-Dialog -Title 'Quit Claude?' -Text 'Your chats are saved. If one is still working, let it finish first.' -Primary 'Quit' -Secondary 'Cancel'
         if ($ans.Ok) { [void](Close-Claude) }
     } else {
         if ($script:Job) { Wait-QuietJob 'Opening Claude' }
@@ -3201,7 +3227,7 @@ $script:Win.Add_StateChanged({ Update-Pace })
 # ---------------------------------------------------------------------------
 # Only one window: a second start brings the first one forward. (Two at once
 # could switch accounts under each other.)
-if (-not $RenderTo -and -not $env:TEST_ACTIONS) {
+if (-not $RenderTo) {
     $sha = [System.Security.Cryptography.SHA1]::Create()
     $id = [BitConverter]::ToString($sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($script:Root.ToLowerInvariant()))).Replace('-', '').Substring(0, 16)
     $first = $false
@@ -3246,8 +3272,6 @@ function Start-HandOver {
     })
 }
 
-if ($env:TEST_ACTIONS) { . $env:TEST_ACTIONS; return }
-
 if ($RenderTo) {
     $script:Win.ShowInTaskbar = $false
     $script:Win.WindowStartupLocation = 'Manual'
@@ -3268,7 +3292,7 @@ if ($RenderTo) {
         'dialog' {
             $t = @($ui.AccountList.ItemsSource | Where-Object { $_.Saved -and -not $_.Here })[0]
             if (-not $t) { $t = @($ui.AccountList.ItemsSource | Where-Object { -not $_.Here })[0] }
-            Set-DialogContent "Switch to $($t.Name)?" '' 'Switch' 'Cancel' $null -Switch $true -Note 'Claude will close while this happens and open again afterwards.'
+            Set-DialogContent "Switch to $($t.Name)?" '' 'Switch' 'Cancel' $null -Switch $true -Note 'Claude will close while this happens and open again afterwards. If a chat is still working, let it finish first.'
         }
         'homeend' { $script:Win.UpdateLayout(); $ui.HomeScroll.ScrollToEnd() }
         'states' {

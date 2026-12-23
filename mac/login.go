@@ -25,11 +25,16 @@ func (c *Core) configPath() string { return filepath.Join(c.AppDir, "config.json
 func (c *Core) logins() string     { return filepath.Join(c.Store, "logins") }
 
 func (c *Core) config() (*object, error) {
-	o, err := readObject(c.configPath())
+	b, err := os.ReadFile(c.configPath())
 	if errors.Is(err, os.ErrNotExist) {
 		return &object{}, nil
+	} else if err != nil {
+		return nil, err
 	}
-	return o, err
+	if s := strings.TrimSpace(string(b)); s == "" || s == "null" { // Claude starts afresh with these too
+		return &object{}, nil
+	}
+	return parseObject(b)
 }
 
 func hasToken(o *object) bool { return o.get(loginKeys[0]) != nil || o.get(loginKeys[1]) != nil }
@@ -151,6 +156,29 @@ func (c *Core) saveLogin() (string, error) {
 			}
 		}
 	}
+	// A part that isn't there now but was saved before is kept: a switch that was
+	// cut short (the Mac turned off) can have taken it away, and then this is the
+	// only copy. Cookies are kept only if there are none now, and always with
+	// their own journal, never with another one.
+	keep := func(part string) error {
+		had, to := filepath.Join(dest, filepath.FromSlash(part)), filepath.Join(tmp, filepath.FromSlash(part))
+		if exists(to) || !exists(had) {
+			return nil
+		}
+		return copyTree(had, to)
+	}
+	parts := loginDirs
+	if !exists(filepath.Join(c.AppDir, "Cookies")) && !exists(filepath.Join(c.AppDir, "Network", "Cookies")) {
+		for _, f := range loginFiles {
+			os.Remove(filepath.Join(tmp, filepath.FromSlash(f)))
+		}
+		parts = append(append([]string{}, loginDirs...), loginFiles...)
+	}
+	for _, p := range parts {
+		if err := keep(p); err != nil {
+			return "", err
+		}
+	}
 	keys := &object{}
 	for _, k := range loginKeys {
 		if v := cfg.get(k); v != nil {
@@ -160,6 +188,7 @@ func (c *Core) saveLogin() (string, error) {
 	if err := os.WriteFile(filepath.Join(tmp, "login.json"), keys.bytes(), 0o600); err != nil {
 		return "", err
 	}
+	syncTree(tmp)
 	if err := os.RemoveAll(old); err != nil {
 		return "", err
 	}
@@ -179,17 +208,9 @@ func (c *Core) saveLogin() (string, error) {
 }
 
 // Takes the (already saved) sign-in out, so Claude shows its sign-in screen.
+// Its settings go first: if this is cut short, Claude counts as signed out, so
+// what is left here can't be taken for a whole sign-in and saved over the good copy.
 func (c *Core) removeActiveLogin() error {
-	for _, d := range loginDirs {
-		if err := os.RemoveAll(filepath.Join(c.AppDir, d)); err != nil {
-			return err
-		}
-	}
-	for _, f := range loginFiles {
-		if err := os.Remove(filepath.Join(c.AppDir, filepath.FromSlash(f))); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return err
-		}
-	}
 	cfg, err := c.config()
 	if err != nil {
 		return err
@@ -197,7 +218,29 @@ func (c *Core) removeActiveLogin() error {
 	for _, k := range loginKeys {
 		cfg.del(k)
 	}
-	return writeFile(c.configPath(), cfg.bytes(), 0o600)
+	if err := step(); err != nil {
+		return err
+	}
+	if err := writeFile(c.configPath(), cfg.bytes(), 0o600); err != nil {
+		return err
+	}
+	for _, d := range loginDirs {
+		if err := step(); err != nil {
+			return err
+		}
+		if err := os.RemoveAll(filepath.Join(c.AppDir, d)); err != nil {
+			return err
+		}
+	}
+	for _, f := range loginFiles {
+		if err := step(); err != nil {
+			return err
+		}
+		if err := os.Remove(filepath.Join(c.AppDir, filepath.FromSlash(f))); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	}
+	return nil
 }
 
 // Puts a saved sign-in back. One file in use doesn't stop the rest.
@@ -223,10 +266,13 @@ func (c *Core) restoreLogin(id string) error {
 			continue
 		}
 		try(copyTree(from, to))
+		syncTree(to)
 	}
 	for _, f := range loginFiles {
 		if from := filepath.Join(src, filepath.FromSlash(f)); exists(from) {
-			try(copyFile(from, filepath.Join(c.AppDir, filepath.FromSlash(f))))
+			to := filepath.Join(c.AppDir, filepath.FromSlash(f))
+			try(copyFile(from, to))
+			syncFile(to)
 		}
 	}
 	cfg, err := c.config()

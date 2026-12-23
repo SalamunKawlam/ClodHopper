@@ -27,8 +27,10 @@ $script:Utf8NoBom  = New-Object System.Text.UTF8Encoding $false
 # Throws on bytes that aren't valid UTF-8, so a rewrite can't silently alter them.
 $script:Utf8Strict = New-Object System.Text.UTF8Encoding($false, $true)
 
-# The Claude Code CLI is also called claude.exe; these paths are the CLI's.
-$script:CliPathPattern = '\\\.local\\|\\npm\\|node_modules|\\nodejs\\|\\\.claude\\|\\claude-code\\'
+# Claude Code is also called claude.exe. Its file says so (see Test-ClaudeCode);
+# these are the places it's kept, for when the file can't be read.
+$script:CliPathPattern = '\\\.local\\|\\npm\\|node_modules|\\nodejs\\|\\\.claude\\|\\claude-code\\|\\extensions\\anthropic\.claude-code|\\WinGet\\Packages\\Anthropic\.ClaudeCode'
+$script:ProgramKinds = @{}
 
 # Card fields that belong to one account and must survive a refresh.
 $script:AccountOwnFields = @(
@@ -60,6 +62,56 @@ function Test-File([string]$Path) { return [System.IO.File]::Exists((Get-LongPat
 
 function Copy-File([string]$From, [string]$To) { [System.IO.File]::Copy((Get-LongPath $From), (Get-LongPath $To), $true) }
 
+# Deletes a file, also a read-only one. Fine if there is none.
+function Remove-File([string]$Path) {
+    $p = Get-LongPath $Path
+    if (-not [System.IO.File]::Exists($p)) { return }
+    [System.IO.File]::SetAttributes($p, [IO.FileAttributes]::Normal)
+    [System.IO.File]::Delete($p)
+}
+
+# Writes a file in one go: whatever happens half way (the PC turns off, the disk is
+# full), there's either the old file or the whole new one. $Written: the date it
+# gets. Its folder keeps its own date, because Read-ClaudeAccounts tells by that
+# which workspace was used last.
+function Write-WholeFile([string]$Path, [byte[]]$Bytes, $Written) {
+    $to = Get-LongPath $Path
+    $dir = Get-LongPath (Split-Path -Parent $Path)
+    $dated = [System.IO.Directory]::GetLastWriteTimeUtc($dir)
+    $tmp = "$dir\~clodhopper-" + [guid]::NewGuid().ToString('N').Substring(0, 8) + '.tmp'
+    try {
+        $fs = New-Object System.IO.FileStream ($tmp, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
+        try { $fs.Write($Bytes, 0, $Bytes.Length); $fs.Flush($true) } finally { $fs.Dispose() }
+        if ($Written) { [System.IO.File]::SetLastWriteTimeUtc($tmp, $Written) }
+        for ($i = 1; ; $i++) {
+            try {
+                if ([System.IO.File]::Exists($to)) { [System.IO.File]::Replace($tmp, $to, [NullString]::Value) } else { [System.IO.File]::Move($tmp, $to) }
+                break
+            } catch {
+                if ($i -ge 10) { throw }          # something else may be reading it just now
+                Start-Sleep -Milliseconds 100
+            }
+        }
+    } finally {
+        try { [System.IO.File]::Delete($tmp) } catch { }
+        try { [System.IO.Directory]::SetLastWriteTimeUtc($dir, $dated) } catch { }
+    }
+}
+
+# Has Windows write a file's contents to the disk now, not in a while: they must be
+# there before the only other copy is changed or deleted.
+function Save-FileToDisk([string]$Path) {
+    try {
+        $fs = New-Object System.IO.FileStream ((Get-LongPath $Path), [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::ReadWrite)
+        try { $fs.Flush($true) } finally { $fs.Dispose() }
+    } catch { }
+}
+
+# Puts a file from a backup back, with its date.
+function Restore-File([string]$From, [string]$To) {
+    Write-WholeFile $To ([System.IO.File]::ReadAllBytes((Get-LongPath $From))) ([System.IO.File]::GetLastWriteTimeUtc((Get-LongPath $From)))
+}
+
 # Copies a folder with everything in it. Links to other places aren't followed.
 function Copy-Folder([string]$From, [string]$To) {
     $dir = New-Object System.IO.DirectoryInfo (Get-LongPath $From)
@@ -90,19 +142,53 @@ function Remove-Folder([string]$Path) {
 # Claude Desktop: where it is, whether it's running, starting and quitting it
 # ===========================================================================
 
+# $true if this claude.exe is Claude Code (in a terminal, an editor, a script...)
+# and not Claude Desktop. The product name inside the file decides; its folder
+# only when there is none, because a folder can be called anything.
+function Test-ClaudeCode([string]$Path) {
+    if ($script:ProgramKinds.ContainsKey($Path)) { return $script:ProgramKinds[$Path] }
+    $name = ''
+    try { $name = ([string][System.Diagnostics.FileVersionInfo]::GetVersionInfo($Path).ProductName).Trim() } catch { }
+    if ($name -ne 'Claude Code' -and $name -ne 'Claude') { return ($Path -match $script:CliPathPattern) }
+    $script:ProgramKinds[$Path] = ($name -eq 'Claude Code')
+    return $script:ProgramKinds[$Path]
+}
+
+# The file a running program was started from: '' if it has ended, $null if Windows won't say.
+function Get-ProgramPath([int]$Id) {
+    if ('ClaudeAccounts.Programs' -as [type]) { return [ClaudeAccounts.Programs]::PathOf($Id) }
+    try { return (Get-Process -Id $Id -ErrorAction Stop).Path } catch { return '' }
+}
+
 function Get-ClaudeProcesses {
-    $all = @(Get-Process -Name 'claude' -ErrorAction SilentlyContinue | Where-Object { $_.Path })
-    return [pscustomobject]@{
-        Desktop = @($all | Where-Object { $_.Path -notmatch $script:CliPathPattern })
-        Cli     = @($all | Where-Object { $_.Path -match $script:CliPathPattern })
+    $desktop = New-Object System.Collections.Generic.List[object]
+    $cli = New-Object System.Collections.Generic.List[object]
+    $session = [System.Diagnostics.Process]::GetCurrentProcess().SessionId
+    foreach ($p in @(Get-Process -Name 'claude' -ErrorAction SilentlyContinue)) {
+        $path = Get-ProgramPath $p.Id
+        if ($path -eq '') { continue }       # it has just ended
+        if ($p.SessionId -ne $session) {
+            # Another person signed in to this PC has their own Claude: leave it alone.
+            if ($null -eq $path) { continue }
+            try { if ((Get-WmiObject Win32_Process -Filter "ProcessId=$($p.Id)").GetOwnerSid().Sid -ne [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value) { continue } } catch { }
+        }
+        # If Windows won't say which program it is, it counts as Claude Desktop:
+        # nothing is changed while that could be open.
+        if ($null -ne $path -and (Test-ClaudeCode $path)) { $cli.Add($p) } else { $desktop.Add($p) }
     }
+    return [pscustomobject]@{ Desktop = $desktop.ToArray(); Cli = $cli.ToArray() }
 }
 
 function Test-ClaudeDesktopRunning {
     # One of its processes was seen before and still runs: no need to list them all.
-    if ($script:SeenClaude) { try { if (-not $script:SeenClaude.HasExited) { return $true } } catch { } }
-    $script:SeenClaude = (Get-ClaudeProcesses).Desktop | Select-Object -First 1
-    return ($null -ne $script:SeenClaude)
+    # (The path is compared too, because Windows gives old process numbers out again.)
+    if ($script:SeenClaude -and (Get-ProgramPath $script:SeenClaude.Id) -eq $script:SeenClaude.Path) { return $true }
+    $script:SeenClaude = $null
+    $first = (Get-ClaudeProcesses).Desktop | Select-Object -First 1
+    if (-not $first) { return $false }
+    $path = Get-ProgramPath $first.Id
+    if ($path) { $script:SeenClaude = [pscustomobject]@{ Id = $first.Id; Path = $path } }
+    return $true
 }
 
 # Asks Claude Desktop's windows to close. It may stay running in the tray.
@@ -119,9 +205,13 @@ function Stop-ClaudeDesktop {
 }
 
 function Start-ClaudeDesktop {
-    $pkg = Get-AppxPackage -Name 'Claude' -ErrorAction SilentlyContinue | Select-Object -First 1
+    # Two packages exist (from claude.ai and from the Store). With both, the one whose data this is.
+    $pkg = @('Claude', 'AnthropicPBC.Claude' | ForEach-Object { Get-AppxPackage -Name $_ -ErrorAction SilentlyContinue }) |
+           Sort-Object { "$script:AppDir\" -notlike "*\$($_.PackageFamilyName)\*" } | Select-Object -First 1
     if ($pkg) {
-        Start-Process ("shell:AppsFolder\{0}!Claude" -f $pkg.PackageFamilyName)
+        $app = 'Claude'
+        try { $app = @((Get-AppxPackageManifest $pkg).Package.Applications.Application)[0].Id } catch { }
+        Start-Process ("shell:AppsFolder\{0}!{1}" -f $pkg.PackageFamilyName, $app)
         return
     }
     foreach ($exe in @(
@@ -143,6 +233,49 @@ function Get-AppDataBases {
     return ,$bases
 }
 
+# $true if Claude has moved its data out of $Dir, into the folder of its package in
+# $NewHome. It leaves a file ".user-data-left.<package>" behind, and adds a
+# ".user-data-back.<package>" if it went back.
+function Test-ClaudeMovedOut([string]$Dir, [string]$NewHome) {
+    foreach ($m in @(Get-ChildItem -LiteralPath $Dir -File -Force -Filter '.user-data-left.*' -ErrorAction SilentlyContinue)) {
+        $pkg = $m.Name.Substring('.user-data-left.'.Length)
+        if ((Test-Path -LiteralPath (Join-Path $NewHome $pkg)) -and -not (Test-Path -LiteralPath (Join-Path $Dir ".user-data-back.$pkg"))) { return $true }
+    }
+    return $false
+}
+
+# The places Claude Desktop keeps its data in, the one it uses now first:
+# %LOCALAPPDATA%\Claude-Data\<package> in newer versions, before that
+# %APPDATA%\Claude or the same inside its package's folder. An older one can be
+# left behind with files still in it, so the settings written last decide.
+function Get-ClaudeDataDirs {
+    $newHome = Join-Path $env:LOCALAPPDATA 'Claude-Data'
+    $dirs = New-Object System.Collections.Generic.List[string]
+    foreach ($base in (Get-AppDataBases)) {
+        $dirs.Add((Join-Path $base 'Claude'))
+        $packages = Join-Path $base 'Packages'
+        if (Test-Path -LiteralPath $packages) {
+            foreach ($pkg in @(Get-ChildItem -LiteralPath $packages -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'claude|anthropic' })) {
+                $dirs.Add((Join-Path $pkg.FullName 'LocalCache\Roaming\Claude'))
+            }
+        }
+    }
+    if (Test-Path -LiteralPath $newHome) {
+        $dirs.Add($newHome)
+        # Not "~copying.<package>" and the like: those are half made.
+        foreach ($d in @(Get-ChildItem -LiteralPath $newHome -Directory -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^[a-z0-9.-]+_[a-z0-9]+$' })) { $dirs.Add($d.FullName) }
+    }
+    $found = New-Object System.Collections.Generic.List[object]
+    foreach ($d in $dirs) {
+        $cfg = Join-Path $d 'config.json'
+        $hasConfig = Test-Path -LiteralPath $cfg
+        if (-not $hasConfig -and -not (Test-Path -LiteralPath (Join-Path $d 'claude-code-sessions')) -and -not (Test-Path -LiteralPath (Join-Path $d 'Local State'))) { continue }
+        $used = $(if ($hasConfig) { (Get-Item -LiteralPath $cfg -Force).LastWriteTimeUtc } else { (Get-Item -LiteralPath $d -Force).LastWriteTimeUtc })
+        $found.Add([pscustomobject]@{ Path = $d; Moved = (Test-ClaudeMovedOut $d $newHome); NoConfig = -not $hasConfig; Used = $used })
+    }
+    return ,@($found | Sort-Object Moved, NoConfig, @{ Expression = 'Used'; Descending = $true } | ForEach-Object { $_.Path })
+}
+
 # Folders named claude-code-sessions inside $Dir, up to $Depth levels down.
 function Find-SessionDirs([string]$Dir, [int]$Depth, $Into) {
     if ($Depth -lt 0) { return }
@@ -150,12 +283,14 @@ function Find-SessionDirs([string]$Dir, [int]$Depth, $Into) {
         if ($d.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
         if ($d.Name -eq 'claude-code-sessions') { $Into.Add($d.FullName); continue }
         if ($d.Name -like 'claude-code-sessions_*') { continue }      # this tool's backups
+        if ($d.Name -eq 'from-old-data-folder' -or $d.Name.StartsWith('~')) { continue }   # Claude's leftovers from moving its data
         Find-SessionDirs $d.FullName ($Depth - 1) $Into
     }
 }
 
-# Every folder that looks like Claude Desktop's Code-tab data, most recent
-# first: in any Claude- or Anthropic-named folder (or Store package) in app data.
+# Every folder that looks like Claude Desktop's Code-tab data: in any Claude- or
+# Anthropic-named folder (or Store package) in app data. The one Claude uses now
+# comes first, then the most recent.
 function Find-ClaudeDataRoots {
     $candidates = New-Object System.Collections.Generic.List[string]
     foreach ($base in (Get-AppDataBases)) {
@@ -183,7 +318,9 @@ function Find-ClaudeDataRoots {
         if ($newest) { $lastUsed = $newest.LastWriteTime }
         $found.Add([pscustomobject]@{ Path = $c; LastUsed = $lastUsed })
     }
-    return ,@($found | Sort-Object LastUsed -Descending)
+    $rank = @{}
+    foreach ($d in (Get-ClaudeDataDirs)) { $rank[(Join-Path $d 'claude-code-sessions').ToLowerInvariant()] = $rank.Count }
+    return ,@($found | Sort-Object { $r = $rank[$_.Path.ToLowerInvariant()]; if ($null -eq $r) { 999 } else { $r } }, @{ Expression = 'LastUsed'; Descending = $true })
 }
 
 # The Code-tab data folder to use. On a PC where Claude Desktop hasn't had a
@@ -191,29 +328,11 @@ function Find-ClaudeDataRoots {
 # create it, inside Claude's own data folder (accounts can still be added and
 # switched). $null only if Claude Desktop has never run on this PC.
 function Get-ClaudeDataRoot {
-    $found = Find-ClaudeDataRoots
+    $dirs = Get-ClaudeDataDirs
+    if ($dirs.Count -gt 0) { return (Join-Path $dirs[0] 'claude-code-sessions') }
+    $found = Find-ClaudeDataRoots       # somewhere unexpected?
     if ($found.Count -gt 0) { return $found[0].Path }
-    $apps = New-Object System.Collections.Generic.List[object]
-    $dirs = New-Object System.Collections.Generic.List[string]
-    foreach ($base in (Get-AppDataBases)) {
-        $dirs.Add((Join-Path $base 'Claude'))
-        $packages = Join-Path $base 'Packages'
-        if (Test-Path -LiteralPath $packages) {
-            foreach ($pkg in @(Get-ChildItem -LiteralPath $packages -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'claude|anthropic' })) {
-                $dirs.Add((Join-Path $pkg.FullName 'LocalCache\Roaming\Claude'))
-            }
-        }
-    }
-    foreach ($d in $dirs) {
-        if (-not (Test-Path -LiteralPath $d)) { continue }
-        # Claude's settings file shows which folder it really uses.
-        $cfg = Join-Path $d 'config.json'
-        $used = (Get-Item -LiteralPath $d).LastWriteTime
-        if (Test-Path -LiteralPath $cfg) { $used = (Get-Item -LiteralPath $cfg).LastWriteTime.AddYears(100) }
-        $apps.Add([pscustomobject]@{ Path = $d; Used = $used })
-    }
-    if ($apps.Count -eq 0) { return $null }
-    return (Join-Path (@($apps | Sort-Object Used -Descending)[0].Path) 'claude-code-sessions')
+    return $null
 }
 
 # Points the core at one Code-tab data folder and indexes the conversation files.
@@ -376,7 +495,12 @@ function Get-Initial([string]$Name) {
 function Read-RemovedAccounts {
     $ids = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
     if (Test-Path -LiteralPath $script:RemovedPath) {
-        try { foreach ($i in @(Get-Content -LiteralPath $script:RemovedPath -Raw -Encoding UTF8 | ConvertFrom-Json)) { if ($i) { [void]$ids.Add([string]$i) } } } catch { }
+        try {
+            # Into a variable first: straight from the pipeline, PowerShell 5.1 hands over the whole
+            # list as one item. (Split: earlier versions did that, and saved several ids as one.)
+            $saved = Get-Content -LiteralPath $script:RemovedPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            foreach ($i in $saved) { foreach ($id in (([string]$i) -split '\s+')) { if ($id) { [void]$ids.Add($id) } } }
+        } catch { }
     }
     return ,$ids
 }
@@ -394,14 +518,21 @@ function Set-AccountRemoved([string]$AccountId, [bool]$Removed) {
     if ($changed) { Save-RemovedAccounts $ids }
 }
 
-# The removed accounts, minus the one Claude is signed in to now (signing in
-# to it again brings it back).
+# The removed accounts, minus any that Claude was signed in to again since: that
+# brings it back. (Removing one forgets its saved sign-in, so one that has a
+# saved sign-in was used after it was removed.)
 function Get-RemovedAccounts {
     $ids = Read-RemovedAccounts
-    $here = $null
-    try { $here = Get-SignedInAccountId } catch { }
-    if ($here -and $ids.Contains($here)) { Set-AccountRemoved $here $false; [void]$ids.Remove($here) }
+    if ($ids.Count -eq 0) { return ,$ids }
+    $back = @((Get-SavedLogins).Keys)
+    try { $back += Get-SignedInAccountId } catch { }
+    foreach ($id in $back) { if ($id -and $ids.Contains($id)) { Set-AccountRemoved $id $false; [void]$ids.Remove($id) } }
     return ,$ids
+}
+
+function Move-ToRecycleBin([string]$Dir) {
+    Add-Type -AssemblyName Microsoft.VisualBasic
+    [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($Dir, 'OnlyErrorDialogs', 'SendToRecycleBin')
 }
 
 # Removes an account from this PC: forgets its saved sign-in and sends its
@@ -413,22 +544,18 @@ function Remove-AccountData([string]$AccountId) {
     Remove-SavedLogin $AccountId
     $dir = Join-Path $script:SyncRoot $AccountId
     if (Test-Path -LiteralPath $dir) {
-        if ($env:CLAUDE_ACCOUNTS_TEST_NO_RECYCLE) { Remove-Folder $dir }   # tests only
-        else {
-            # The Recycle Bin can't take long paths: give the folder a shorter one first.
-            $all = [System.IO.Directory]::GetFileSystemEntries((Get-LongPath $dir), '*', 'AllDirectories')
-            if (@($all | Where-Object { $_.Length - 4 -ge 248 }).Count) {
-                $short = Join-Path $script:AppDir ('removed-' + $AccountId.Substring(0, 8))
-                if (Test-Path -LiteralPath $short) { $short += '-' + (Get-Date -Format 'HHmmss') }
-                [System.IO.Directory]::Move((Get-LongPath $dir), (Get-LongPath $short))
-            } else { $short = $dir }
-            Add-Type -AssemblyName Microsoft.VisualBasic
-            try { [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($short, 'OnlyErrorDialogs', 'SendToRecycleBin') }
-            catch {
-                # Not removed: it goes back to where it was.
-                if ($short -ne $dir -and (Test-Path -LiteralPath $short)) { [System.IO.Directory]::Move((Get-LongPath $short), (Get-LongPath $dir)) }
-                throw
-            }
+        # The Recycle Bin can't take long paths: give the folder a shorter one first.
+        $all = [System.IO.Directory]::GetFileSystemEntries((Get-LongPath $dir), '*', 'AllDirectories')
+        if (@($all | Where-Object { $_.Length - 4 -ge 248 }).Count) {
+            $short = Join-Path $script:AppDir ('removed-' + $AccountId.Substring(0, 8))
+            if (Test-Path -LiteralPath $short) { $short += '-' + (Get-Date -Format 'HHmmss') }
+            [System.IO.Directory]::Move((Get-LongPath $dir), (Get-LongPath $short))
+        } else { $short = $dir }
+        try { Move-ToRecycleBin $short }
+        catch {
+            # Not removed: it goes back to where it was.
+            if ($short -ne $dir -and (Test-Path -LiteralPath $short)) { [System.IO.Directory]::Move((Get-LongPath $short), (Get-LongPath $dir)) }
+            throw
         }
     }
     Set-AccountRemoved $AccountId $false   # nothing left to hide
@@ -617,9 +744,30 @@ if (-not ('ClaudeAccounts.ThreadScanner' -as [type])) {
 using System;
 using System.Collections;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 namespace ClaudeAccounts {
+  public static class Programs {
+    [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool QueryFullProcessImageNameW(IntPtr h, uint flags, StringBuilder name, ref int size);
+
+    // The file a running program was started from: "" if it has ended, null if
+    // Windows won't say. Asks only for "limited information", which Windows also
+    // gives about this person's programs that run as administrator.
+    public static string PathOf(int pid) {
+      IntPtr h = OpenProcess(0x1000, false, pid);
+      if (h == IntPtr.Zero) return Marshal.GetLastWin32Error() == 87 ? "" : null;
+      try {
+        var name = new StringBuilder(32768);
+        int size = name.Capacity;
+        if (QueryFullProcessImageNameW(h, 0, name, ref size)) return name.ToString();
+        return Marshal.GetLastWin32Error() == 31 ? "" : null;
+      } finally { CloseHandle(h); }
+    }
+  }
+
   public static class ThreadScanner {
     // links: uuid -> the uuid it follows (or null); fields: uuid -> which field linked it.
     // Reads complete lines from byte `offset` on and records each message's
@@ -925,10 +1073,17 @@ namespace ClaudeAccounts {
   }
 }
 '@
+    # ClodHopper.exe brings it compiled (Build-Exe.ps1): Windows' compiler can't write to a
+    # user folder whose name has letters from outside this PC's own language (a Polish or
+    # Chinese name on an English PC, say).
+    $loaded = $false
+    $ready = Join-Path $PSScriptRoot 'ClaudeAccountsCore.dll'
+    if (Test-Path -LiteralPath $ready) {
+        try { Add-Type -Path $ready; $loaded = [bool]('ClaudeAccounts.ThreadScanner' -as [type]) } catch { }
+    }
     # Compiling takes most of a second, and every sync runs in a fresh process,
     # so the compiled code is kept on disk (one file per version of the code).
-    $loaded = $false
-    try {
+    if (-not $loaded) { try {
         $sha = [Security.Cryptography.SHA1]::Create()
         $hash = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($script:ScannerSource))).Replace('-', '').Substring(0, 16)
         $binDir = Join-Path $env:LOCALAPPDATA 'ClaudeAccountSwitcher\bin'
@@ -942,7 +1097,7 @@ namespace ClaudeAccounts {
         }
         if (-not ('ClaudeAccounts.ThreadScanner' -as [type])) { Add-Type -Path $dll }
         $loaded = [bool]('ClaudeAccounts.ThreadScanner' -as [type])
-    } catch { }
+    } catch { } }
     if (-not $loaded) { Add-Type -Language CSharp -TypeDefinition $script:ScannerSource }
 }
 
@@ -1362,7 +1517,7 @@ function Build-Plan($FromAccounts, $ToAccounts, [hashtable]$Decided) {
                 $destOrg = $dest.Orgs[0].Name
             }
             $destPath = Join-Path (Join-Path $dest.Path $destOrg) $best.File.Name
-            if (Test-Path -LiteralPath $destPath) { continue }
+            if ((Test-File $destPath) -and -not (Test-CardDamaged $destPath)) { continue }
             $actions.Add([pscustomobject]@{
                 Kind    = 'Add'
                 Account = $dest.Name
@@ -1511,13 +1666,12 @@ function Enter-SyncLock {
 
 function Invoke-SyncPlanLocked($Plan, [scriptblock]$Say, [bool]$ClaudeOpen) {
     $r = [pscustomobject]@{ Joined = 0; Added = 0; Updated = 0; Failed = 0; Backup = $null; BroughtBack = 0; Removed = 0; ChatsBack = 0; ChatsDeleted = 0 }
-    foreach ($e in $Plan) {
-        if (@($e.Actions | Where-Object { $_.Kind -eq 'Unmark' }).Count) { $r.ChatsBack++ }
-        if (@($e.Actions | Where-Object { $_.Kind -eq 'Remove' }).Count) { $r.ChatsDeleted++ }
-    }
     # Nothing to do: leave the last sync's undo record alone.
     $work = @($Plan | Where-Object { $_.Joins.Count -gt 0 -or $_.Actions.Count -gt 0 })
     if ($work.Count -eq 0) { return $r }
+
+    # Files a sync that was cut short left half written.
+    try { foreach ($f in [System.IO.Directory]::GetFiles((Get-LongPath $script:SyncRoot), '~clodhopper-*.tmp', 'AllDirectories')) { Remove-File $f } } catch { }
 
     $stamp  = Get-Date -Format 'yyyyMMdd_HHmmss'
     $backup = Join-Path $script:AppDir ("claude-code-sessions_backup_" + $stamp)
@@ -1542,17 +1696,20 @@ function Invoke-SyncPlanLocked($Plan, [scriptblock]$Say, [bool]$ClaudeOpen) {
     }
     $r.Backup = $backup
     & $Say "Backup saved: $backup" 'DarkGray'
-    # Keep the 10 most recent backups (only the newest is needed for undo).
+    # Keep the 10 most recent backups. The one just made and the one the last sync's
+    # undo needs always stay (with a PC clock that was wrong, they may not look recent).
+    $keep = @{ (Split-Path -Leaf $backup) = 1 }
+    foreach ($line in (Get-UndoLines)) { if ($line -match '\\(claude-code-sessions_backup_[^\\]+)\\') { $keep[$Matches[1]] = 1 } }
     $old = @(Get-ChildItem -LiteralPath $script:AppDir -Directory -Filter 'claude-code-sessions_backup_*' |
-             Sort-Object Name -Descending | Select-Object -Skip 10)
-    foreach ($d in $old) { try { Remove-Folder $d.FullName } catch { } }
+             Sort-Object @{ Expression = { $_.FullName -ne $backup } }, @{ Expression = 'Name'; Descending = $true } | Select-Object -Skip 10)
+    foreach ($d in $old) { if (-not $keep.ContainsKey($d.Name)) { try { Remove-Folder $d.FullName } catch { } } }
 
-    $log = New-Object System.Collections.Generic.List[string]
     $backedUp = @{}
-
-    # The undo record is written even if something below fails part way.
+    $record = [pscustomobject]@{ Stream = $null; Broken = $null; Changed = $false }
     try {
     foreach ($entry in $Plan) {
+        # One chat that can't be synced doesn't stop the others.
+        $failed = $false
         $joinOk = $true
         foreach ($j in $entry.Joins) {
             try {
@@ -1563,88 +1720,153 @@ function Invoke-SyncPlanLocked($Plan, [scriptblock]$Say, [bool]$ClaudeOpen) {
                     Copy-File $j.Path (Join-Path $tdir $tname)
                     $backedUp[$j.Path] = 1
                 }
+                # The file's size (joining doesn't change it): if it has grown by undo
+                # time, the chat was used since, and undo leaves it joined.
+                $size = (New-Object System.IO.FileInfo (Get-LongPath $j.Path)).Length
+                Add-UndoLine $record ("JOINED`t{0}`t{1}`t{2}`t{3}`t{4}`t{5}" -f $j.Path, $j.Node, $j.Field, $j.Old, $j.New, $size)
                 Set-TranscriptLink $j.Path $j.Node $j.Field $j.Old $j.New
-                # The file's size afterwards: if it has grown by undo time, the
-                # chat was used since, and undo leaves it joined.
-                $log.Add(("JOINED`t{0}`t{1}`t{2}`t{3}`t{4}`t{5}" -f $j.Path, $j.Node, $j.Field, $j.Old, $j.New, (Get-Item -LiteralPath $j.Path).Length))
+                $record.Changed = $true
             } catch {
                 & $Say ("Couldn't join '{0}': {1}. Each account keeps its own messages for it." -f $entry.Title, $_.Exception.Message) 'Yellow'
+                try { if ((Get-LinkNow $j.Path $j.Node) -eq $j.New) { $record.Changed = $true } } catch { }
                 $joinOk = $false
-                $r.Failed++
+                $failed = $true
                 break
             }
         }
         if ($entry.Joins.Count -gt 0 -and $joinOk) { $r.Joined++ }
 
         foreach ($item in $entry.Actions) {
-            if ($item.Kind -eq 'Unmark') {
-                # The backup taken above holds a copy, for undo.
-                $orig = Join-Path $backup $item.Dest.Substring($script:SyncRoot.Length).TrimStart('\')
-                if (Test-Path -LiteralPath $item.Dest) {
-                    Remove-Item -LiteralPath $item.Dest -Force
-                    $log.Add("UNMARKED`t$($item.Dest)`t$orig")
-                }
-                $r.BroughtBack++
-                continue
-            }
-            if ($item.Kind -eq 'Remove') {
-                $orig = Join-Path $backup $item.Dest.Substring($script:SyncRoot.Length).TrimStart('\')
-                if (-not (Test-File $orig)) { throw "the backup of '$($entry.Title)' is missing; nothing was deleted" }
-                if (-not (Test-Path -LiteralPath $item.Marker)) {
-                    $now = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
-                    [System.IO.File]::WriteAllText($item.Marker, [string]$now, $script:Utf8NoBom)
-                    $log.Add("MARKED`t$($item.Marker)")
-                }
-                Remove-Item -LiteralPath $item.Dest -Force
-                $log.Add("REMOVED`t$($item.Dest)`t$orig")
-                $r.Removed++
-                continue
-            }
-            if ($item.Kind -eq 'Update') {
-                # Pointing a card at a thread that wasn't joined would hide messages.
-                if (-not $joinOk) { continue }
-                try {
-                    $text = Get-RefreshedCardText $item.Source $item.Dest $item.Leaf $item.LeafCli
-                } catch {
-                    & $Say ("Couldn't refresh '{0}': {1}" -f $entry.Title, $_.Exception.Message) 'Yellow'
-                    $r.Failed++
-                    continue
-                }
-                # Undo puts back the copy saved in the backup above.
-                $orig = Join-Path $backup $item.Dest.Substring($script:SyncRoot.Length).TrimStart('\')
-                [System.IO.File]::WriteAllText($item.Dest, $text, $script:Utf8NoBom)
-                $log.Add("UPDATED`t$($item.Dest)`t$orig`t$(Get-FileFingerprint $item.Dest)")
-                $r.Updated++
-            } else {
-                $destDir = Split-Path -Parent $item.Dest
-                if (-not (Test-Path -LiteralPath $destDir)) {
-                    New-Item -ItemType Directory -Path $destDir -Force | Out-Null
-                }
-                $srcLeaf = $null
-                if ($item.Leaf) { try { $srcLeaf = [string](Read-CardJson $item.Source).lastAssistantUuid } catch { } }
-                if ($item.Leaf -and $srcLeaf -ne $item.Leaf) {
-                    # The chat went on past the source card's last message: point the new card at the end.
-                    if (Test-Path -LiteralPath $item.Dest) { throw "'$($entry.Title)' appeared in that account while syncing" }
-                    [System.IO.File]::WriteAllText($item.Dest, (Get-RefreshedCardText $item.Source $null $item.Leaf $item.LeafCli), $script:Utf8NoBom)
+            # Pointing a card at a thread that wasn't joined would hide messages.
+            if (-not $joinOk -and $item.Kind -in 'Update', 'Add') { continue }
+            # The backup taken above holds what was here, for undo.
+            $orig = Join-Path $backup $item.Dest.Substring($script:SyncRoot.Length).TrimStart('\')
+            Save-FileToDisk $orig
+            try {
+                if ($item.Kind -eq 'Unmark') {
+                    if (Test-File $item.Dest) {
+                        Add-UndoLine $record "UNMARKED`t$($item.Dest)`t$orig"
+                        Remove-File $item.Dest
+                        $record.Changed = $true
+                    }
+                    $r.BroughtBack++
+                } elseif ($item.Kind -eq 'Remove') {
+                    if (-not (Test-File $orig)) { throw "its backup is missing, so it wasn't deleted" }
+                    if (-not (Test-File $item.Marker)) {
+                        $now = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+                        Add-UndoLine $record "MARKED`t$($item.Marker)"
+                        Write-WholeFile $item.Marker ($script:Utf8NoBom.GetBytes([string]$now))
+                        $record.Changed = $true
+                    }
+                    Add-UndoLine $record "REMOVED`t$($item.Dest)`t$orig"
+                    Remove-File $item.Dest
+                    $record.Changed = $true
+                    $r.Removed++
+                } elseif ($item.Kind -eq 'Update') {
+                    $bytes = $script:Utf8NoBom.GetBytes((Get-RefreshedCardText $item.Source $item.Dest $item.Leaf $item.LeafCli))
+                    Add-UndoLine $record "UPDATED`t$($item.Dest)`t$orig`t$(Get-Fingerprint $bytes)"
+                    Write-WholeFile $item.Dest $bytes
+                    $record.Changed = $true
+                    $r.Updated++
                 } else {
-                    Copy-Item -LiteralPath $item.Source -Destination $item.Dest
+                    # A damaged card (Claude can't read it either) is replaced; undo puts it back.
+                    $damaged = Test-File $item.Dest
+                    if ($damaged -and -not (Test-CardDamaged $item.Dest)) { throw 'it appeared in that account while syncing' }
+                    $destDir = Split-Path -Parent $item.Dest
+                    if (-not (Test-Path -LiteralPath $destDir)) { New-Item -ItemType Directory -Path $destDir -Force -ErrorAction Stop | Out-Null }
+                    $written = $null
+                    if ($item.Leaf -and (Get-CardInfo (New-Object System.IO.FileInfo $item.Source)).Leaf -ne $item.Leaf) {
+                        # The chat went on past the source card's last message: point the new card at the end.
+                        $bytes = $script:Utf8NoBom.GetBytes((Get-RefreshedCardText $item.Source $null $item.Leaf $item.LeafCli))
+                    } else {
+                        $bytes = [System.IO.File]::ReadAllBytes((Get-LongPath $item.Source))
+                        $written = [System.IO.File]::GetLastWriteTimeUtc((Get-LongPath $item.Source))
+                    }
+                    $print = Get-Fingerprint $bytes
+                    Add-UndoLine $record $(if ($damaged) { "UPDATED`t$($item.Dest)`t$orig`t$print" } else { "ADDED`t$($item.Dest)`t$print" })
+                    Write-WholeFile $item.Dest $bytes $written
+                    $record.Changed = $true
+                    $r.Added++
                 }
-                $log.Add("ADDED`t$($item.Dest)`t$(Get-FileFingerprint $item.Dest)")
-                $r.Added++
+            } catch {
+                & $Say ("Couldn't sync '{0}': {1}" -f $entry.Title, $_.Exception.Message) 'Yellow'
+                $failed = $true
+                if ($item.Kind -in 'Unmark', 'Remove') { break }
             }
         }
+        if ($failed) { $r.Failed++; continue }
+        if (@($entry.Actions | Where-Object { $_.Kind -eq 'Unmark' }).Count) { $r.ChatsBack++ }
+        if (@($entry.Actions | Where-Object { $_.Kind -eq 'Remove' }).Count) { $r.ChatsDeleted++ }
     }
-    } finally {
-        [System.IO.File]::WriteAllLines($script:ManifestPath, [string[]]$log, $script:Utf8NoBom)
-    }
+    } finally { Close-UndoRecord $record }
     return $r
 }
 
+# ---- The undo record ----
+# One line per change. Each is on the disk before its change is made, so a sync
+# that's cut short (the PC turned off) can be undone as well; undo skips a change
+# that wasn't made after all. The record of the sync before is kept as ".prev"
+# until this one has changed something.
+function Add-UndoLine($Record, [string]$Line) {
+    if ($Record.Broken) { throw $Record.Broken }
+    try {
+        if (-not $Record.Stream) {
+            if (Test-File $script:ManifestPath) {
+                Remove-File "$script:ManifestPath.prev"
+                [System.IO.File]::Move((Get-LongPath $script:ManifestPath), (Get-LongPath "$script:ManifestPath.prev"))
+            }
+            $Record.Stream = New-Object System.IO.FileStream ((Get-LongPath $script:ManifestPath), [System.IO.FileMode]::Create, [System.IO.FileAccess]::Write, [System.IO.FileShare]::Read)
+        }
+        $b = $script:Utf8NoBom.GetBytes("$Line`r`n")
+        $Record.Stream.Write($b, 0, $b.Length)
+        $Record.Stream.Flush($true)
+    } catch {
+        $Record.Broken = "the undo record couldn't be written ($($_.Exception.Message))"
+        throw $Record.Broken
+    }
+}
+
+function Close-UndoRecord($Record) {
+    if ($Record.Stream) { try { $Record.Stream.Dispose() } catch { } }
+    if ($Record.Changed) { try { Remove-File "$script:ManifestPath.prev" } catch { }; return }
+    # Nothing was changed: the sync before can still be undone.
+    if ($Record.Stream) { Remove-File $script:ManifestPath }
+    if ((Test-File "$script:ManifestPath.prev") -and -not (Test-File $script:ManifestPath)) {
+        [System.IO.File]::Move((Get-LongPath "$script:ManifestPath.prev"), (Get-LongPath $script:ManifestPath))
+    }
+}
+
+# The lines of the last sync's record. (A last line without its end was cut short,
+# before its change was made.)
+function Get-UndoLines {
+    foreach ($path in $script:ManifestPath, "$script:ManifestPath.prev") {
+        if (-not (Test-File $path)) { continue }
+        $fs = New-Object System.IO.FileStream ((Get-LongPath $path), [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, ([System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete))
+        try { $text = (New-Object System.IO.StreamReader ($fs, $script:Utf8NoBom)).ReadToEnd() } finally { $fs.Dispose() }
+        $lines = @($text.Substring(0, $text.LastIndexOf([char]10) + 1) -split "`r?`n" | Where-Object { $_.Trim() })
+        if ($lines.Count) { return ,$lines }
+    }
+    return ,@()
+}
+
 # A short fingerprint of a file's content, to tell later whether it changed.
-function Get-FileFingerprint([string]$Path) {
+function Get-Fingerprint([byte[]]$Bytes) {
     $sha = [System.Security.Cryptography.SHA1]::Create()
-    try { return [BitConverter]::ToString($sha.ComputeHash([System.IO.File]::ReadAllBytes($Path))).Replace('-', '') }
-    finally { $sha.Dispose() }
+    try { return [BitConverter]::ToString($sha.ComputeHash($Bytes)).Replace('-', '') } finally { $sha.Dispose() }
+}
+function Get-FileFingerprint([string]$Path) { return (Get-Fingerprint ([System.IO.File]::ReadAllBytes((Get-LongPath $Path)))) }
+
+# $true if a chat card can't be read as a card at all (empty, or cut off half way).
+function Test-CardDamaged([string]$Path) {
+    try { $text = [System.IO.File]::ReadAllText((Get-LongPath $Path), [System.Text.Encoding]::UTF8) } catch { return $false }   # in use, say
+    try { return (-not ($script:JsonReader.DeserializeObject($text) -is [System.Collections.IDictionary])) } catch { return $true }
+}
+
+# The message that one message of a conversation file follows, as the file is now.
+function Get-LinkNow([string]$Path, [string]$Node) {
+    $links = @{}
+    [void][ClaudeAccounts.ThreadScanner]::ScanFrom($Path, 0, $links, @{}, @{}, @{})
+    return $links[$Node]
 }
 
 # The newer card's content, with the destination account's own fields kept
@@ -1673,7 +1895,9 @@ function Get-RefreshedCardText([string]$NewerPath, [string]$StalePath, [string]$
     return ($newer | ConvertTo-Json -Depth 100 -Compress)
 }
 
-function Test-CanUndoSync { return (Test-Path -LiteralPath $script:ManifestPath) }
+function Test-CanUndoSync {
+    try { return ((Get-UndoLines).Count -gt 0) } catch { return (Test-Path -LiteralPath $script:ManifestPath) }
+}
 
 # Reverses exactly what the last sync did, newest change first.
 function Invoke-SyncUndo([scriptblock]$Say) {
@@ -1684,11 +1908,22 @@ function Invoke-SyncUndo([scriptblock]$Say) {
     try { return (Invoke-SyncUndoLocked $Say) } finally { $lock.Dispose() }
 }
 
-function Invoke-SyncUndoLocked([scriptblock]$Say) {
+# Where a file named in the undo record is now: Claude may have moved its data
+# to another folder since (newer versions do, once).
+function Get-PathNow([string]$Path) {
+    if ($Path.StartsWith("$script:AppDir\", [StringComparison]::OrdinalIgnoreCase)) { return $Path }
+    if ($Path -match '\\(claude-code-sessions(_backup_[^\\]+)?\\.+)$' -and $Matches[1] -notmatch '\\\.\.(\\|$)') { return (Join-Path $script:AppDir $Matches[1]) }
+    return $null
+}
 
-    $lines = @(Get-Content -LiteralPath $script:ManifestPath -Encoding UTF8 | Where-Object { $_.Trim() })
+# Doing this twice is fine: what is already back as it was is skipped. So if
+# something couldn't be put back, the record stays and undo can be used again.
+function Invoke-SyncUndoLocked([scriptblock]$Say) {
+    $lines = @(Get-UndoLines | ForEach-Object { $_ })
     [array]::Reverse($lines)
-    $r = [pscustomobject]@{ Removed = 0; Restored = 0; Unjoined = 0; Problems = 0; KeptInUse = 0 }
+    # KeptInUse: left alone, because the chat was used since. Problems: chats that
+    # couldn't be split back. Failed: files that couldn't be put back.
+    $r = [pscustomobject]@{ Removed = 0; Restored = 0; Unjoined = 0; Problems = 0; KeptInUse = 0; Failed = 0 }
     $keptPaths = @{}
     foreach ($line in $lines) {
         # Lines are "ADDED<tab>card<tab>fingerprint", "UPDATED<tab>card<tab>backup<tab>fingerprint"
@@ -1699,17 +1934,23 @@ function Invoke-SyncUndoLocked([scriptblock]$Say) {
         if ($parts.Count -ge 2) { $kind = $parts[0]; $p = $parts[1] }
 
         if ($kind -eq 'JOINED') {
-            if ($parts.Count -lt 6 -or -not $p.StartsWith($script:ProjectsDir, [StringComparison]::OrdinalIgnoreCase)) { continue }
-            # Messages added since the sync continue the joined thread; splitting
-            # it again would hide some of them, so it stays joined.
-            # A chat card left as it is (below) may point past the join, so its
-            # chat stays joined too. (Cards are undone before their chat's joins.)
-            $grown = ($parts.Count -ge 7 -and (Test-Path -LiteralPath $p) -and (Get-Item -LiteralPath $p).Length -ne [long]$parts[6])
-            if ($grown -or $r.KeptInUse -gt 0) {
-                $r.KeptInUse++
-                continue
-            }
+            if ($parts.Count -lt 6) { continue }
+            # A card that couldn't be put back may point past the join: next time.
+            if ($r.Failed -gt 0) { continue }
             try {
+                if (-not $p.StartsWith("$script:ProjectsDir\", [StringComparison]::OrdinalIgnoreCase)) { throw 'its conversation file is somewhere else now' }
+                if (-not (Test-File $p)) { continue }                 # deleted since
+                $now = Get-LinkNow $p $parts[2]
+                if ($now -eq $parts[4]) { continue }                  # it never was joined, or is split already
+                # Messages added since the sync continue the joined thread; splitting
+                # it again would hide some of them, so it stays joined.
+                # A chat card left as it is (below) may point past the join, so its
+                # chat stays joined too. (Cards are undone before their chat's joins.)
+                $grown = ($parts.Count -ge 7 -and (New-Object System.IO.FileInfo (Get-LongPath $p)).Length -ne [long]$parts[6])
+                if ($grown -or $now -ne $parts[5] -or $r.KeptInUse -gt 0) {
+                    $r.KeptInUse++
+                    continue
+                }
                 Set-TranscriptLink $p $parts[2] $parts[3] $parts[5] $parts[4]
                 $r.Unjoined++
             } catch {
@@ -1719,55 +1960,60 @@ function Invoke-SyncUndoLocked([scriptblock]$Say) {
             continue
         }
 
-        if (-not $p.StartsWith($script:SyncRoot, [StringComparison]::OrdinalIgnoreCase)) { continue }
-        # An account whose data was deleted since: leave it gone.
-        $acctDir = Join-Path $script:SyncRoot (($p.Substring($script:SyncRoot.Length).TrimStart('\') -split '\\')[0])
-        if (-not (Test-Path -LiteralPath $acctDir)) { continue }
-        # A chat card that changed after the sync has been used since: putting
-        # the old one back (or removing it) would hide what was said since.
-        $fp = $null
-        if ($kind -eq 'UPDATED' -and $parts.Count -ge 4) { $fp = $parts[3] }
-        if ($kind -eq 'ADDED' -and $parts.Count -ge 3) { $fp = $parts[2] }
-        if ($fp -and (Test-Path -LiteralPath $p) -and (Get-FileFingerprint $p) -ne $fp) {
-            $r.KeptInUse++
-            $keptPaths[$p.ToLowerInvariant()] = 1
-            continue
-        }
-        if ($kind -eq 'REMOVED') {
-            # A chat that was deleted everywhere: put its card back.
-            if ($parts.Count -ge 3 -and -not (Test-Path -LiteralPath $p) -and (Test-File $parts[2])) {
-                Copy-File $parts[2] $p
-                $r.Restored++
-            }
-            continue
-        }
-        if ($kind -eq 'MARKED') {
-            if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force }
-            continue
-        }
-        if ($kind -eq 'UNMARKED') {
-            # A chat that was brought back: mark it deleted again, unless it's
-            # been used since (its card was left as it is above).
-            $card = Join-Path (Split-Path -Parent $p) ('local_' + (Split-Path -Leaf $p).Substring(8) + '.json')
-            if ($keptPaths.ContainsKey($card.ToLowerInvariant())) { continue }
-            if ($parts.Count -ge 3 -and -not (Test-Path -LiteralPath $p) -and (Test-File $parts[2])) {
-                Copy-File $parts[2] $p
-            }
-            continue
-        }
-        if ($kind -eq 'UPDATED') {
+        try {
+            $p = Get-PathNow $p
+            if (-not $p -or -not $p.StartsWith("$script:SyncRoot\", [StringComparison]::OrdinalIgnoreCase)) { throw "it isn't in Claude's data folder" }
+            # An account whose data was deleted since: leave it gone.
+            $acctDir = Join-Path $script:SyncRoot (($p.Substring($script:SyncRoot.Length).TrimStart('\') -split '\\')[0])
+            if (-not (Test-Path -LiteralPath $acctDir)) { continue }
+            $there = Test-File $p
             $orig = $null
-            if ($parts.Count -ge 3) { $orig = $parts[2] }
-            if ($orig -and (Test-File $orig)) {
-                Copy-File $orig $p
+            if ($kind -ne 'ADDED' -and $parts.Count -ge 3) { $orig = Get-PathNow $parts[2] }
+
+            if ($kind -eq 'ADDED' -or $kind -eq 'UPDATED') {
+                if (-not $there) { continue }                         # never written, or deleted there since
+                $is = Get-FileFingerprint $p
+                $saved = ($orig -and (Test-File $orig))
+                if ($saved -and $is -eq (Get-FileFingerprint $orig)) { continue }   # as it was already
+                # A chat card that changed after the sync has been used since: putting
+                # the old one back (or removing it) would hide what was said since.
+                $fp = $null
+                if ($kind -eq 'UPDATED' -and $parts.Count -ge 4) { $fp = $parts[3] }
+                if ($kind -eq 'ADDED' -and $parts.Count -ge 3) { $fp = $parts[2] }
+                if ($fp -and $is -ne $fp) {
+                    $r.KeptInUse++
+                    $keptPaths[$p.ToLowerInvariant()] = 1
+                    continue
+                }
+                if ($kind -eq 'ADDED') { Remove-File $p; $r.Removed++; continue }
+                if (-not $saved) { throw 'its backup is missing' }
+                Restore-File $orig $p
                 $r.Restored++
+            } elseif ($kind -eq 'REMOVED') {
+                # A chat that was deleted everywhere: put its card back.
+                if ($there) { continue }
+                if (-not $orig -or -not (Test-File $orig)) { throw 'its backup is missing' }
+                Restore-File $orig $p
+                $r.Restored++
+            } elseif ($kind -eq 'MARKED') {
+                if ($there) { Remove-File $p }
+            } elseif ($kind -eq 'UNMARKED') {
+                # A chat that was brought back: mark it deleted again, unless it's
+                # been used since (its card was left as it is above).
+                $card = Join-Path (Split-Path -Parent $p) ('local_' + (Split-Path -Leaf $p).Substring(8) + '.json')
+                if ($there -or $keptPaths.ContainsKey($card.ToLowerInvariant())) { continue }
+                if (-not $orig -or -not (Test-File $orig)) { throw 'its backup is missing' }
+                Restore-File $orig $p
             }
-        } elseif (Test-Path -LiteralPath $p) {
-            Remove-Item -LiteralPath $p -Force
-            $r.Removed++
+        } catch {
+            & $Say ("Couldn't put a file back ({0}): {1}" -f $_.Exception.Message, $p) 'Yellow'
+            $r.Failed++
         }
     }
-    if ($r.Problems -eq 0) { Remove-Item -LiteralPath $script:ManifestPath -Force }
+    if ($r.Problems -eq 0 -and $r.Failed -eq 0) {
+        Remove-File $script:ManifestPath
+        Remove-File "$script:ManifestPath.prev"
+    }
     return $r
 }
 
@@ -1777,19 +2023,14 @@ function Invoke-SyncUndoLocked([scriptblock]$Say) {
 
 function Read-ClaudeConfig {
     $path = Join-Path $script:AppDir 'config.json'
-    if (-not (Test-Path -LiteralPath $path)) { return [pscustomobject]@{} }
-    return (Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json)
+    $cfg = $null
+    if (Test-Path -LiteralPath $path) { $cfg = Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json }
+    if ($null -eq $cfg) { return [pscustomobject]@{} }      # no file, or an empty one
+    return $cfg
 }
 
 function Write-ClaudeConfig($Config) {
-    $path = Join-Path $script:AppDir 'config.json'
-    $tmp  = $path + '.switch-tmp'
-    [System.IO.File]::WriteAllText($tmp, ($Config | ConvertTo-Json -Depth 100), $script:Utf8NoBom)
-    if (Test-Path -LiteralPath $path) {
-        [System.IO.File]::Replace($tmp, $path, [NullString]::Value)
-    } else {
-        Move-Item -LiteralPath $tmp -Destination $path
-    }
+    Write-WholeFile (Join-Path $script:AppDir 'config.json') ($script:Utf8NoBom.GetBytes(($Config | ConvertTo-Json -Depth 100)))
 }
 
 # The account Claude Desktop is signed in to right now, or $null if none.
@@ -1826,6 +2067,11 @@ function Repair-SavedLogins {
     }
 }
 
+# The same for everything in a folder.
+function Save-FolderToDisk([string]$Path) {
+    foreach ($f in @(Get-ChildItem -LiteralPath $Path -Recurse -File -Force -ErrorAction SilentlyContinue)) { Save-FileToDisk $f.FullName }
+}
+
 # Copies the current sign-in aside under its account id. Returns the id, or
 # $null if Claude Desktop isn't signed in.
 function Save-CurrentLogin {
@@ -1838,19 +2084,24 @@ function Save-CurrentLogin {
     $dest = Join-Path $script:LoginStore $id
     $tmp  = "$dest.saving"
     if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force }
-    New-Item -ItemType Directory -Path $tmp -Force | Out-Null
+    New-Item -ItemType Directory -Path (Join-Path $tmp 'Network') -Force | Out-Null
 
-    foreach ($dir in $script:LoginDirs) {
-        $src = Join-Path $script:AppDir $dir
-        if (Test-Path -LiteralPath $src) { Copy-Item -LiteralPath $src -Destination (Join-Path $tmp $dir) -Recurse }
+    foreach ($part in $script:LoginDirs + $script:LoginFiles) {
+        $src = Join-Path $script:AppDir $part
+        if (Test-Path -LiteralPath $src) { Copy-Item -LiteralPath $src -Destination (Join-Path $tmp $part) -Recurse }
     }
-    foreach ($file in $script:LoginFiles) {
-        $src = Join-Path $script:AppDir $file
-        if (-not (Test-Path -LiteralPath $src)) { continue }
-        $to = Join-Path $tmp $file
-        $toDir = Split-Path -Parent $to
-        if (-not (Test-Path -LiteralPath $toDir)) { New-Item -ItemType Directory -Path $toDir -Force | Out-Null }
-        Copy-Item -LiteralPath $src -Destination $to
+    # A part that isn't there now but was saved before is kept: a switch that was cut
+    # short (the PC turned off) can have taken it away, and then this is the only copy.
+    # The cookies' journal belongs with its own cookies file, never with another one.
+    foreach ($part in $script:LoginDirs + 'Network\Cookies') {
+        $had = Join-Path $dest $part
+        if ((Test-Path -LiteralPath (Join-Path $tmp $part)) -or -not (Test-Path -LiteralPath $had)) { continue }
+        Copy-Item -LiteralPath $had -Destination (Join-Path $tmp $part) -Recurse
+        if ($part -eq 'Network\Cookies') {
+            $journal = Join-Path $tmp "$part-journal"
+            if (Test-Path -LiteralPath $journal) { Remove-Item -LiteralPath $journal -Force }
+            if (Test-Path -LiteralPath "$had-journal") { Copy-Item -LiteralPath "$had-journal" -Destination $journal }
+        }
     }
     $cfg = Read-ClaudeConfig
     $sub = [ordered]@{}
@@ -1859,6 +2110,7 @@ function Save-CurrentLogin {
         if ($p) { $sub[$k] = $p.Value }
     }
     [System.IO.File]::WriteAllText((Join-Path $tmp 'login.json'), ($sub | ConvertTo-Json -Depth 20), $script:Utf8NoBom)
+    Save-FolderToDisk $tmp
 
     $old = "$dest.old"
     if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Recurse -Force }
@@ -1882,6 +2134,8 @@ function Save-CurrentLoginOrRefuse {
 
 # Takes Claude Desktop's sign-in files out of its data folder (after they've
 # been saved). Claude then shows its sign-in screen. Nothing is signed out.
+# Its settings go first: if this is cut short, Claude counts as signed out, so what
+# is left here can't be taken for a whole sign-in and saved over the good copy.
 function Remove-ActiveLogin {
     $ErrorActionPreference = 'Stop'
     if (Test-ClaudeDesktopRunning) { throw "Claude Desktop is running. Quit it first." }
@@ -1890,17 +2144,13 @@ function Remove-ActiveLogin {
         if (-not (Test-Path -LiteralPath $script:LoginStore)) { New-Item -ItemType Directory -Path $script:LoginStore -Force | Out-Null }
         Copy-Item -LiteralPath $cfgPath -Destination (Join-Path $script:LoginStore 'config.json.before-switch') -Force
     }
-    foreach ($dir in $script:LoginDirs) {
-        $p = Join-Path $script:AppDir $dir
-        if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force }
-    }
-    foreach ($file in $script:LoginFiles) {
-        $p = Join-Path $script:AppDir $file
-        if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force }
-    }
     $cfg = Read-ClaudeConfig
     foreach ($k in $script:LoginConfigKeys) { $cfg.PSObject.Properties.Remove($k) }
     Write-ClaudeConfig $cfg
+    foreach ($part in $script:LoginDirs + $script:LoginFiles) {
+        $p = Join-Path $script:AppDir $part
+        if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force }
+    }
 }
 
 # Signs Claude Desktop in to a saved account: saves the current sign-in
@@ -1956,6 +2206,7 @@ function Restore-SavedLogin([string]$AccountId) {
         try {
             if (Test-Path -LiteralPath $to) { Remove-Item -LiteralPath $to -Recurse -Force }   # else the copy would land inside it
             Copy-Item -LiteralPath $from -Destination $to -Recurse
+            Save-FolderToDisk $to
         } catch { if (-not $failed) { $failed = $_.Exception.Message } }
     }
     foreach ($file in $script:LoginFiles) {
@@ -1964,7 +2215,7 @@ function Restore-SavedLogin([string]$AccountId) {
         $to = Join-Path $script:AppDir $file
         $toDir = Split-Path -Parent $to
         if (-not (Test-Path -LiteralPath $toDir)) { New-Item -ItemType Directory -Path $toDir -Force | Out-Null }
-        try { Copy-Item -LiteralPath $from -Destination $to -Force } catch { if (-not $failed) { $failed = $_.Exception.Message } }
+        try { Copy-Item -LiteralPath $from -Destination $to -Force; Save-FileToDisk $to } catch { if (-not $failed) { $failed = $_.Exception.Message } }
     }
     $cfg = Read-ClaudeConfig
     foreach ($p in $saved.PSObject.Properties) {

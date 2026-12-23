@@ -67,10 +67,10 @@ Ok '   only the changed account was backed up' ((@([IO.Directory]::GetDirectorie
 [IO.File]::WriteAllText("$cs\$B\$O\deleted_s2", [string][DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())
 Invoke-Refresh -Quiet; Wait-J
 Ok '4. the open account has this chat' (Test-ChatInOpenAccount 'local_s2')
-$accts = Read-ClaudeAccounts; $plan = @(Build-Plan $accts $accts @{ 'local_s2' = 'delete' } | ? { $_.Key -eq 'local_s2' })
+$accts = Read-ClaudeAccounts; $plan = Build-Plan $accts $accts @{ 'local_s2' = 'delete' }; $plan = @($plan | ? { $_.Key -eq 'local_s2' })
 $err = ''; try { [void](Invoke-SyncPlan $plan) } catch { $err = "$_" }
 Ok '   refused while Claude is open, chat still there' ($err -like '*is running*' -and (Test-Path "$cs\$A\$O\local_s2.json"))
-$err = ''; try { [void](Invoke-SyncPlan @(Build-Plan $accts $accts)) } catch { $err = "$_" }
+$err = ''; try { [void](Invoke-SyncPlan (Build-Plan $accts $accts)) } catch { $err = "$_" }
 Ok '   a sync is refused too' ($err -like '*is running*')
 $env:FAKE_CLAUDE_RUNNING = ''; Stop-Worker
 
