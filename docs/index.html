@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ClodHopper: switch Claude accounts, keep your chats</title>
+<title>ClodHopper: switch Claude accounts, keep coding sessions</title>
 <meta name="description" content="A small app for Windows and Mac that switches Claude Desktop between your accounts in one click and keeps your Code-tab chats in all of them.">
 <meta property="og:title" content="ClodHopper">
-<meta property="og:description" content="Switch Claude accounts, keep your chats.">
+<meta property="og:description" content="Switch Claude accounts, keep coding sessions.">
 <meta name="theme-color" content="#ffede2">
 <script>
 // Set before the page is first drawn, so it never flashes in the wrong theme.
@@ -40,7 +40,7 @@ svg{display:block}
 .wrap{width:min(1160px,100% - 48px);margin-inline:auto}
 section{padding:clamp(88px,11vw,144px) 0}
 h1,h2{font-weight:750;letter-spacing:-.035em;word-spacing:.06em;line-height:1.04;text-wrap:balance}
-h1{font-size:clamp(2.6rem,5.7vw,5rem)}
+h1{width:max-content;font-size:min(8.9vw,1.4rem + 3.4vw,4.4rem)}  /* its longer line just fits a phone */
 h2{font-size:clamp(2.1rem,4.4vw,3.6rem)}
 h3{font-size:1.2rem;font-weight:650;letter-spacing:-.01em;line-height:1.3}
 .lead{margin-top:20px;max-width:34em;font-size:clamp(1.1rem,1.5vw,1.25rem);line-height:1.5;color:var(--dim);text-wrap:pretty}
@@ -218,7 +218,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-underline-o
       </div>
     </nav>
     <div class="say">
-      <h1>Switch accounts. Keep your chats.</h1>
+      <h1>Switch accounts.<br>Keep coding sessions.</h1>
       <p class="lead">ClodHopper moves Claude Desktop between your accounts in one click, and brings your Code chats along.</p>
       <div class="acts">
         <a class="btn main" id="best" href="https://github.com/SalamunKawlam/ClodHopper/releases/latest/download/ClodHopper.exe"><svg class="os" aria-hidden="true"><use href="#windows"/></svg><span>Download for Windows</span></a>

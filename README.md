@@ -2,7 +2,7 @@
 
 # ClodHopper
 
-Switch Claude accounts, keep your chats.
+Switch Claude accounts, keep coding sessions.
 
 ClodHopper is a small app for people who use Claude Desktop with more than one account. It switches accounts without signing out, and it makes the chats in Claude's **Code** tab show up in every account on your computer.
 
