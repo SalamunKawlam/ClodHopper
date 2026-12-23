@@ -1,7 +1,7 @@
 # Makes a pretend PC for one test: three accounts, three chats, and a copy of the
 # app whose close, stop and start functions are replaced, so a test never
 # touches the real Claude or your real chats.
-param($W)
+param($W, [switch]$Still)
 if (Test-Path $W) { Remove-Item $W -Recurse -Force }
 $A='aaaaaaaa-0000-0000-0000-000000000001'; $B='bbbbbbbb-0000-0000-0000-000000000002'; $C='cccccccc-0000-0000-0000-000000000003'; $O='0rg00000-0000-0000-0000-000000000000'
 $cs="$W\appdata\Claude\claude-code-sessions"; $proj="$W\home\.claude\projects\D--test"
@@ -34,6 +34,7 @@ foreach ($f in 'ClaudeAccountsCore.ps1','Claude-Accounts.ps1','ClaudeAccountsWor
   }
   if ($f -eq 'Claude-Accounts.ps1') {
     $src = Swap $src '    if ($RenderTo) { [Console]::Error' '    if ($true) { [Console]::Error'    # an error mustn't wait for a click
+    if ($Still) { $src = Swap $src '[bool]([System.Windows.SystemParameters]::ClientAreaAnimation)' '$false' }
     $src = Swap $src 'if (-not $RenderTo) {' 'if ($false) {'                               # several windows at once are fine
     $src = Swap $src "if (`$RenderTo) {`n    `$script:Win.ShowInTaskbar" ". `"`$PSScriptRoot\..\..\..\..\actions.ps1`"; return`nif (`$RenderTo) {`n    `$script:Win.ShowInTaskbar"
   }

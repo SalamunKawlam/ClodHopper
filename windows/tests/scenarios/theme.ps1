@@ -26,10 +26,11 @@ Ok ((& $bg) -eq '#FF202020' -and (& $bar) -eq '#FF33241D') 'dark: window and tit
 Ok ((Read-AppSettings).Theme -eq 'dark' -and (Read-AppSettings).SwitchSync -eq 'ask') 'theme is saved, other settings kept'
 Ok ($ui.ThemeName.Text -eq 'Dark' -and $ui.AddBtn.Foreground.Color.ToString() -eq '#FFF3F3F3') 'card and buttons follow'
 $menu = New-Menu; [void]$menu.Items.Add((New-MenuEntry 'Remove' 'Show-Page' 'home' -Danger)); [void]$menu.Items.Add((New-MenuEntry 'Plain' 'Show-Page' 'home'))
-Open-Menu $menu $ui.ThemeBtn; Pump 200
+# (Windows closes a menu when another test's window comes to the front, so it gets a few tries.)
+$lit = $false; for ($n = 0; $n -lt 5 -and -not $lit; $n++) { Open-Menu $menu $ui.ThemeBtn; Pump 200; $lit = $ui.ThemeBtn.Background.Color.ToString() -eq '#FF444444' }
 Ok ((Part $menu 'box').Background.Color.ToString() -eq '#FF2B2B2B') 'menu is dark'
 Ok ($menu.Items[1].Foreground.Color.ToString() -eq '#FFF3F3F3' -and $menu.Items[0].Foreground.Color.ToString() -eq '#FFFF8F85') 'menu text is light'
-Ok ($ui.ThemeBtn.Background.Color.ToString() -eq '#FF444444') 'its button is lit'
+Ok $lit 'its button is lit'
 $menu.IsOpen = $false; Pump 200
 $tip = New-Object System.Windows.Controls.ToolTip; $tip.Content = 'x'; $ui.AddBtn.ToolTip = $tip; $tip.PlacementTarget = $ui.AddBtn; $tip.IsOpen = $true; Pump 200
 Ok ([System.Windows.Media.VisualTreeHelper]::GetChild($tip, 0).Background.Color.ToString() -eq '#FF2B2B2B') 'tips are dark'

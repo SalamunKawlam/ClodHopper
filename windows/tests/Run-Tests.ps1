@@ -5,20 +5,23 @@
 #   powershell -ExecutionPolicy Bypass -File Run-Tests.ps1 -Name flow   just one, with its output
 # With -Scripts they drive the version docs\install.ps1 installs: no exe, and as on a PC
 # with Smart App Control on, where no compiled file may be loaded from the disk.
-param([string]$Name, [string]$World, [switch]$Scripts)
+# With -Still they run as on a PC where Windows' animations are off, like GitHub's own.
+param([string]$Name, [string]$World, [switch]$Scripts, [switch]$Still)
 $ErrorActionPreference = 'Stop'
 
 if (-not $Name) {
-    $cores = [Math]::Max(1, [Environment]::ProcessorCount - 2)   # leave 2 threads free
+    $github = [bool]$env:GITHUB_ACTIONS      # a small PC that does nothing else
+    $cores = [Math]::Max(1, [Environment]::ProcessorCount - $(if ($github) { 0 } else { 2 }))   # leave 2 threads free
+    $most = $cores * $(if ($github) { 1 } else { 3 })
     [Diagnostics.Process]::GetCurrentProcess().ProcessorAffinity = [IntPtr][long]([Math]::Pow(2, $cores) - 1)
     $root = Join-Path $env:TEMP ('clodhopper-tests-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory $root | Out-Null
     $runs = New-Object System.Collections.Generic.List[object]
     foreach ($f in Get-ChildItem "$PSScriptRoot\scenarios\*.ps1" | Where-Object { -not $Scripts -or $_.BaseName -ne 'opening' }) {      # the first picture is the exe's
         # On a small PC all of them at once would each be too slow.
-        while (@($runs | Where-Object { -not $_.Process.HasExited }).Count -ge 3 * $cores) { Start-Sleep -Milliseconds 200 }
+        while (@($runs | Where-Object { -not $_.Process.HasExited }).Count -ge $most) { Start-Sleep -Milliseconds 200 }
         $n = $f.BaseName
-        $p = Start-Process powershell -PassThru -WindowStyle Hidden -RedirectStandardOutput "$root\$n.txt" -RedirectStandardError "$root\$n.err" -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Name $n -World `"$root\$n`"$(if ($Scripts) { ' -Scripts' })"
+        $p = Start-Process powershell -PassThru -WindowStyle Hidden -RedirectStandardOutput "$root\$n.txt" -RedirectStandardError "$root\$n.err" -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Name $n -World `"$root\$n`"$(if ($Scripts) { ' -Scripts' })$(if ($Still) { ' -Still' })"
         [void]$p.Handle   # so ExitCode can be read later
         $runs.Add([pscustomobject]@{ Name = $n; Process = $p })
     }
@@ -30,8 +33,8 @@ if (-not $Name) {
         "{0,-8} {1}  ({2} checks passed)" -f $r.Name, $(if ($ok) { 'ok    ' } else { 'FAILED' }), @($out -cmatch 'PASS').Count
         if (-not $ok) {
             $bad++; $out; $err = @(Get-Content "$root\$($r.Name).err"); $err
-            if ($env:GITHUB_ACTIONS) {      # can be read on the run's page without signing in to GitHub
-                $why = (@($out -cmatch 'FAIL') + $err | Select-Object -First 30) -join "`n"
+            if ($github) {      # can be read on the run's page without signing in to GitHub
+                $why = (@($out -cmatch 'FAIL') + $err + @('Its last lines:') + @($out | Select-Object -Last 6) | Select-Object -First 30) -join "`n"
                 "::error title=$($r.Name)$(if ($Scripts) { ', scripts' })::" + $why.Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A')
             }
         }
@@ -44,7 +47,7 @@ if (-not $Name) {
 }
 
 $W = $(if ($World) { $World } else { Join-Path $env:TEMP ('clodhopper-test-' + [guid]::NewGuid().ToString('N')) })
-& "$PSScriptRoot\New-TestWorld.ps1" $W | Out-Null
+& "$PSScriptRoot\New-TestWorld.ps1" $W -Still:$Still | Out-Null
 $utf8 = New-Object Text.UTF8Encoding $false
 switch ($Name) {
     # A PC where Claude was opened but has no Code chats yet.
@@ -91,11 +94,11 @@ if ($Scripts) {
     [IO.File]::WriteAllText("$dir\ClaudeAccountsCore.ps1", $core.Replace($was, "$was return `$true"), (New-Object Text.UTF8Encoding $true))
     $run = @{ FilePath = "$PSHOME\powershell.exe"; ArgumentList = "-NoProfile -ExecutionPolicy Bypass -Command `"& '$dir\Claude-Accounts.ps1'`"" }
 }
-$p = Start-Process @run -PassThru -NoNewWindow -RedirectStandardOutput "$W\out.txt" -RedirectStandardError "$W\err.txt"
+$p = Start-Process @run -PassThru -NoNewWindow -RedirectStandardOutput "$W\out.txt" -RedirectStandardError "$W\err.txt"; [void]$p.Handle
 if (-not $p.WaitForExit(150000)) { Stop-Process -Id $p.Id -Force; 'FAIL: timed out' ; exit 1 }
 $out = @(Get-Content "$W\out.txt"); $out
 $err = @(Get-Content "$W\err.txt"); $err
-if (-not ($out -match 'reached the end')) { 'FAIL: stopped before the end'; exit 1 }
+if (-not ($out -match 'reached the end')) { "FAIL: stopped before the end (exit code $($p.ExitCode))"; exit 1 }
 if ($Scripts -and (Get-ChildItem "$H\local" -Recurse -Filter *.dll)) { 'FAIL: a compiled file was saved'; exit 1 }
 if ($err.Count -or $out -cmatch 'FAIL' -or -not ($out -cmatch 'PASS')) { exit 1 }
 exit 0

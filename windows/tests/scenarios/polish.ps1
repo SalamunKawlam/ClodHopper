@@ -92,9 +92,9 @@ With-Dialog { $script:Err = $ui.DlgText.Text; Close-Dialog 'primary' } { $null =
 Ok ($script:Err -like '*boom*' -and -not $script:Closed) 'an unexpected error is shown and the app goes on'
 Set-Busy 'x' 'y'; $script:Win.Close(); Ok (-not $script:Closed) 'window stays while something is being changed'; Clear-Busy
 # 5. Menu for the setting
-Click $ui.ModeBtn; Pump 200
-$m = [System.Windows.Media.VisualTreeHelper]::GetParent($ui.ModeBtn)
-Ok ($script:MenuBtn -eq $ui.ModeBtn -and $ui.ModeBtn.Background.Color.ToString() -eq '#FFF3F3F3') 'setting menu opens, its button stays lit'
+# (Windows closes a menu when another test's window comes to the front, so it gets a few tries.)
+$lit = $false; for ($n = 0; $n -lt 5 -and -not $lit; $n++) { Click $ui.ModeBtn; Pump 200; $lit = $ui.ModeBtn.Background.Color.ToString() -eq '#FFF3F3F3' }
+Ok ($script:MenuBtn -eq $ui.ModeBtn -and $lit) 'setting menu opens, its button stays lit'
 # 6. Closing the window with a dialog open ends the dialog (and the app: the runner checks)
 With-Dialog { $script:Win.Close() } { $script:R = Show-Dialog -Title 'T' -Primary 'Go' -Secondary 'Cancel' }
 Ok ($script:Closed -and -not $script:R.Ok) 'closing the window cancels an open dialog'

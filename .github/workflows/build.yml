@@ -45,7 +45,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
+          - os: macos-15
             chip: Apple silicon
           - os: macos-15-intel
             chip: Intel
@@ -76,7 +76,7 @@ jobs:
           path: pictures
           if-no-files-found: ignore
       - name: Keep the signed app
-        if: matrix.os == 'macos-latest'
+        if: matrix.os == 'macos-15'
         uses: actions/upload-artifact@v7
         with:
           name: mac-signed

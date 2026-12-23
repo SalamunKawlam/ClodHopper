@@ -45,7 +45,8 @@ END
     text=$(swift "$work/read.swift" "$pictures/opening-$kind.png" 2>/dev/null || echo "couldn't read the picture")
     say "downloaded, $kind: $verdict. On the screen: $text"
     killall CoreServicesUIAgent 2>/dev/null || true
-    pkill -f "$work/$kind" 2>/dev/null || true
+    # macOS runs it from a place of its own and keeps it frozen there, so only -9 ends it.
+    pkill -9 -f 'ClodHopper\.app/Contents/MacOS/clodhopper' 2>/dev/null || true
     pkill -f ClaudeAccountSwitcher/window.js 2>/dev/null || true
     sleep 1
   done

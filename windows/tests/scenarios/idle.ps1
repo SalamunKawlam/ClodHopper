@@ -8,13 +8,14 @@ $script:Again = 0; function Show-Again { $script:Again++ }
 $script:ShowSignal = New-Object System.Threading.EventWaitHandle ($false, [System.Threading.EventResetMode]::AutoReset)
 $script:Win.WindowStartupLocation='Manual'; $script:Win.Left=-20000; $script:Win.Top=-20000; $script:Win.ShowInTaskbar=$false; $script:Win.ShowActivated=$false; $script:Win.Show()
 if ($script:Motion) { $n = 0; while ($script:CoverOn -and $n++ -lt 100) { Pump 100 } }      # the burst has risen, however slow the PC
+else { $ui.Cover.Resources['CoverPlay'].Add_Completed({ $script:CoverOn = $false }) }      # the app skips this where Windows' animations are off
 $script:CoverOn = $false; $script:Motion = $true
 
 # The cover
 Start-Cover; Ok ($script:CoverWaits -and -not $script:CoverOn) 'behind another window the cover waits'
 $from = $ui.SunTurn.Angle; $watch = [Diagnostics.Stopwatch]::StartNew()
 $script:Front = $true; Update-CoverPace; Ok $script:CoverOn 'and plays when you return'
-Pump 5000; $a = $ui.SunTurn.Angle; Ok ($a - $from -gt 10) 'it moves'
+$n = 0; do { Pump 1000 } while ($ui.SunTurn.Angle - $from -le 12 -and $n++ -lt 15); $a = $ui.SunTurn.Angle; Ok ($a - $from -gt 10) 'it moves'
 $script:Front = $false; Update-CoverPace
 $steps = @(); $p = $a; foreach ($i in 1..20) { Pump 40; $n = $ui.SunTurn.Angle; $steps += $n - $p; $p = $n }
 Ok (($steps | Measure-Object -Maximum).Maximum -lt 2.5 -and ($steps | Measure-Object -Minimum).Minimum -ge 0) "it slows down without a jump ($(($steps | ForEach-Object { '{0:n2}' -f $_ }) -join ' '))"
@@ -22,7 +23,7 @@ $x = $ui.SunTurn.Angle; Pump 600; Ok ($ui.SunTurn.Angle -eq $x -and -not $script
 Start-Cover; Pump 100; Ok ($ui.SunTurn.Angle -eq $x) 'nothing restarts it meanwhile'
 $script:Front = $true; Update-CoverPace; $steps = @(); $p = $x; foreach ($i in 1..20) { Pump 40; $n = $ui.SunTurn.Angle; $steps += $n - $p; $p = $n }
 Ok (($steps | Measure-Object -Maximum).Maximum -lt 2.5 -and $p -gt $x) "it carries on from the same spot ($(($steps | ForEach-Object { '{0:n2}' -f $_ }) -join ' '))"
-$n = 0; while ($script:CoverOn -and $n++ -lt 100) { Pump 100 }; Pump 500
+$n = 0; while ($script:CoverOn -and $n++ -lt 300) { Pump 100 }; Pump 500
 Ok (-not $script:CoverOn -and [Math]::Abs($ui.SunTurn.Angle - $from - 80) -lt 0.5) "and finishes its turn ($($script:CoverOn), $([Math]::Round($ui.SunTurn.Angle - $from, 1)) of 80 degrees)"
 
 # The timer
