@@ -7,6 +7,13 @@
 <meta name="description" content="A small app for Windows and Mac that switches Claude Desktop between your accounts in one click and keeps your Code-tab chats in all of them.">
 <meta property="og:title" content="ClodHopper">
 <meta property="og:description" content="Switch Claude accounts, keep coding sessions.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://clodhopper.pages.dev/">
+<meta property="og:image" content="https://clodhopper.pages.dev/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="ClodHopper: switch Claude accounts, keep coding sessions">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#ffede2">
 <script>
 // Set before the page is first drawn, so it never flashes in the wrong theme.
@@ -26,8 +33,8 @@ paint();
 <style>
 @font-face{font-family:"Hanken Grotesk";src:url(fonts/hanken-grotesk.woff2) format("woff2");font-weight:100 900;font-display:swap}
 /* Colours are the app's own (see mac/ui.html), so the two always look related. */
-:root{color-scheme:light;--logo:#23110b;--s1:#b8441f;--s2:#d9623b;--s3:#ec8a63;--s4:#f6b496;--s5:#fbd2bd;--g1:#8c8c95;--g2:#a3a3ab;--g3:#b9b9c0;--g4:#ccccd2;--g5:#dadade;--row:#fff;--mute:#e9e9eb;--bg:#f3f3f4;--card:#fff;--line:#e3e3e5;--text:#1d1d1f;--dim:#636368;--accent:#c24f2a;--accent-over:#a94321;--ok:#1a7f37;--track:#8a8a8f;--sky:#ffede2;--hill:#ffd5bf;--paper:#fff;--ink:#ffd5bf;--sky-text:#5c463c;--burst:#d9623b;--tint:rgba(0,0,0,.05);--thumb:#fff}
-:root[data-theme=dark]{color-scheme:dark;--logo:#ffefe6;--s1:#ffc2a3;--s2:#f0946d;--s3:#d9623b;--s4:#a5492c;--s5:#6b3624;--g1:#8f8f98;--g2:#75757d;--g3:#5d5d65;--g4:#494950;--g5:#3a3a3f;--row:#5a3e31;--mute:#2a2a2d;--bg:#1e1e20;--card:#2a2a2d;--line:#3a3a3e;--text:#f2f2f4;--dim:#a6a6ad;--ok:#5fd07a;--sky:#33241d;--hill:#4d3428;--paper:#f6e6dc;--ink:#e9b79c;--sky-text:#d9c0b3;--tint:rgba(255,255,255,.07);--thumb:#47474c}
+:root{color-scheme:light;--logo:#23110b;--s1:#b8441f;--s2:#d9623b;--s3:#ec8a63;--s4:#f6b496;--s5:#fbd2bd;--g1:#8c8c95;--g2:#a3a3ab;--g3:#b9b9c0;--g4:#ccccd2;--g5:#dadade;--row:#fff;--mute:#e9e9eb;--bg:#f3f3f4;--card:#fff;--line:#e3e3e5;--text:#1d1d1f;--dim:#636368;--accent:#c24f2a;--accent-over:#a94321;--ok:#1a7f37;--track:#8a8a8f;--sky:#ffede2;--deep:#ffcfb5;--hill:#ffd5bf;--paper:#fff;--ink:#ffd5bf;--sky-text:#5c463c;--burst:#d9623b;--tint:rgba(0,0,0,.05)}
+:root[data-theme=dark]{color-scheme:dark;--logo:#ffefe6;--s1:#ffc2a3;--s2:#f0946d;--s3:#d9623b;--s4:#a5492c;--s5:#6b3624;--g1:#8f8f98;--g2:#75757d;--g3:#5d5d65;--g4:#494950;--g5:#3a3a3f;--row:#5a3e31;--mute:#2a2a2d;--bg:#1e1e20;--card:#2a2a2d;--line:#3a3a3e;--text:#f2f2f4;--dim:#a6a6ad;--ok:#5fd07a;--sky:#33241d;--deep:#170f0c;--hill:#4d3428;--paper:#f6e6dc;--ink:#e9b79c;--sky-text:#d9c0b3;--tint:rgba(255,255,255,.07)}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 body{margin:0;font:18px/1.55 "Hanken Grotesk",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--text);overflow-x:hidden}
@@ -127,38 +134,39 @@ details[open] summary::after{transform:translateY(5px) rotate(225deg)}
 .ans{padding:0 40px 24px 0;color:var(--dim)}
 .ans p+p{margin-top:12px}
 code{font:.88em/1.5 "Cascadia Mono",ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
-.cmd{display:flex;align-items:center;gap:8px;margin-top:14px;padding:6px 6px 6px 16px;background:var(--bg);border:1px solid var(--line);border-radius:10px;color:var(--text)}
-.cmd code{flex:1;min-width:0;padding:8px 0;font-size:.8em}
-.cmd button{display:flex;align-items:center;justify-content:center;gap:8px;min-width:44px;height:44px;padding:0 12px;border:0;border-radius:7px;background:none;color:var(--dim);font-size:.95rem;white-space:nowrap}
-.cmd button:hover{background:var(--tint);color:var(--text)}
+.cmd{display:flex;align-items:center;gap:4px;margin-top:18px;padding:6px 6px 6px 18px;border-radius:12px;background:#1d1d1f;color:#f2f2f4}
+.cmd code{flex:1;min-width:0;padding:8px 0;font-size:.72em}
+.cmd button{position:relative;display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border:0;border-radius:8px;background:none;color:#b9b9c0;font-size:.95rem;white-space:nowrap;transition:background .15s}
+.cmd button:hover{background:rgba(255,255,255,.1);color:#fff}
+.cmd :focus-visible{outline-color:#fff;outline-offset:-3px}
 .cmd .ico{width:20px;height:20px;flex:none}
-.cmd span:empty{display:none}
+.cmd button span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}  /* for screen readers; the icon shows it */
+.cmd button .tip{right:0;bottom:calc(100% + 12px);width:auto;height:auto;padding:7px 12px;border-radius:8px;clip-path:none;background:var(--text);color:var(--bg);font-size:.9rem;line-height:1.3}
 
-/* When the computer blocks it */
-.pick{display:inline-flex;gap:4px;margin:28px 0 0;padding:4px;border:0;border-radius:12px;background:var(--tint)}
-.pick label{position:relative;display:flex;align-items:center;gap:10px;min-height:44px;padding:0 18px;border-radius:8px;font-weight:600;color:var(--dim);cursor:pointer}
-.pick label:hover{color:var(--text)}
-.pick label:has(:checked){background:var(--thumb);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.14)}
-.pick label:has(:focus-visible){outline:2px solid var(--text);outline-offset:2px}
-.pick input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
-.pick .os{width:18px;height:18px;flex:none}
-#blocked:has([value=win]:checked) .mac,#blocked:has([value=mac]:checked) .win{display:none}
-.fix{padding:28px 0;border-top:1px solid var(--line)}
-.fix:first-child{padding-top:4px;border-top:0}
-.fix h3{font-size:1.35rem;letter-spacing:-.02em}
-.fix p{margin-top:6px;color:var(--dim);text-wrap:pretty}
-.fix b{font-weight:650;color:var(--text)}
-.fix .small{margin-top:14px;font-size:.95rem}
-.fix .btn{margin-top:16px;color:var(--text)}
-.mac ol{counter-reset:n}
-.mac li{counter-increment:n;display:grid;grid-template-columns:40px 1fr;justify-items:start}
-.mac li::before{content:counter(n);font-size:1.35rem;font-weight:700;line-height:1.3;color:var(--burst)}
-.mac li>*{grid-column:2}
-.mac details{border-top:1px solid var(--line)}
-.mac .ans{padding-right:0}
+/* When the computer blocks it: two cards whose parts line up. The hero's hills, in greys. */
+.lets{display:grid;grid-template-columns:1fr 1fr;column-gap:20px;margin-top:clamp(40px,5vw,64px)}
+.let{--near:var(--bg);--far:#e2e2e5;--win:#2e2e32;--pane:#fff;--side:#ebebee;--box:#f7f7f8;--edge:#dfdfe3;--type:#1d1d1f;--faint:#85858d;--dot:#bdbdc4;--pick:#1d1d1f;--on:#fff;display:grid;grid-row:span 3;grid-template-rows:subgrid;overflow:hidden;border-radius:20px;background:var(--near);color:var(--dim)}
+[data-theme=dark] .let{--near:#37373b;--far:#47474c;--win:#19191b;--pane:#222225;--side:#2c2c30;--box:#29292d;--edge:#3c3c41;--type:#f2f2f4;--faint:#96969e;--dot:#5d5d65;--pick:#f2f2f4;--on:#1d1d1f;color:#b9b9c0}
+.let>svg{width:100%;height:auto}
+.let>div{padding:14px 36px 30px}
+.let h3{display:flex;align-items:center;gap:12px;font-size:1.65rem;font-weight:700;letter-spacing:-.03em;color:var(--text)}
+.let h3 .os{width:24px;height:24px;flex:none}
+.do{margin-top:14px;counter-reset:n;color:var(--text)}
+.do li{display:flex;gap:14px;padding:5px 0;font-size:1.12rem;counter-increment:n}
+.do li::before{content:counter(n);min-width:.7em;font-weight:650;color:var(--dim)}
+.let a{text-underline-offset:3px}
+.let a:hover{text-decoration-thickness:2px}
+.let>.alt{margin:0 36px;padding:28px 0 34px;border-top:1px solid var(--far)}
+.let h4{margin:0;font-size:1.12rem;font-weight:650;letter-spacing:-.01em;color:var(--text)}
+.let p{margin-top:6px;font-size:1rem;line-height:1.5;text-wrap:pretty}
+.let .small{margin-top:14px;font-size:.95rem}
+.lift{filter:drop-shadow(0 8px 18px rgba(0,0,0,.13))}
+.key{font-weight:650;fill:#1d1d1f;text-anchor:middle}
+.tap{fill:none;stroke-width:2.5;opacity:0}
 
 /* Download and footer, one scene */
-.get{background:var(--sky)}
+/* One long fade: out of the section above, through the downloads, to the end of the page. Its steps follow a soft curve, so no edge shows. */
+.last{background:linear-gradient(var(--card),color-mix(in oklab,var(--card) 96%,transparent) 12%,color-mix(in oklab,var(--card) 84%,transparent) 25%,color-mix(in oklab,var(--card) 50%,transparent) 50%,color-mix(in oklab,var(--card) 16%,transparent) 75%,color-mix(in oklab,var(--card) 4%,transparent) 88%,transparent) top/100% min(60%,480px) no-repeat,linear-gradient(var(--sky),color-mix(in oklab,var(--sky),var(--deep) 4%) 12%,color-mix(in oklab,var(--sky),var(--deep) 16%) 25%,color-mix(in oklab,var(--sky),var(--deep) 50%) 50%,color-mix(in oklab,var(--sky),var(--deep) 84%) 75%,color-mix(in oklab,var(--sky),var(--deep) 96%) 88%,var(--deep)) bottom/100% min(100%,600px) no-repeat var(--sky)}
 .get .lead{color:var(--sky-text)}
 .files{display:grid;gap:12px;margin-top:36px;max-width:520px}
 .file{display:flex;align-items:center;gap:18px;min-height:88px;padding:16px 24px;border-radius:14px;background:var(--row);color:var(--text);text-decoration:none;font-weight:650;font-size:1.15rem;line-height:1.35;transition:background .15s,color .15s}
@@ -173,11 +181,11 @@ code{font:.88em/1.5 "Cascadia Mono",ui-monospace,Menlo,Consolas,monospace;overfl
 .os{fill:currentColor}
 .more{display:inline-flex;align-items:center;min-height:44px;margin-top:14px;color:var(--sky-text);text-underline-offset:4px}
 .more:hover{color:var(--text)}
-footer{background:var(--sky);padding-bottom:28px;font-size:1rem;color:var(--sky-text)}
+footer{padding-bottom:28px;font-size:1rem;color:var(--sky-text)}
 .ending{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:center;padding-bottom:28px}
 .lockup{gap:12px;margin-right:auto;font-size:1.9rem;font-weight:600;letter-spacing:-.03em;color:var(--logo)} /* the logo: swirl and name */
 .lockup svg{width:50px;height:50px}
-.note{padding-top:22px;border-top:1px solid var(--hill);font-size:.95rem}
+.note{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 32px;padding-top:14px;border-top:1px solid color-mix(in srgb,var(--sky-text) 20%,transparent);font-size:.95rem}
 footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;text-underline-offset:4px}footer a:not(.lockup):hover{color:var(--text);text-decoration:underline}
 
 @media (max-width:1240px){.hero{--s:45vw}}
@@ -185,7 +193,8 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
   .hero{--s:min(100vw - 48px,480px);min-height:0;padding-bottom:calc(var(--s)*160/284 + 36px)}
   .scene{right:calc(50% - var(--s)/2)}
   .say{padding-top:36px}
-  .split,.vs{grid-template-columns:1fr}
+  .split,.vs,.lets{grid-template-columns:1fr}
+  .let+.let{margin-top:20px}
   .cards{grid-template-columns:1fr 1fr}
 }
 @media (max-width:600px){
@@ -199,6 +208,8 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
   .cards svg{width:92px;height:92px;margin-bottom:28px}
   .file{gap:14px;padding:16px 18px;font-size:1.08rem}.file small{font-size:.92rem}
   .ans{padding-right:0}
+  footer .lockup{width:100%}.ending{gap:4px 28px}
+  .let>div{padding:10px 24px 24px}.let>.alt{margin:0 24px;padding:24px 0 28px}
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
 </style>
@@ -217,6 +228,9 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
   <symbol id="t-light" viewBox="0 0 20 20"><circle cx="10" cy="10" r="3.400"/><path d="M10 2.200v1.600M10 16.200v1.600M2.200 10h1.600M16.200 10h1.600M4.500 4.500l1.100 1.100M14.400 14.400l1.100 1.100M4.500 15.500l1.100-1.100M14.400 5.600l1.100-1.100"/></symbol>
   <symbol id="t-dark" viewBox="0 0 20 20"><path d="M16.800 11.800A7 7 0 0 1 8.200 3.200a7 7 0 1 0 8.600 8.600z"/></symbol>
   <g id="say"><path class="o" d="M10 0h44a10 10 0 0 1 10 10v10a10 10 0 0 1-10 10H26l-11 9v-9h-5A10 10 0 0 1 0 20V10A10 10 0 0 1 10 0z"/><rect x="12" y="8" width="40" height="5" rx="2.500" fill="#fff"/><rect x="12" y="17" width="25" height="5" rx="2.500" fill="#fff" opacity=".65"/></g>
+  <path id="hand" d="M0 0V20L5 15.500L8.500 23L12 21.400L8.600 14.200H15.500Z" fill="var(--hand,#1d1d1f)" stroke="var(--rim,#fff)" stroke-width="1.500" stroke-linejoin="round"/>
+  <path id="far" d="M0 300V235C95 220 190 216 285 214C390 211 480 226 570 196V300Z" fill="var(--far)"/>
+  <path id="near" d="M0 301V276C130 262 225 282 335 273C430 265 505 254 570 261V301Z" fill="var(--near)"/>
   <symbol id="copy" viewBox="0 0 20 20"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M13 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/></symbol>
   <symbol id="check" viewBox="0 0 20 20"><path d="M4 10.500l4 4 8-9"/></symbol>
 </svg>
@@ -348,41 +362,79 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
 </section>
 
 <section class="plain" id="blocked">
-  <div class="wrap split">
-    <div>
-      <h2 data-appear>Blocked? Start here.</h2>
-      <p class="lead" data-appear>ClodHopper isn't signed, so your computer may stop it. If you trust it, you can let it through.</p>
-      <fieldset class="pick" aria-label="Your computer" data-appear>
-        <label><input type="radio" name="os" value="win" checked><svg class="os" aria-hidden="true"><use href="#windows"/></svg>Windows</label>
-        <label><input type="radio" name="os" value="mac"><svg class="os" aria-hidden="true"><use href="#apple"/></svg>Mac</label>
-      </fieldset>
-    </div>
-    <div data-appear>
-      <div class="win">
-        <div class="fix">
-          <h3>Windows protected your PC</h3>
-          <p>Click <b>More info</b>, then <b>Run anyway</b>.</p>
+  <div class="wrap">
+    <h2 data-appear>Blocked? Start here.</h2>
+    <p class="lead" data-appear>ClodHopper isn't signed, so your computer may stop it the first time. If you trust it, here's how to let it in.</p>
+    <div class="lets">
+      <div class="let" data-appear>
+        <svg viewBox="0 0 570 300" aria-hidden="true">
+          <use href="#far"/>
+          <g fill="#fff" font-size="12">
+            <rect class="lift" x="65" y="30" width="440" height="290" rx="8" fill="var(--win)"/>
+            <path d="M477 45l9 9M486 45l-9 9" stroke="#fff" stroke-width="1.200" stroke-linecap="round"/>
+            <text x="91" y="79" font-size="24" font-weight="500" letter-spacing="-.3">Windows protected your PC</text>
+            <text x="91" y="107">Microsoft Defender SmartScreen prevented an unrecognized app</text>
+            <text x="91" y="124">from starting. Running this app might put your PC at risk.</text>
+            <text data-m="before" x="91" y="143" text-decoration="underline" opacity="0">More info</text>
+            <g data-m="after"><text x="91" y="150">App:</text><text x="150" y="150">ClodHopper.exe</text><text x="91" y="168">Publisher:</text><text x="150" y="168">Unknown publisher</text><rect x="284" y="205" width="98" height="34" rx="3"/><text x="333" y="226.500" class="key">Run anyway</text></g>
+            <rect x="394" y="205" width="85" height="34" rx="3"/><text x="436.500" y="226.500" class="key">Don't run</text>
+          </g>
+          <use href="#near"/>
+          <g data-m="hand" data-from="translate(136px,140px)" style="transform:translate(371px,232px);--hand:#fff;--rim:#1d1d1f"><circle class="tap" r="22" stroke="#fff"/><use href="#hand"/></g>
+        </svg>
+        <div>
+          <h3><svg class="os" aria-hidden="true"><use href="#windows"/></svg>Windows</h3>
+          <ol class="do">
+            <li>Open ClodHopper.exe</li>
+            <li>Click More info</li>
+            <li>Click Run anyway</li>
+          </ol>
         </div>
-        <div class="fix">
-          <h3>Smart App Control blocked it</h3>
-          <p>Leave it on. Right-click the Start button, open <b>Terminal</b>, paste this and press Enter.</p>
-          <div class="cmd"><code>irm <wbr>https://raw.githubusercontent.com/SalamunKawlam/ClodHopper/<wbr>main/docs/install.ps1 | iex</code><button type="button" aria-label="Copy"><svg class="ico" aria-hidden="true"><use href="#copy"/></svg><span role="status"></span></button></div>
-          <p class="small">Prefer the .exe? <a href="windowsdefender://smartapp/">Turn off Smart App Control</a> first. That removes its protection for all your apps.</p>
+        <div class="alt">
+          <h4>Stopped by Smart App Control?</h4>
+          <p>You can leave it on. Right-click Start and open Terminal, then paste this and press Enter.</p>
+          <div class="cmd"><code>irm <wbr>https://clodhopper.pages.dev/<wbr><span class="nb">install.ps1 | iex</span></code><button type="button" aria-label="Copy"><svg class="ico" aria-hidden="true"><use href="#copy"/></svg><span role="status"></span></button></div>
+          <p class="small">Or <a href="windowsdefender://smartapp/">turn it off</a>, but then it stops protecting all your apps.</p>
         </div>
       </div>
-      <div class="mac">
-        <ol>
-          <li class="fix"><h3>Try to open ClodHopper</h3><p>Drag it into Applications and open it. Close the message.</p></li>
-          <li class="fix"><h3>Go to Privacy &amp; Security</h3><p>It's in System Settings. Scroll down to <b>Security</b>.</p><a class="btn quiet" href="x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension">Open Privacy &amp; Security</a></li>
-          <li class="fix"><h3>Click Open Anyway</h3><p>Do this within an hour of step 1. You only need to do it once.</p></li>
-        </ol>
-        <details><summary>Use Terminal instead</summary><div class="ans"><p>Paste this and press Return. It installs and opens ClodHopper.</p><div class="cmd"><code>curl -fsSL <wbr>https://raw.githubusercontent.com/SalamunKawlam/ClodHopper/<wbr>main/docs/install.sh | sh</code><button type="button" aria-label="Copy"><svg class="ico" aria-hidden="true"><use href="#copy"/></svg><span role="status"></span></button></div></div></details>
+      <div class="let" data-appear>
+        <svg viewBox="0 0 570 300" aria-hidden="true">
+          <use href="#far" transform="matrix(-1 0 0 1 570 0)"/>
+          <g fill="var(--type)" font-size="13">
+            <rect class="lift" x="45" y="30" width="480" height="290" rx="12" fill="var(--pane)"/>
+            <path d="M207 320H57a12 12 0 0 1-12-12V42a12 12 0 0 1 12-12h150z" fill="var(--side)"/>
+            <g fill="var(--dot)"><circle cx="67" cy="52" r="5"/><circle cx="84" cy="52" r="5"/><circle cx="101" cy="52" r="5"/></g>
+            <g fill="var(--edge)"><rect x="63" y="81" width="16" height="16" rx="4.500"/><rect x="88" y="85" width="72" height="8" rx="4"/><rect x="63" y="110" width="16" height="16" rx="4.500"/><rect x="88" y="114" width="54" height="8" rx="4"/><rect x="63" y="182" width="16" height="16" rx="4.500"/><rect x="88" y="186" width="80" height="8" rx="4"/><rect x="63" y="211" width="16" height="16" rx="4.500"/><rect x="88" y="215" width="60" height="8" rx="4"/></g>
+            <rect x="54" y="137" width="144" height="34" rx="8" fill="var(--pick)"/><text x="126" y="158.500" text-anchor="middle" font-weight="600" fill="var(--on)">Privacy &amp; Security</text>
+            <text x="231" y="101" font-size="18" font-weight="700" letter-spacing="-.2">Security</text>
+            <rect x="231" y="118" width="270" height="76" rx="12" fill="var(--box)" stroke="var(--edge)"/>
+            <text x="249" y="153" font-size="15" font-weight="650">ClodHopper</text><text x="249" y="172" fill="var(--faint)">was blocked</text>
+            <rect x="373" y="137" width="110" height="38" rx="8" fill="var(--pick)"/><text x="428" y="160.500" text-anchor="middle" font-size="14" font-weight="650" fill="var(--on)">Open Anyway</text>
+          </g>
+          <use href="#near" transform="matrix(-1 0 0 1 570 0)"/>
+          <g data-m="hand" data-from="translate(180px,162px)" style="transform:translate(473px,167px)"><circle class="tap" r="22" stroke="var(--type)"/><use href="#hand"/></g>
+        </svg>
+        <div>
+          <h3><svg class="os" aria-hidden="true"><use href="#apple"/></svg>Mac</h3>
+          <ol class="do">
+            <li>Open ClodHopper, then click Done</li>
+            <li><span>Go to <a href="x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension">Privacy &amp; Security</a> and scroll down</span></li>
+            <li>Click Open Anyway</li>
+          </ol>
+        </div>
+        <div class="alt">
+          <h4>Rather use Terminal?</h4>
+          <p>Press Command and Space, type Terminal and open it. Then paste this and press Return.</p>
+          <div class="cmd"><code>curl -fsSL <wbr>https://clodhopper.pages.dev/<wbr><span class="nb">install.sh | sh</span></code><button type="button" aria-label="Copy"><svg class="ico" aria-hidden="true"><use href="#copy"/></svg><span role="status"></span></button></div>
+          <p class="small">It puts ClodHopper in Applications and opens it.</p>
+        </div>
       </div>
     </div>
   </div>
 </section>
 </main>
 
+<div class="last">
 <section class="get" id="download">
   <div class="wrap">
     <h2 data-appear>Pick up where you left off.</h2>
@@ -391,18 +443,21 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
       <!-- GitHub turns the spaces in "ClodHopper for Mac.zip" into dots when it is uploaded to a release. -->
       <a class="file" data-appear href="https://github.com/SalamunKawlam/ClodHopper/releases/latest/download/ClodHopper.for.Mac.zip"><svg class="os" aria-hidden="true"><use href="#apple"/></svg><span>Download for Mac<small>macOS 12 or newer, test version</small></span><svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
     </div>
-    <a class="more" href="#blocked">Blocked by your computer?</a><br>
-    <a class="more" style="margin-top:0" href="https://github.com/SalamunKawlam/ClodHopper/releases">All versions on GitHub</a>
+    <a class="more" href="#blocked">Blocked by your computer?</a>
   </div>
 </section>
 <footer><div class="wrap">
   <div class="ending">
     <a class="lockup" href="#top"><svg aria-hidden="true"><use href="#swirl" class="o"/></svg>ClodHopper</a>
-    <a href="https://github.com/SalamunKawlam/ClodHopper/blob/main/LICENSE">Open source</a>
+    <a href="https://github.com/SalamunKawlam/ClodHopper">GitHub</a>
     <a href="https://salamunkawlam.com">Made by Salamun Kawlam</a>
   </div>
-  <p class="note">Unofficial. Not made, supported or endorsed by Anthropic.</p>
+  <div class="note">
+    <p>Unofficial. Not made, supported or endorsed by Anthropic.</p>
+    <a href="https://github.com/SalamunKawlam/ClodHopper/blob/main/LICENSE">Open source</a>
+  </div>
 </div></footer>
+</div>
 
 <script>
 'use strict';
@@ -418,7 +473,7 @@ if (phone) {
   $('bestNote').textContent = 'For Windows and Mac computers.';
 } else if (/Mac/.test(ua)) {
   files[0].classList.remove('mine'); files[1].classList.add('mine'); files[0].before(files[1]); sign('#apple');
-  document.querySelector('[value=mac]').checked = true;
+  const lets = document.querySelectorAll('.let'); lets[0].before(lets[1]);
   $('best').href = files[1].href; $('best').lastChild.textContent = 'Download for Mac';
   $('bestNote').innerHTML = 'Early test version, macOS 12 or newer. Also on <a href="#download">Windows</a>.';
 }
@@ -432,7 +487,7 @@ if (!calm && document.body.animate) {
   // Each step: seconds, value, easing on the way to the next one.
   const go = (el, make, steps, secs, once) => {
     const a = el.animate(steps.map(([at, v, easing = mid]) => ({ offset: at / secs, easing, ...make(v) })), { duration: secs * 1000, delay: once ? 0 : 1800, iterations: once ? 1 : Infinity, fill: 'backwards' });
-    const box = el.closest('.hero,.yes'); running.set(box, [...(running.get(box) || []), a]);
+    const box = el.closest('.hero,.yes,.let'); running.set(box, [...(running.get(box) || []), a]);
   };
   const hero = $('top'), m = (n) => hero.querySelector(`[data-m=${n}]`);
   go(m('rise'), y, [[0, 110, up], [1.6, 0]], 1.6, true);
@@ -445,6 +500,16 @@ if (!calm && document.body.animate) {
   go(m('by'), y, [[0, 84], [3, 84, up], [5.8, 7, down], [8.6, 92], [12, 92]], 12);
   go(m('b'), pop, [[0, 0], [3, 0], [3.8, 1], [7.9, 1], [8.6, 0], [12, 0]], 12);
   for (const s of document.querySelectorAll('[data-m=sun]')) go(s, (v) => ({ transform: `rotate(${v}deg)` }), [[0, 0, 'linear'], [54, -360]], 54);
+  // The pointer in the "Blocked?" cards clicks both things in order, and ends where it is drawn.
+  for (const h of document.querySelectorAll('[data-m=hand]')) {
+    const last = h.style.transform, first = h.dataset.from;
+    go(h, (v) => ({ transform: v }), [[0, last], [.8, last], [2, first], [3, first], [4.2, last], [8, last]], 8);
+    go(h.querySelector('.tap'), ([o, s]) => ({ opacity: o, transform: `scale(${s})` }), [[0, [0, .3], 'steps(1)'], [2.2, [.8, .3], 'ease-out'], [2.9, [0, 1], 'steps(1)'], [4.4, [.8, .3], 'ease-out'], [5.1, [0, 1]], [8, [0, 1]]], 8);
+  }
+  // Windows shows its second button only after More info is clicked.
+  const seen = (v) => ({ opacity: v }), part = (n) => document.querySelector(`[data-m=${n}]`);
+  go(part('before'), seen, [[0, 1, 'steps(1)'], [2.3, 1], [2.5, 0, 'steps(1)'], [7.7, 0], [8, 1]], 8);
+  go(part('after'), seen, [[0, 0, 'steps(1)'], [2.3, 0], [2.5, 1, 'steps(1)'], [7.7, 1], [8, 0]], 8);
   const watch = new IntersectionObserver((seen) => { for (const s of seen) for (const a of running.get(s.target)) if (a.playState !== 'finished') s.isIntersecting ? a.play() : a.pause(); });
   for (const box of running.keys()) watch.observe(box);
   // The ribbons draw themselves once, when they come into view.
@@ -485,13 +550,12 @@ box.onkeydown = (e) => { if (!menu.hidden && (e.key === 'Escape' || (e.key === '
 document.addEventListener('pointerdown', (e) => { if (!box.contains(e.target)) show(false); });
 box.addEventListener('focusout', (e) => { if (e.relatedTarget && !box.contains(e.relatedTarget)) show(false); });
 
-// The install lines: shorter when this site has the installers itself.
-for (const c of document.querySelectorAll('.cmd code')) if (location.protocol.startsWith('http')) c.textContent = c.textContent.replace(/https:\S+\//, new URL('.', location.href).href);
+// The install lines and their copy buttons
 for (const b of document.querySelectorAll('.cmd button')) b.onclick = async () => {
   const code = b.previousElementSibling, use = b.querySelector('use'), note = b.querySelector('span');
-  try { await navigator.clipboard.writeText(code.textContent); use.setAttribute('href', '#check'); note.textContent = 'Copied'; }
-  catch { getSelection().selectAllChildren(code); note.textContent = /Mac/.test(ua) ? 'Press Cmd+C' : 'Press Ctrl+C'; }
-  setTimeout(() => { use.setAttribute('href', '#copy'); note.textContent = ''; }, 2000);
+  try { await navigator.clipboard.writeText(code.textContent); use.setAttribute('href', '#check'); note.className = ''; note.textContent = 'Copied'; }
+  catch { getSelection().selectAllChildren(code); note.className = 'tip'; note.textContent = /Mac/.test(ua) ? 'Press Cmd+C' : 'Press Ctrl+C'; }
+  clearTimeout(b.wait); b.wait = setTimeout(() => { use.setAttribute('href', '#copy'); note.className = note.textContent = ''; }, 2000);
 };
 </script>
 </body>
