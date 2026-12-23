@@ -80,7 +80,9 @@ button.av:hover{filter:brightness(.96)}button.av:active{filter:brightness(.91)}
 .choices :checked:focus-visible+.swatch{outline-offset:5px}
 #syncCard{position:relative}
 #syncCard .bar{position:absolute;left:52px;right:16px;bottom:5px;margin:0}
-.fresh{animation:fade .25s ease-out}
+.fresh{animation:fade .28s ease-in-out}
+.ghost{position:absolute;inset:0;pointer-events:none}
+.card.ghost{inset:-1px;width:auto;margin:0;background:none;border-color:transparent}
 #home:not(.ready) .scroll>:not(.cover){visibility:hidden}
 .card{display:flex;align-items:center;gap:16px;width:100%;min-height:62px;padding:11px 16px;margin-bottom:5px;background:var(--card);border:1px solid var(--line);border-radius:9px}
 .card>div{flex:1;min-width:0}
@@ -211,7 +213,7 @@ dialog::backdrop{background:rgba(0,0,0,.38);animation:fade .15s}
     <h2>Code-tab chats</h2>
     <div class="card" id="syncCard"></div>
     <div class="card" id="deletedCard" hidden></div>
-    <button class="card row" id="openCopy" disabled><svg viewBox="0 0 20 20"><rect x="7" y="2.500" width="10" height="11.500" rx="2"/><path d="M4.500 6A1.500 1.500 0 0 0 3 7.500V15a2.500 2.500 0 0 0 2.500 2.500H11a1.500 1.500 0 0 0 1.500-1"/></svg><div>Copy chats to another account<div class="sub">One way: only the account you copy to changes</div></div><svg class="chev" viewBox="0 0 20 20"><path d="M7 4l6 6-6 6"/></svg></button>
+    <button class="card row" id="openCopy"><svg viewBox="0 0 20 20"><rect x="7" y="2.500" width="10" height="11.500" rx="2"/><path d="M4.500 6A1.500 1.500 0 0 0 3 7.500V15a2.500 2.500 0 0 0 2.500 2.500H11a1.500 1.500 0 0 0 1.500-1"/></svg><div>Copy chats to another account<div class="sub">One way: only the account you copy to changes</div></div><svg class="chev" viewBox="0 0 20 20"><path d="M7 4l6 6-6 6"/></svg></button>
     <div class="card" id="undoCard" hidden><svg viewBox="0 0 20 20"><path d="M7 4L3 8l4 4M3.500 8H12a4.500 4.500 0 0 1 0 9H8"/></svg><div>Undo last sync<div class="sub">Puts the chat lists back the way they were. Messages sent since are kept.</div></div><button class="btn" id="undo">Undo</button></div>
     <div class="card"><svg viewBox="0 0 20 20"><path d="M4 7h12M13 4l3 3-3 3M16 13H4M7 10l-3 3 3 3"/></svg><div>Sync chats when switching<div class="sub" id="modeText"></div></div><button class="btn pick" id="mode" aria-haspopup="menu"><span id="modeName"></span><svg viewBox="0 0 20 20" stroke-width="2.400"><path d="M4 7l6 6 6-6"/></svg></button></div>
     <h2>Appearance</h2>
@@ -489,12 +491,23 @@ const MODES = {
   always: ['Always', 'Every account gets every chat before Claude switches'],
   never: ['Never', 'Chats stay as they are until you sync them yourself'],
 };
-// Fills el, if that changes anything. What replaces a placeholder fades in.
+// Fills el, if that changes anything. What replaces a placeholder fades in while that
+// fades out: with a moment of nothing in between, the window would seem to blink.
 function put(el, html) {
   if (el.html === html) return false;
-  const waited = /class="(skel|bar)"/.test(el.html || '');
+  const waited = /class="(skel|bar)"/.test(el.html || '') && html && !matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const ghost = document.createElement('div'), at = waited ? el.getAnimations({ subtree: true }).map((a) => a.currentTime) : [];
+  if (waited) ghost.append(...el.childNodes);
   el.html = html; el.innerHTML = html;
-  if (waited) for (const c of el.children) c.classList.add('fresh');
+  if (!waited) return true;
+  const now = [...el.children];
+  [...ghost.children].forEach((c, i) => { if (now[i] && c.outerHTML === now[i].outerHTML) c.style.visibility = 'hidden'; else if (now[i]) now[i].classList.add('fresh'); });
+  for (const c of now.slice(ghost.children.length)) c.classList.add('fresh');
+  for (const c of ghost.querySelectorAll('[id]')) c.removeAttribute('id');
+  ghost.className = el.classList.contains('card') ? 'card ghost' : 'ghost'; ghost.setAttribute('aria-hidden', 'true');
+  el.style.position = 'relative'; el.append(ghost);
+  ghost.getAnimations({ subtree: true }).forEach((a, i) => { a.currentTime = at[i] || 0; });   // the bars pulse on from where they were
+  ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: 'ease-in-out', fill: 'forwards' }).onfinish = () => ghost.remove();
   return true;
 }
 function draw() {
@@ -533,7 +546,6 @@ function drawClaude() {
 function setOpening() { opening = Date.now() + 20000; drawClaude(); setTimeout(drawClaude, 20100); }
 function drawChats() {
   const c = $('syncCard');
-  $('openCopy').disabled = !data;
   $('undoCard').hidden = !st.canUndo;
   if (!data) {
     put(c, checkError ? `${svg('warn')}<div>Couldn't check your chats<div class="sub">${esc(checkError)}</div></div><button class="btn">Check again</button>`
@@ -560,9 +572,9 @@ function drawChats() {
 async function load() { st = await get('state'); paint(); if (st.found) draw(); }
 async function check(quiet) {
   if (!quiet && data) busy('Checking chats'); else if (!data) { checkError = ''; draw(); }
-  try { data = await run('check'); checkedAt = Date.now(); checkError = ''; await load(); }
+  try { data = await run('check'); checkedAt = Date.now(); checkError = ''; await load(); if (copyNext && $('home').classList.contains('on') && !document.querySelector('dialog[open]')) $('openCopy').click(); }
   catch (e) { if (!data) checkError = e.message; draw(); if (!quiet) { idle(); await tell("Couldn't read your chats", e.message); } }
-  if (!quiet) idle();
+  copyNext = false; if (!quiet) idle();
 }
 
 // ---- Actions ----
@@ -721,7 +733,9 @@ function openSync() {
   show('sync');
 }
 let from = '', to = '';
+let copyNext = false;   // clicked before the chats are known: it opens once they are
 $('openCopy').onclick = () => {
+  if (!data) { copyNext = true; if (checkError) check(); return; }
   const ids = Object.keys(data.counts);
   if (ids.length < 2) return tell('Only one account so far', 'Copying needs two accounts with Code-tab chats. Add another account first.');
   if (!ids.includes(from)) from = ids.includes(st.signedIn) ? st.signedIn : ids[0];

@@ -1170,8 +1170,10 @@ $Dot = [string][char]0x00B7
                     </Button>
                     <StackPanel Grid.Column="1" Margin="10,0,12,0" VerticalAlignment="Center">
                       <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
-                      <TextBlock x:Name="Sub" Text="{Binding Sub}" Style="{StaticResource Caption}" Margin="0,1,0,0" Visibility="{Binding SubVis}"/>
-                      <Border Style="{StaticResource Skeleton}" Width="72" Margin="0,5,0,2" Visibility="{Binding SkelVis}"/>
+                      <Grid>
+                        <TextBlock x:Name="Sub" Text="{Binding Sub}" Style="{StaticResource Caption}" Margin="0,1,0,0" Visibility="{Binding SubVis}"/>
+                        <Grid x:Name="Skel" Visibility="{Binding SkelVis}"><Border Style="{StaticResource Skeleton}" Width="72" Margin="0,5,0,2"/></Grid>
+                      </Grid>
                     </StackPanel>
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding HereVis}">
                       <TextBlock Style="{StaticResource Glyph}" Text="&#xE73E;" FontSize="14" Foreground="{DynamicResource Good}" Margin="0,0,8,0"/>
@@ -1218,6 +1220,11 @@ $Dot = [string][char]0x00B7
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
               </Grid.ColumnDefinitions>
+              <!-- What the card said before, while that fades out -->
+              <StackPanel x:Name="SyncWas" Grid.Column="1" Margin="16,0,12,0" VerticalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed">
+                <TextBlock x:Name="WasTitle" TextWrapping="Wrap" AutomationProperties.Name=" "/>
+                <TextBlock x:Name="WasText" Style="{StaticResource Caption}" Margin="0,1,0,0" AutomationProperties.Name=" "/>
+              </StackPanel>
               <TextBlock x:Name="SyncIcon" Style="{StaticResource Glyph}" Text="&#xE895;" FontSize="20"/>
               <StackPanel Grid.Column="1" Margin="16,0,12,0" VerticalAlignment="Center">
                 <TextBlock x:Name="SyncTitle" TextWrapping="Wrap" Text="Checking your chats"/>
@@ -1574,7 +1581,7 @@ if (Test-Path -LiteralPath $iconPath) {
 }
 $ui = @{}
 foreach ($n in 'RootGrid','TopBar','BarMin','BarMax','BarClose','HomePage','HomeScroll','Cover','SunTurn','SunMove','LeftMove','RightMove','BubbleA','ModeArrow','SyncArrow','ModeText','ModeBtn','ModeName','ThemeArrow','ThemeText','ThemeBtn','ThemeName','BusyCard','DialogCard','DlgSwitch','DlgSwitchText','DlgNote','InfoBar','InfoIcon','InfoText','InfoClose','AccountList','AddBtn',
-               'SyncIcon','SyncTitle','SyncText','SyncProgress','SyncAllBtn','CheckBtn','SyncSplit', 'SyncMoreBtn','OpenCopyPage','UndoCard','UndoBtn',
+               'SyncIcon','SyncTitle','SyncText','SyncWas','WasTitle','WasText','SyncProgress','SyncAllBtn','CheckBtn','SyncSplit', 'SyncMoreBtn','OpenCopyPage','UndoCard','UndoBtn',
                'DeletedCard','DeletedTitle','DeletedBtn','DeletedPage','DeletedBack','DeletedList','DeletedEmpty','DeletedDone',
                'ClaudeDot','ClaudeState','ClaudeBtn',
                'SyncPage','SyncBack','SyncList','SyncEmpty','SyncSelectAll','SyncCancel','SyncGo',
@@ -2298,7 +2305,7 @@ function Update-Accounts {
             GoTip   = $(if ($isSaved) { "Open Claude signed in to $name" } else { "Sign in to $name once in Claude" })
             # Until the first check finishes the chat counts aren't known: show a placeholder.
             SubVis  = $(if ($script:State) { 'Visible' } else { 'Collapsed' })
-            SkelVis = $(if ($script:State) { 'Collapsed' } else { 'Visible' })
+            SkelVis = $(if ($script:State -and -not $script:Crossing) { 'Collapsed' } else { 'Visible' })
             HereVis = $(if ($here) { 'Visible' } else { 'Collapsed' })
             GoVis   = $(if ($here) { 'Collapsed' } else { 'Visible' })
             Sort    = ('{0}{1}{2}{3}' -f [int](-not $here), [int](-not $isSaved), [int](-not (Get-Name $id)), $name)
@@ -2371,9 +2378,7 @@ function Get-ChatDetail($Row) {
 function Update-Home {
     $s = $script:State
     $ui.UndoCard.Visibility = $(if ($(if ($s) { $s.CanUndo } else { Test-CanUndoSync })) { 'Visible' } else { 'Collapsed' })
-    # Pages that need the chat list open once it's known.
-    $ui.SyncProgress.Visibility = $(if ($s) { 'Collapsed' } else { 'Visible' })
-    $ui.OpenCopyPage.IsEnabled = [bool]$s
+    $ui.SyncProgress.Visibility = $(if ($s -and -not $script:Crossing) { 'Collapsed' } else { 'Visible' })
     if (-not $s) { return }
     $nd = @($s.Rows | Where-Object { Test-DeletedSomewhere $_ }).Count
     $ui.DeletedCard.Visibility = $(if ($nd) { 'Visible' } else { 'Collapsed' })
@@ -2665,6 +2670,35 @@ function Format-Held([int]$N) {
     return " $N chats weren't put back in the accounts where they were deleted. To change that, use Review."
 }
 
+# After the first check, what was found out fades in while the placeholders fade out.
+# Both at once: with a moment of nothing in between, the window would seem to blink.
+function Start-Crossing($Was) {
+    $ui.AccountList.UpdateLayout()
+    $old = @($ui.SyncProgress, $ui.SyncWas); $new = @($ui.SyncTitle, $ui.SyncText, $ui.SyncSplit, $ui.CheckBtn)
+    $ui.WasTitle.Text = $Was[0]; $ui.WasText.Text = $Was[1]; $ui.SyncWas.Visibility = 'Visible'
+    if ($ui.SyncIcon.Text -ne $Was[2]) { $new += $ui.SyncIcon }
+    foreach ($i in $ui.AccountList.ItemsSource) {
+        $row = $ui.AccountList.ItemContainerGenerator.ContainerFromItem($i)
+        if ($row) { $new += $row.ContentTemplate.FindName('Sub', $row); $old += $row.ContentTemplate.FindName('Skel', $row) }
+    }
+    if ($ui.DeletedCard.Visibility -eq 'Visible') {      # makes room for itself
+        $ui.DeletedCard.UpdateLayout(); $new += $ui.DeletedCard
+        $grow = New-Anim $ui.DeletedCard.ActualHeight 280 0; $grow.FillBehavior = 'Stop'
+        $ui.DeletedCard.BeginAnimation([System.Windows.FrameworkElement]::MaxHeightProperty, $grow)
+    }
+    foreach ($el in $new) { if ($el) { $in = New-Anim 1 280 0; $in.EasingFunction.EasingMode = 'EaseInOut'; $el.BeginAnimation($OpacityProp, $in) } }
+    $script:CrossingOld = @($old | Where-Object { $_ })
+    $end = New-Anim 0 220 1; $end.EasingFunction.EasingMode = 'EaseInOut'
+    $end.Add_Completed({
+        $script:Crossing = $false
+        $ui.SyncWas.Visibility = 'Collapsed'; $ui.SyncProgress.Visibility = $(if ($script:State) { 'Collapsed' } else { 'Visible' })
+        foreach ($i in $ui.AccountList.ItemsSource) { if ($script:State) { $i.SkelVis = 'Collapsed' } }
+        foreach ($el in $script:CrossingOld) { $el.BeginAnimation($OpacityProp, $null) }
+    })
+    foreach ($el in $script:CrossingOld) { if ($el -ne $script:CrossingOld[-1]) { $o = New-Anim 0 220 1; $o.EasingFunction.EasingMode = 'EaseInOut'; $el.BeginAnimation($OpacityProp, $o) } }
+    $script:CrossingOld[-1].BeginAnimation($OpacityProp, $end)
+}
+
 function Invoke-Refresh([switch]$Quiet) {
     if (-not $script:Job) { $script:RefreshQuiet = [bool]$Quiet }
     elseif (-not $Quiet) { $script:RefreshQuiet = $false }
@@ -2682,32 +2716,26 @@ function Invoke-Refresh([switch]$Quiet) {
                 $ui.SyncProgress.Visibility = 'Collapsed'
                 $ui.CheckBtn.Visibility = 'Visible'
             }
+            $script:CopyNext = $false
             if (-not $script:RefreshQuiet) { Show-Error "Couldn't read your chats" $err }
             return
         }
         $script:LastCheck = Get-Date
-        $first = -not $script:State
+        $script:Crossing = (-not $script:State) -and $script:Motion
+        $was = $ui.SyncTitle.Text, $ui.SyncText.Text, $ui.SyncIcon.Text
         $script:State = $result
         $script:Names = Read-AccountNames
         Update-Accounts
         Update-Home
+        if ($script:Crossing) { Start-Crossing $was }
         $known = (Get-KnownAccountIds).ToArray()
         if (($known -join ',') -ne ($script:Settings.Known -join ',')) { $script:Settings.Known = $known; try { Save-AppSettings $script:Settings } catch { } }
-        # What was found out fades in; everything else stays as it is.
-        if ($first -and $script:Motion) {
-            $ui.AccountList.UpdateLayout()
-            $new = @($ui.SyncIcon, $ui.SyncTitle, $ui.SyncText, $ui.SyncSplit, $ui.CheckBtn)
-            foreach ($i in $ui.AccountList.ItemsSource) {
-                $row = $ui.AccountList.ItemContainerGenerator.ContainerFromItem($i)
-                if ($row) { $new += $row.ContentTemplate.FindName('Sub', $row) }
-            }
-            foreach ($el in $new) { if ($el) { $el.BeginAnimation($OpacityProp, (New-Anim 1 250 0)) } }
-        }
         # Back to the review page while there's still something to decide there.
         $back = $script:ReturnTo; $script:ReturnTo = $null
         if ($back -eq 'deleted' -and @($result.Rows | Where-Object { Test-DeletedSomewhere $_ }).Count) {
             Update-DeletedPage; Show-Page 'deleted'
-        }
+        } elseif ($script:CopyNext -and $ui.HomePage.Visibility -eq 'Visible' -and $ui.DialogLayer.Visibility -ne 'Visible') { Open-CopyPage }
+        $script:CopyNext = $false
     } -Quiet:$Quiet
 }
 
@@ -2764,7 +2792,8 @@ $ui.SyncGo.Add_Click({
     Start-Sync $null $null $keys "Sync $(Format-Count $keys.Count 'chat' 'chats')" '' 'Sync'
 })
 
-$ui.OpenCopyPage.Add_Click({ if ($script:State) { Open-CopyPage } })
+# Clicked before the chats are known: it opens once they are.
+$ui.OpenCopyPage.Add_Click({ if ($script:State) { Open-CopyPage } else { $script:CopyNext = $true; if (-not $script:Job) { Invoke-Refresh } } })
 $ui.CopyBack.Add_Click({ Show-Page 'home' })
 $ui.CopyCancel.Add_Click({ Show-Page 'home' })
 $ui.CopySelectAll.Add_Click({ Set-AllTicked $script:CopyRows $ui.CopyList; Update-CopyButtons })
@@ -3191,15 +3220,13 @@ function Start-HandOver {
     if (-not $script:Splash -or -not $script:Splash::Showing) { return }
     $script:Win.WindowStartupLocation = 'Manual'
     $h = (New-Object System.Windows.Interop.WindowInteropHelper $script:Win).EnsureHandle()
-    $script:Still = 1; try { [void][ClaudeAccounts.Dpi]::DwmSetWindowAttribute($h, 3, [ref]$script:Still, 4) } catch { }   # no opening animation: it would show through the fade
     $script:Win.ShowActivated = $script:Splash::HandOver($h)   # not if you went to another window meanwhile
     # "Rendered" comes before the picture is on the screen, sometimes by half a second:
     # wait for a few frames, or the empty window would flash. Never longer than 1.5 s.
     $script:Win.Add_ContentRendered({
         if ($script:Frames) { return }
         $script:Frames = @{ Count = 0; Last = $null; Tick = $null; Timer = New-Object System.Windows.Threading.DispatcherTimer }
-        $script:EndHandOver = { [System.Windows.Media.CompositionTarget]::remove_Rendering($script:Frames.Tick); $script:Frames.Timer.Stop(); $script:Splash::Leave()
-            $script:Still = 0; try { [void][ClaudeAccounts.Dpi]::DwmSetWindowAttribute((New-Object System.Windows.Interop.WindowInteropHelper $script:Win).Handle, 3, [ref]$script:Still, 4) } catch { } }
+        $script:EndHandOver = { [System.Windows.Media.CompositionTarget]::remove_Rendering($script:Frames.Tick); $script:Frames.Timer.Stop(); $script:Splash::Leave() }
         $script:Frames.Tick = [EventHandler] {
             param($from, $e)
             if ($e.RenderingTime -ne $script:Frames.Last) { $script:Frames.Last = $e.RenderingTime; $script:Frames.Count++ }

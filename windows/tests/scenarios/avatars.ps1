@@ -13,7 +13,12 @@ $named = @($rows | ? { $script:Names[$_.Id] }); $plain = @($rows | ? { -not $scr
 Test-That ($named.Count -and -not @($named | ? { $_.Letter -cne $_.Name.Substring(0, 1).ToUpper() -or $_.Glyph }).Count) 'a named account shows its first letter'
 Test-That (-not @($plain | ? { $_.Letter -or -not $_.Glyph }).Count) 'an account without a name shows a person, not a letter'
 $colors = $rows.Color -join ' '; $sub = $first.SkelVis
+function Pump([int]$Ms) { $script:PF = New-Object System.Windows.Threading.DispatcherFrame; $pt = New-Object System.Windows.Threading.DispatcherTimer; $pt.Interval = [TimeSpan]::FromMilliseconds($Ms); $pt.Add_Tick({ $script:PF.Continue = $false }); $pt.Start(); [System.Windows.Threading.Dispatcher]::PushFrame($script:PF); $pt.Stop() }
+Update-Home; $ui.SyncTitle.Text = 'Checking your chats'
 Invoke-Refresh -Quiet; Wait-J
+if ($script:Motion) { Test-That ($first.SkelVis -eq 'Visible' -and $first.SubVis -eq 'Visible' -and $ui.SyncWas.Visibility -eq 'Visible' -and $ui.WasTitle.Text -eq 'Checking your chats') 'placeholders stay while the results fade in, so the window never blinks' }
+Pump 700
+Test-That (-not $script:Crossing -and $ui.SyncWas.Visibility -ne 'Visible' -and $ui.SyncProgress.Visibility -ne 'Visible' -and $ui.SyncTitle.Opacity -eq 1) 'and are gone after that'
 Test-That ([object]::ReferenceEquals(@($ui.AccountList.ItemsSource)[0], $first) -and $sub -eq 'Visible' -and $first.SkelVis -ne 'Visible' -and $first.Sub -match '[1-9]\d* chat') "the check fills in the same rows instead of drawing new ones ($($first.Sub))"
 Test-That (($ui.AccountList.ItemsSource.Color -join ' ') -eq $colors) 'and the colors stay'
 Test-That ((Get-Initial ' "zoe') -ceq 'Z' -and (Get-Initial '3 cats') -ceq '3' -and (Get-Initial '  ') -eq '') 'the letter skips quotes and spaces'
@@ -46,4 +51,10 @@ $gone = @($ui.AccountList.ItemsSource | ? { -not $_.Here })[0].Id
 $script:TestAnswer = { [pscustomobject]@{ Ok = $true; Text = ''; Switch = $false } }
 Invoke-DeleteAccount (Row $gone); Wait-J
 Test-That (-not (Row $gone) -and -not (Saved).$gone -and @((Saved).PSObject.Properties).Count -eq @($rows).Count - 1) 'removing an account and its chats drops only its avatar'
+
+# "Copy chats" clicked while the chats are still being checked
+$script:State = $null; Invoke-Refresh -Quiet
+$ui.OpenCopyPage.RaiseEvent((New-Object System.Windows.RoutedEventArgs ([System.Windows.Controls.Button]::ClickEvent)))
+$early = $ui.CopyPage.Visibility; Wait-J; Pump 700
+Test-That ($early -ne 'Visible' -and $ui.CopyPage.Visibility -eq 'Visible' -and -not $script:CopyNext) 'the copy page opens once the check is done'
 $script:Win.Close()

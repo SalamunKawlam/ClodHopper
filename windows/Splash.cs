@@ -70,7 +70,7 @@ class Sheet : Form {
     [ComImport, Guid("56FDF342-FD6D-11d0-958A-006097C9A090"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     interface ITaskbarList { void HrInit(); void AddTab(IntPtr h); void DeleteTab(IntPtr h); }
 
-    const double RiseEnds = 2.2, FadeIn = .12, FadeOut = .2;
+    const double RiseEnds = 2.2, FadeIn = .12, FadeOut = .35;
     readonly Dictionary<string, GraphicsPath> shapes = new Dictionary<string, GraphicsPath>();
     readonly Dictionary<string, Color> colors = new Dictionary<string, Color>();
     readonly Stopwatch clock = new Stopwatch(); readonly System.Windows.Forms.Timer tick = new System.Windows.Forms.Timer();
@@ -102,8 +102,8 @@ class Sheet : Form {
     protected override void OnHandleCreated(EventArgs e) {
         base.OnHandleCreated(e);
         Fade(motion ? 0 : 255);
-        int round = 2, d = dark ? 1 : 0;
-        try { Dpi.DwmSetWindowAttribute(Handle, 33, ref round, 4); Dpi.DwmSetWindowAttribute(Handle, 20, ref d, 4); } catch { }
+        int round = 2, d = dark ? 1 : 0, still = 1;
+        try { Dpi.DwmSetWindowAttribute(Handle, 33, ref round, 4); Dpi.DwmSetWindowAttribute(Handle, 20, ref d, 4); Dpi.DwmSetWindowAttribute(Handle, 3, ref still, 4); } catch { }   // it fades by itself
         Draw();
     }
     protected override void OnShown(EventArgs e) { base.OnShown(e); Refresh(); clock.Start(); tick.Start(); }
@@ -229,8 +229,8 @@ class Sheet : Form {
         if (leaving >= 0) {
             double left = motion ? 1 - (now - leaving - .04) / FadeOut : 0;       // the real window needs a moment to reach the screen
             if (left <= 0 && now - leaving > .04) { Finish(); return; }
-            if (left < 1) Fade((int)(255 * Math.Max(0, left)));
-        } else if (motion) Fade((int)(255 * Math.Min(1, now / FadeIn)));
+            if (left < 1) Fade((int)(254 * Ease(left, 0, 1)));
+        } else if (motion) Fade((int)((tabGone ? 254 : 255) * Math.Min(1, now / FadeIn)));   // 254: Windows keeps drawing what is behind it
         if (!motion) { if (!tabGone) DropTab(); return; }
         if (!settled) { settled = now > RiseEnds; Invalidate(new Rectangle(0, 0, Width, (int)Math.Ceiling(208 * scale))); }
         if (++ticks % 2 == 0) foreach (var r in bars) { var b = Rectangle.Ceiling(new RectangleF(r.X * scale, r.Y * scale, r.Width * scale, r.Height * scale)); b.Inflate(1, 1); Invalidate(b); }
@@ -254,6 +254,7 @@ class Sheet : Form {
     public void Finish() {
         if (Gone) return; Gone = true; tick.Stop();
         if (real != IntPtr.Zero) { int no = 0; try { Dpi.DwmSetWindowAttribute(real, 3, ref no, 4); } catch { } }
+        if (leaving >= 0) Fade(0);
         Hide(); Set(Handle, -8, IntPtr.Zero); Dispose(); Application.ExitThread();
     }
     void CloseApp() { Splash.Closed = true; if (real != IntPtr.Zero) PostMessage(real, 0x10, IntPtr.Zero, IntPtr.Zero); Finish(); }
