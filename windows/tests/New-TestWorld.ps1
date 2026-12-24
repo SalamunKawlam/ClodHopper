@@ -15,9 +15,10 @@ $l = @((Msg $null user $i.u1), (Msg $i.u1 assistant $i.a1), (Msg $i.a1 user $i.u
 [IO.File]::WriteAllText("$proj\$cli1.jsonl", [string]::Join($NL, $l) + $NL)
 $cli2='22222222-0000-0000-0000-000000000002'; $x2=Guid; [IO.File]::WriteAllText("$proj\$cli2.jsonl", '{"parentUuid":null,"type":"user","uuid":"'+$x2+'"}'+$NL)
 $cli3='33333333-0000-0000-0000-000000000003'; $x3=Guid; [IO.File]::WriteAllText("$proj\$cli3.jsonl", '{"parentUuid":null,"type":"user","uuid":"'+$x3+'"}'+$NL)
-function Card($acct,$sid,$cli,$leaf,$title,$t) { [IO.File]::WriteAllText("$cs\$acct\$O\$sid.json", '{"sessionId":"'+$sid+'","cliSessionId":"'+$cli+'","lastAssistantUuid":"'+$leaf+'","title":"'+$title+'","lastActivityAt":'+$t+',"isStarred":true}') }
-Card $A local_s1 $cli1 $i.a2 'Split chat' 1700000000000; Card $B local_s1 $cli1 $i.a3 'Split chat' 1700000100000
-Card $A local_s2 $cli2 $x2 'Only in A' 1700000200000
+function Card($acct,$sid,$cli,$leaf,$title,$t,$folder) { [IO.File]::WriteAllText("$cs\$acct\$O\$sid.json", '{"sessionId":"'+$sid+'","cliSessionId":"'+$cli+'","lastAssistantUuid":"'+$leaf+'","title":"'+$title+'","lastActivityAt":'+$t+','+$folder+'"isStarred":true}') }
+$shop = '"cwd":"D:\\Work\\Shop\\.claude\\worktrees\\odd-name","originCwd":"D:\\Work\\Shop",'
+Card $A local_s1 $cli1 $i.a2 'Split chat' 1700000000000 $shop; Card $B local_s1 $cli1 $i.a3 'Split chat' 1700000100000 $shop
+Card $A local_s2 $cli2 $x2 'Only in A' 1700000200000 '"cwd":"D:\\Work\\Webshops and stores\\Internal tools\\2026\\Winter sale\\webshop frontend",'
 Card $C local_s3 $cli3 $x3 'Only in C' 1700000300000
 [IO.File]::WriteAllText("$W\appdata\Claude\config.json", '{"oauth:tokenCache":"TOKEN-A","lastKnownAccountUuid":"'+$A+'","keepMe":{"x":[1,[2,3]]}}')
 [IO.File]::WriteAllText("$W\appdata\Claude\Network\Cookies", 'cookie-A')

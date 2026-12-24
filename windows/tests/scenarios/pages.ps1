@@ -55,13 +55,13 @@ Ok ((& $drawn) -eq '1 0 0' -and $row.First) "the deleted chat is hollow there: $
 $who.Tag = 'all'; Pump 400; $all = & $drawn; $who.Tag = 'none'; Pump 400; $none = & $drawn; $who.Tag = $null; Pump 400
 Ok ("$all / $none / $(& $drawn)" -eq '1 1 1 / 0 0 0 / 1 0 0') "brought back, gone everywhere, and as it is: $all / $none / $(& $drawn)"
 Open-SyncPage; $row = @($script:SyncRows | ? { $_.Key -eq $row.Key })[0]; $row.Ticked = $true; $script:Win.UpdateLayout(); Pump 500; $el = { $ui.SyncList.ItemContainerGenerator.ContainerFromItem($row) }
-Ok ((& $drawn) -eq '1 0 1' -and $row.Detail -like '*Stays out of Sam') "syncing it shows that it stays out of that account ($(& $drawn), '$($row.Detail)')"
+Ok ((& $drawn) -eq '1 0 1' -and $row.Tip -like '*Stays out of Sam, deleted there') "syncing it shows that it stays out of that account ($(& $drawn), '$($row.Tip)')"
 
 # 4. Many chats: only what is in view is drawn
 $t = @($script:State.Rows)[0]; $script:State.Rows = @(foreach ($i in 1..400) { $x = $t.PSObject.Copy(); $x.Title = "Chat $i"; $x.Key = "local_$i"; $x.Status = @{ $A = 'ok'; $B = 'behind'; $C = 'missing' }; $x.DeletedAt = @{}; $x })
 Show-Page 'home'; $clock = [Diagnostics.Stopwatch]::StartNew(); Open-SyncPage; $script:Win.UpdateLayout(); $ms = $clock.ElapsedMilliseconds
 $made = @(Find-All $ui.SyncList { param($v) $v -is [System.Windows.Controls.CheckBox] }).Count
 Ok ($made -gt 4 -and $made -lt 60) "of 400 chats $made are drawn, in $ms ms"
-Ok (@($script:SyncRows)[0].Detail -like '*Out of date in *Not in *' -and @(@($script:SyncRows)[0].Who | ? { $_.Late }).Count -eq 1) "newer messages missing has its own mark: '$(@($script:SyncRows)[0].Detail)'"
+Ok (@($script:SyncRows)[0].Tip -like '*Out of date in *Not in *' -and @($script:SyncRows)[0].Detail -notmatch 'Not in|Out of date' -and @(@($script:SyncRows)[0].Who | ? { $_.Late }).Count -eq 1) "newer messages missing has its own mark: '$(@($script:SyncRows)[0].Tip)'"
 "errors: $($Error.Count) $($Error[0])"
 $script:Win.Close(); Stop-Worker

@@ -418,6 +418,9 @@ function Get-CardInfo([System.IO.FileInfo]$File) {
             if ($v -gt 0) { $left[[string]$id] = $v }
         }
     }
+    # The project's folder. A chat with a worktree of its own works in another one.
+    $folder = [string]$json.originCwd
+    if (-not $folder) { $folder = [string]$json.cwd }
     return [pscustomobject]@{
         File         = $File
         Left         = $left
@@ -426,6 +429,7 @@ function Get-CardInfo([System.IO.FileInfo]$File) {
         Leaf         = [string]$json.lastAssistantUuid   # the last message this account shows
         LeafCli      = $leafCli
         Title        = $title
+        Folder       = $folder
         Progress     = (Get-CardProgress $json)
         Archived     = [bool]$json.isArchived
     }
@@ -1617,6 +1621,7 @@ function Get-ChatOverview($Accounts) {
         $rows.Add([pscustomobject]@{
             Key      = $key
             Title    = $best.Title
+            Folder   = $best.Folder
             Progress = $best.Progress
             Gone     = $gone
             Status   = $status

@@ -150,6 +150,28 @@ func TestOnlyThisWindowCanAsk(t *testing.T) {
 	}
 }
 
+func TestTheProjectsFolder(t *testing.T) {
+	was := homeDir
+	defer func() { homeDir = was }()
+	homeDir = "/Users/ann"
+	c := world(t)
+	for n, x := range []struct{ card, want string }{
+		{`"cwd":"/Users/ann/shop/.claude/worktrees/odd","originCwd":"/Users/ann/shop"`, "~/shop"},
+		{`"cwd":"/Volumes/Work/app"`, "/Volumes/Work/app"}, {`"cwd":"/Users/anna/app"`, "/Users/anna/app"}, {`"cwd":"/Users/ann"`, "~"}, {`"n":1`, ""},
+	} {
+		os.RemoveAll(c.Root)
+		put(t, filepath.Join(c.Root, idA, "o", "local_1.json"), `{"sessionId":"local_1","cliSessionId":"x","title":"T","lastActivityAt":5,`+x.card+`}`)
+		accts, err := c.accounts()
+		if err != nil {
+			t.Fatal(err)
+		}
+		rows, err := c.overview(accts)
+		if err != nil || len(rows) != 1 || rows[0].Folder != x.want {
+			t.Errorf("%d: %v %+v, want %q", n, err, rows, x.want)
+		}
+	}
+}
+
 func TestNewAccountsWithoutAFolderGetEveryChat(t *testing.T) {
 	c := world(t)
 	const orgA, orgB = "0a000000-0000-0000-0000-00000000000a", "0b000000-0000-0000-0000-00000000000b"

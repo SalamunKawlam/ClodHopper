@@ -310,6 +310,7 @@ type card struct {
 	session, cli       string
 	leaf, leafCli, eff string
 	title              string
+	folder             string // the project's
 	progress           float64
 	written            time.Time
 	deletedHere        bool
@@ -349,6 +350,10 @@ func readCard(path string) *card {
 	}
 	k := &card{path: path, written: fi.ModTime(), cli: o.str("cliSessionId"), session: o.str("sessionId"),
 		leaf: o.str("lastAssistantUuid"), leafCli: o.str("lastAssistantCliSessionId"), title: o.str("title")}
+	// A chat with a worktree of its own works in another folder than the project's.
+	if k.folder = o.str("originCwd"); k.folder == "" {
+		k.folder = o.str("cwd")
+	}
 	if strings.TrimSpace(k.title) == "" {
 		k.title = "(untitled session)"
 	}
@@ -526,11 +531,20 @@ type reach struct {
 type chatRow struct {
 	Key       string             `json:"key"`
 	Title     string             `json:"title"`
+	Folder    string             `json:"folder"`
 	Progress  float64            `json:"progress"`
 	Status    map[string]string  `json:"status"` // ok, behind, missing, split, stuck, gone, deleted
 	Reach     map[string]reach   `json:"reach"`
 	DeletedAt map[string]float64 `json:"deletedAt"`
 	InOpen    bool               `json:"inOpen"` // the signed-in account has a file for it
+}
+
+// A folder the way it's written on a Mac: "~" for one's own.
+func short(folder string) string {
+	if homeDir != "" && (folder == homeDir || strings.HasPrefix(folder, homeDir+"/")) {
+		return "~" + folder[len(homeDir):]
+	}
+	return folder
 }
 
 func (c *Core) overview(accts []*account) ([]chatRow, error) {
@@ -551,7 +565,7 @@ func (c *Core) overview(accts []*account) ([]chatRow, error) {
 			return nil, err
 		}
 		gone := c.gone(r.best.cli)
-		row := chatRow{key, r.best.title, r.best.progress, map[string]string{}, map[string]reach{}, map[string]float64{}, c.inOpenAccount(key)}
+		row := chatRow{key, r.best.title, short(r.best.folder), r.best.progress, map[string]string{}, map[string]reach{}, map[string]float64{}, c.inOpenAccount(key)}
 		for _, a := range accts {
 			if m, ok := a.deleted[key]; ok {
 				row.Status[a.id], row.DeletedAt[a.id] = "deleted", m.at

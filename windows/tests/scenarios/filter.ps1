@@ -15,6 +15,27 @@ Open-SyncPage; Pump 400
 $all = Shown; "   all: $all"
 Ok (@($script:SyncRows).Count -eq 3 -and @($ui.SyncList.ItemsSource).Count -eq 3 -and $ui.SyncCount.Text -eq '3 chats') 'at first every chat is there'
 
+# Chats from the same folder are together, with its path above them
+function Heads { (@($ui.SyncList.ItemsSource) | % { if ($_.Head) { "[$($_.Head)]" }; $_.Title }) -join ' ' }
+$row = @{}; foreach ($r in $script:SyncRows) { $row[$r.Title] = $r }; $cut = "D:\$([char]0x2026)\Internal tools\2026\Winter sale\webshop frontend"
+Ok ((Heads) -eq "[$cut] Only in A [D:\Work\Shop] Split chat [No folder] Only in C") "each folder has its line, a worktree counts as its project, a long one loses its middle: $(Heads)"
+Ok ($row['Only in A'].Tip.StartsWith("D:\Work\Webshops and stores\Internal tools\2026\Winter sale\webshop frontend`nNot in ")) 'pointing at a chat shows all of it'
+Ok (-not (@($script:SyncRows) | ? { $_.Detail -match 'Not in|Out of date|\\' }) -and $row['Split chat'].Detail -like '*Continued separately') 'what the avatars and the line show is not said again'
+Ok ((Format-Folder ('D:\' + 'x' * 80)) -eq ('D:\' + 'x' * 80) -and (Format-Folder 'D:\a') -eq 'D:\a' -and (Format-Folder '') -eq '') 'odd ones are fine'
+$script:Win.UpdateLayout(); $lines = @(foreach ($i in 0..2) { $q = $ui.SyncList.ItemContainerGenerator.ContainerFromIndex($i); $q = [System.Windows.Media.VisualTreeHelper]::GetChild($q, 0); $q.Children[0] })
+Ok (@($lines | ? { $_.IsVisible }).Count -eq 3 -and $lines[1].ToolTip -eq 'D:\Work\Shop') 'the lines are drawn'
+$ui.SyncFind.Text = 'winter SHOP'; Pump 50; Ok ((Shown) -eq 'Only in A') 'the search looks at folders too'
+$ui.SyncFind.Text = 'in c'; Pump 50; Ok ((Heads) -eq 'Only in C') 'without any folder there is no line'; $ui.SyncFind.Text = ''
+$menu = New-SortMenu; Ok ((@($menu.Items | % { $_.Header }) -join ', ') -eq 'Newest first, Oldest first, Name') 'sorting has its menu'
+Pick $menu 'old'; Pump 50; Ok ((Shown) -eq 'Split chat, Only in A, Only in C') "oldest first: $(Shown)"
+Open-SyncPage; Pump 50; Ok ((Shown) -eq 'Split chat, Only in A, Only in C') 'it stays when the page is opened again'; Set-SyncSort 'new'
+$keep = $script:State.Rows; $t = @($keep)[0]; $i = 0
+$script:State.Rows = @(foreach ($x in 'b 1|D:\Zoo\alpha', 'c 2|D:\Any\beta', 'a 3|d:\zoo\Alpha\', 'd 4|', 'e 5|D:\Any\beta') { $n = $t.PSObject.Copy(); $n.Title, $n.Folder = $x -split '\|'; $n.Key = "local_$x"; $n.Progress = 1700000900000 - $i++; $n.Status = @{ $A = 'ok'; $B = 'behind'; $C = 'missing' }; $n.DeletedAt = @{}; $n })
+Open-SyncPage; Pump 50; Ok ((Heads) -eq '[D:\Zoo\alpha] b 1 a 3 [D:\Any\beta] c 2 e 5 [No folder] d 4') "newest first: $(Heads)"
+Set-SyncSort 'old'; Ok ((Heads) -eq '[D:\Any\beta] e 5 c 2 [d:\zoo\Alpha\] a 3 b 1 [No folder] d 4') "oldest first: $(Heads)"
+Set-SyncSort 'name'; Ok ((Heads) -eq '[d:\zoo\Alpha\] a 3 b 1 [D:\Any\beta] c 2 e 5 [No folder] d 4') "by name: $(Heads)"
+Pump 200; Snap $script:Win.Content "$D\sorted.png"
+Set-SyncSort 'new'; $script:State.Rows = $keep; Open-SyncPage; Pump 50; $all = Shown
 # 1. The search
 $ui.SyncFind.Text = 'ONLY'; Pump 50
 Ok ((Shown) -like 'Only in *, Only in *' -and $ui.SyncCount.Text -eq '2 of 3 chats') "a word, in capitals or not: $(Shown)"

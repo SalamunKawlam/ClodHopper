@@ -1581,6 +1581,7 @@ $Dot = [string][char]0x00B7
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*"/>
             <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="Auto"/>
           </Grid.ColumnDefinitions>
           <TextBox x:Name="SyncFind" Style="{StaticResource Field}" MaxLength="100" AutomationProperties.Name="Search chats">
             <TextBox.Resources><Thickness x:Key="FieldPad">38,0,34,0</Thickness></TextBox.Resources>
@@ -1597,6 +1598,9 @@ $Dot = [string][char]0x00B7
               <TextBlock x:Name="SyncWhoName" Text="All accounts" TextTrimming="CharacterEllipsis"/>
               <Path x:Name="SyncWhoArrow" Grid.Column="1" Style="{StaticResource Arrow}" Data="M0,0 L4,4 L8,0" Margin="12,2,0,0"/>
             </Grid>
+          </Button>
+          <Button x:Name="SyncSort" Grid.Column="2" Style="{StaticResource Btn}" Width="32" MinWidth="0" Padding="0" Margin="8,0,0,0" ToolTip="Sort">
+            <TextBlock Style="{StaticResource Glyph}" Text="&#xE8CB;" FontSize="14"/>
           </Button>
         </Grid>
         <Border x:Name="SyncListCard" Grid.Row="1" Style="{StaticResource Card}" Padding="0" Margin="0" VerticalAlignment="Top">
@@ -1905,7 +1909,7 @@ foreach ($n in 'RootGrid','TopBar','MenuBtn','MenuLines','BackArrow','BackMove',
                'SyncIcon','SyncTitle','SyncText','SyncWas','WasTitle','WasText','SyncProgress','SyncAllBtn','CheckBtn','SyncSplit', 'SyncMoreBtn','OpenCopyPage','UndoCard','UndoBtn',
                'DeletedCard','DeletedTitle','DeletedBtn','DeletedPage','DeletedBody','DeletedList','DeletedCardBox','DeletedEmpty','DeletedSun','DeletedA','DeletedB','DeletedC','HomeBody',
                'ClaudeDot','ClaudeState','ClaudeBtn',
-               'SyncPage','SyncBody','SyncList','SyncListCard','SyncEmpty','SyncSelectAll','SyncCount','SyncNote','SyncBar','SyncGo','SyncTools','SyncFind','SyncFindHint','SyncFindClear','SyncWho','SyncWhoName','SyncWhoArrow','SyncNone','SyncNoneText','SyncShowAll','SyncSun','SyncA','SyncB','SyncC',
+               'SyncPage','SyncBody','SyncList','SyncListCard','SyncEmpty','SyncSelectAll','SyncCount','SyncNote','SyncBar','SyncGo','SyncTools','SyncFind','SyncFindHint','SyncFindClear','SyncWho','SyncWhoName','SyncWhoArrow','SyncSort','SyncNone','SyncNoneText','SyncShowAll','SyncSun','SyncA','SyncB','SyncC',
                'CopyPage','CopyBody','FromBtn','ToBtn','FromFace','ToFace','FromArrow','ToArrow','SwapBtn','SwapTurn','CopySummary','CopyList','CopyListCard','CopyEmpty','CopyEmptyTitle','CopyEmptyText','CopySelectAll','CopyCount','CopyBar','CopyGo','CopySun','CopyBubble',
                'Busy','BusyTitle','BusyText','DialogLayer','DlgTitle','DlgText','DlgInput','DlgAvatar','DlgLetter','DlgGlyph','DlgLook','DlgColors','DlgIcons','DlgButtons','DlgPrimary','DlgSecondary') {
     $ui[$n] = $script:Win.FindName($n)
@@ -1944,6 +1948,11 @@ function Set-Paint($El, [string]$Part, [string]$Name) {
 # to sync fills in the accounts that don't have it yet.
 $ChatRowTemplate = [Windows.Markup.XamlReader]::Parse(@'
 <DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <StackPanel>
+  <DockPanel x:Name="Head" Margin="16,12,16,4" ToolTip="{Binding Row.Folder}">
+    <TextBlock Style="{DynamicResource Glyph}" Text="&#xE8B7;" FontSize="13" Foreground="{DynamicResource Dim}" Margin="0,0,8,0"/>
+    <TextBlock Text="{Binding Head}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Dim}" TextTrimming="CharacterEllipsis"/>
+  </DockPanel>
   <CheckBox x:Name="Box" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding Tip}" IsChecked="{Binding Ticked, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Padding="16,8">
     <Grid>
       <Grid.ColumnDefinitions>
@@ -1959,7 +1968,9 @@ $ChatRowTemplate = [Windows.Markup.XamlReader]::Parse(@'
       <ItemsControl x:Name="Who" Grid.Column="2" Style="{DynamicResource Presence}" ItemsSource="{Binding Who}"/>
     </Grid>
   </CheckBox>
+  </StackPanel>
   <DataTemplate.Triggers>
+    <DataTrigger Binding="{Binding Head, FallbackValue='', TargetNullValue=''}" Value=""><Setter TargetName="Head" Property="Visibility" Value="Collapsed"/></DataTrigger>
     <Trigger SourceName="Box" Property="IsChecked" Value="True"><Setter TargetName="Who" Property="Tag" Value="all"/></Trigger>
   </DataTemplate.Triggers>
 </DataTemplate>
@@ -1998,6 +2009,7 @@ $script:ConfigChanged = $null
 $script:SyncRows = @()
 $script:SyncShown = @()         # those of them the search and the account leave
 $script:SyncAccount = ''        # only the chats this account has; '' for all
+$script:SyncSort = 'new'        # one of $SyncSorts; stays until the window closes
 $script:CopyRows = @()
 $script:CopyFrom = $null
 $script:CopyTo = $null
@@ -2813,8 +2825,23 @@ function Get-Presence($Row, $Order, $Made) {
     })
 }
 
-# One line saying how a chat differs between accounts; shorter where avatars show which ones.
-function Get-ChatDetail($Row, [switch]$Short) {
+# A folder that's long loses its middle, so the project's own name can always be read.
+function Format-Folder([string]$Path) {
+    if ($Path.Length -le 64) { return $Path }
+    $sep = $(if ($Path.Contains('\')) { '\' } else { '/' })
+    $parts = $Path.TrimEnd('\', '/') -split '[\\/]'
+    if ($parts.Count -lt 3) { return $Path }      # nothing in the middle
+    $start = $parts[0] + $sep + [char]0x2026; $end = $sep + $parts[-1]
+    for ($i = $parts.Count - 2; $i -gt 0; $i--) {
+        $more = $sep + $parts[$i] + $end
+        if ($start.Length + $more.Length -gt 64) { break }
+        $end = $more
+    }
+    return $start + $end
+}
+
+# One line saying how a chat differs between accounts.
+function Get-ChatDetail($Row) {
     $behind = @(); $missing = @(); $split = @()
     foreach ($id in $Row.Status.Keys) {
         switch ($Row.Status[$id]) {
@@ -2824,12 +2851,6 @@ function Get-ChatDetail($Row, [switch]$Short) {
         }
     }
     $parts = @()
-    if ($Short) {
-        foreach ($p in @($behind, 'Out of date in'), @($missing, 'Not in')) { if ($p[0].Count) { $parts += "$($p[1]) $(if ($p[0].Count -eq 1) { $p[0][0] } else { "$($p[0].Count) accounts" })" } }
-        if ($split.Count) { $parts = @('Continued separately') + $parts }
-        if ($Row.DeletedAt.Count) { $parts += "Stays out of $(if ($Row.DeletedAt.Count -eq 1) { Get-ShortName @($Row.DeletedAt.Keys)[0] } else { "$($Row.DeletedAt.Count) accounts" })" }
-        return ($parts -join "  $Dot  ")
-    }
     if ($split.Count) { $parts += "Continued separately in $(Join-Names ($split | Sort-Object))" }
     if ($behind.Count) { $parts += "Out of date in $(Join-Names ($behind | Sort-Object))" }
     if ($missing.Count -gt 2) { $parts += "Not in $($missing.Count) accounts" }
@@ -2882,10 +2903,10 @@ function Update-SyncPage {
             # Syncing leaves a chat out of the account it was deleted in.
             if ($who) { for ($i = 0; $i -lt $who.Count; $i++) { if ($r.Status[$order[$i]] -eq 'deleted') { $who[$i] = $who[$i].PSObject.Copy(); $who[$i].Stay = $true } } }
             $tip = Get-ChatDetail $r
-            $how = $same[$k] = @{ Who = $who; Tip = $tip; Text = $(if ($who) { Get-ChatDetail $r -Short } else { $tip }) }
+            $how = $same[$k] = @{ Who = $who; Tip = $tip; Text = $(if (-not $who) { $tip } elseif ($r.Status.Values -contains 'split') { 'Continued separately' }) }      # the avatars show the rest
         }
-        $when = Format-When $r.Progress
-        [pscustomobject]@{ Key = $r.Key; Ticked = $false; Title = $r.Title; Detail = $(if ($when) { "$when  $Dot  $($how.Text)" } else { $how.Text }); Tip = $how.Tip; When = ''; Who = $how.Who; First = $false; Row = $r }
+        $detail = @((Format-When $r.Progress), $how.Text | Where-Object { $_ }) -join "  $Dot  "
+        [pscustomobject]@{ Key = $r.Key; Ticked = $false; Title = $r.Title; Detail = $detail; Tip = (@([string]$r.Folder, $how.Tip | Where-Object { $_ }) -join "`n"); Head = ''; When = ''; Who = $how.Who; First = $false; Row = $r }
     })
     $script:SyncRows = ConvertTo-ChatRows $rows
     $ui.SyncEmpty.Visibility = $(if ($rows.Count -eq 0) { 'Visible' } else { 'Collapsed' })
@@ -2893,17 +2914,39 @@ function Update-SyncPage {
     Clear-SyncFilter
 }
 
-# Shows the chats that have every word of the search in their title, and that the picked
+$SyncSorts = [ordered]@{ new = 'Newest first'; old = 'Oldest first'; name = 'Name' }
+# Puts chats from the same folder together, with its path above the first one, and sorts
+# both the folders and their chats. $Rows come newest first.
+function Group-SyncRows($Rows) {
+    $list = @($Rows)
+    if ($script:SyncSort -eq 'old') { [Array]::Reverse($list) }
+    elseif ($script:SyncSort -eq 'name') { $list = @($list | Sort-Object { $_.Title }) }
+    $groups = [ordered]@{}
+    foreach ($r in $list) {
+        $k = ([string]$r.Row.Folder).TrimEnd('\', '/').ToLowerInvariant()
+        if (-not $groups.Contains($k)) { $groups[$k] = New-Object System.Collections.Generic.List[object] }
+        $groups[$k].Add($r)
+    }
+    $keys = @($groups.Keys)
+    if ($script:SyncSort -eq 'name') { $keys = @($keys | Sort-Object { ($_ -split '[\\/]')[-1] }, { $_ }) }
+    foreach ($k in @($keys | Where-Object { $_ }) + @($keys | Where-Object { -not $_ })) {      # those without a folder come last
+        $head = $(if ($k) { Format-Folder $groups[$k][0].Row.Folder } elseif ($keys.Count -gt 1) { 'No folder' } else { '' })
+        foreach ($r in $groups[$k]) { $r.Head = $head; $head = ''; $r }
+    }
+}
+
+# Shows the chats that have every word of the search in their title or folder, and that the picked
 # account has. A tick stays while its chat isn't shown, so several can be looked up in turn.
 function Update-SyncFilter {
     $id = $script:SyncAccount
     $words = @($ui.SyncFind.Text -split '\s+' | Where-Object { $_ })
     $shown = @(foreach ($r in $script:SyncRows) {
         if ($id -and $r.Row.Status[$id] -notin 'ok', 'behind', 'split', 'stuck') { continue }
-        $has = $true
-        foreach ($w in $words) { if (([string]$r.Title).IndexOf($w, [StringComparison]::OrdinalIgnoreCase) -lt 0) { $has = $false; break } }
+        $has = $true; $in = "$($r.Title)`n$($r.Row.Folder)"
+        foreach ($w in $words) { if ($in.IndexOf($w, [StringComparison]::OrdinalIgnoreCase) -lt 0) { $has = $false; break } }
         if ($has) { $r }
     })
+    $shown = @(Group-SyncRows $shown)
     if ($ChatRow) { $shown = $shown -as $ChatRow.MakeArrayType() }
     $script:SyncShown = $shown
     $ui.SyncList.ItemsSource = $shown
@@ -2911,16 +2954,25 @@ function Update-SyncFilter {
     $name = $(if ($id) { Get-ShortName $id } else { 'All accounts' })
     $ui.SyncWhoName.Text = $name
     [System.Windows.Automation.AutomationProperties]::SetName($ui.SyncWho, "Show chats of: $name")
+    [System.Windows.Automation.AutomationProperties]::SetName($ui.SyncSort, "Sort: $($SyncSorts[$script:SyncSort])")
     $typed = [bool]$ui.SyncFind.Text
     $ui.SyncFindHint.Visibility = $(if ($typed) { 'Collapsed' } else { 'Visible' })
     $ui.SyncFindClear.Visibility = $(if ($typed) { 'Visible' } else { 'Collapsed' })
     $ui.SyncListCard.Visibility = $(if ($shown.Count) { 'Visible' } else { 'Collapsed' })
     $ui.SyncNone.Visibility = $(if ($script:SyncRows.Count -and -not $shown.Count) { 'Visible' } else { 'Collapsed' })
-    $ui.SyncNoneText.Text = $(if (-not $words) { "$name has none of the chats that can be synced." } elseif ($id) { "$name has no chat with that in its title." } else { 'No chat has that in its title.' })
+    $ui.SyncNoneText.Text = $(if (-not $words) { "$name has none of the chats that can be synced." } elseif ($id) { "$name has no chat with that in its title or folder." } else { 'No chat has that in its title or folder.' })
     Update-SyncButtons
 }
 function Clear-SyncFilter { $script:SyncAccount = ''; $ui.SyncFind.Text = ''; Update-SyncFilter }
 function Set-SyncAccount([string]$Id) { $script:SyncAccount = $Id; Update-SyncFilter }
+function Set-SyncSort([string]$By) { $script:SyncSort = $By; Update-SyncFilter }
+function New-SortMenu {
+    $menu = New-Menu
+    foreach ($k in $SyncSorts.Keys) { [void]$menu.Items.Add((New-MenuEntry $SyncSorts[$k] 'Set-SyncSort' $k -Icon $(if ($k -eq $script:SyncSort) { [string][char]0xE73E } else { ' ' }))) }
+    $menu.Width = 180
+    $menu.HorizontalOffset += $ui.SyncSort.ActualWidth + 10 - $menu.Width      # ends where the button does
+    return $menu
+}
 
 # The box above a list: ticked for all, a dash for some.
 function Update-Selected($Rows, $Box, $Count) {
@@ -3349,6 +3401,7 @@ $ui.SyncSelectAll.Add_Click({ Set-AllTicked $script:SyncShown $ui.SyncList; Upda
 $ui.SyncFind.Add_TextChanged({ Update-SyncFilter })
 $ui.SyncFindClear.Add_Click({ $ui.SyncFind.Text = ''; [void]$ui.SyncFind.Focus() })
 $ui.SyncWho.Add_Click({ Show-SideMenu $ui.SyncWho 'filter' })
+$ui.SyncSort.Add_Click({ if (-not (Test-MenuJustClosed $ui.SyncSort)) { Open-Menu (New-SortMenu) $ui.SyncSort } })
 $ui.SyncShowAll.Add_Click({ Clear-SyncFilter; [void]$ui.SyncFind.Focus() })
 $ui.SyncList.AddHandler([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent, [System.Windows.RoutedEventHandler]{ Update-SyncButtons })
 $ui.SyncGo.Add_Click({

@@ -176,6 +176,9 @@ footer span{flex:1}
 .find input:focus{outline:2px solid var(--accent);outline-offset:-1px}
 .find .icon{position:absolute;right:4px;top:4px;width:24px;height:24px;border-radius:5px}.find .icon svg{width:14px;height:14px}
 #syncWho{width:178px;padding:0 12px}#syncWho .name{flex:1;text-align:left}
+#syncSort{display:grid;place-items:center;flex:none;width:32px;min-width:0;padding:0}#syncSort svg{width:16px;height:16px}
+.folder{display:flex;align-items:center;gap:8px;padding:12px 12px 4px;color:var(--dim);font-size:12px;font-weight:600}
+.folder svg{flex:none;width:14px;height:14px}.folder span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .list{flex:0 1 auto;display:flex;flex-direction:column;min-height:112px;overflow:hidden;background:var(--card);border:1px solid var(--line);border-radius:8px}
 .rows{overflow-y:auto;padding:4px}
 .head{flex:none;border-bottom:1px solid var(--line);padding:10px 16px!important;border-radius:0!important}
@@ -288,7 +291,7 @@ dialog::backdrop{background:rgba(0,0,0,.38);animation:fade .15s}
 <div class="page sheet" id="sync">
   <div class="cover small" data-picture="sync"><button class="icon back" aria-label="Back"><svg viewBox="0 0 20 20"><path d="M9 4l-6 6 6 6M3.500 10H17"/></svg></button><h1>Sync specific chats</h1><p>Tick a chat, and every account gets it with every message.</p></div>
   <div class="rest">
-    <div class="tools" id="syncTools"><div class="find"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.500" cy="8.500" r="5.500"/><path d="M12.700 12.700L17 17"/></svg><input type="text" id="syncFind" placeholder="Search chats" aria-label="Search chats" maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="icon" id="syncClear" title="Clear" aria-label="Clear the search" hidden><svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div><button class="btn pick" id="syncWho" title="Show the chats of one account" aria-haspopup="menu"><span class="name"></span><svg viewBox="0 0 20 20" stroke-width="2.400"><path d="M4 7l6 6 6-6"/></svg></button></div>
+    <div class="tools" id="syncTools"><div class="find"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.500" cy="8.500" r="5.500"/><path d="M12.700 12.700L17 17"/></svg><input type="text" id="syncFind" placeholder="Search chats" aria-label="Search chats" maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="icon" id="syncClear" title="Clear" aria-label="Clear the search" hidden><svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div><button class="btn pick" id="syncWho" title="Show the chats of one account" aria-haspopup="menu"><span class="name"></span><svg viewBox="0 0 20 20" stroke-width="2.400"><path d="M4 7l6 6 6-6"/></svg></button><button class="btn" id="syncSort" title="Sort" aria-haspopup="menu"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6.500 4v12M3.500 13l3 3 3-3M13.500 16V4M10.500 7l3-3 3 3"/></svg></button></div>
     <div class="list" id="syncList"><label class="item head"><input type="checkbox" class="tick"><div>Select all</div><span class="sub"></span></label><div class="rows"></div></div>
     <div class="none" id="syncNot" hidden><b>No chats found</b><span></span><button class="btn">Show all chats</button></div>
     <div class="none" id="syncNone"><i><svg viewBox="0 0 20 20"><path d="M4 10.500l4 4 8-9"/></svg></i><b>Nothing to sync</b>Every account already has the same chats.</div>
@@ -338,6 +341,7 @@ const I = {
   star: '<path d="M10 2.800l2.200 4.500 5 .7-3.600 3.500.85 5L10 14.200l-4.450 2.300.85-5L2.800 8l5-.7z"/>',
   heart: '<path d="M10 16.500S3 12.500 3 7.800A3.800 3.800 0 0 1 10 5.700 3.800 3.800 0 0 1 17 7.800C17 12.500 10 16.500 10 16.500z"/>',
   down: '<path d="M10 3v10.500M5.500 9l4.500 4.500L14.500 9M4 17h12"/>', info: '<circle cx="10" cy="10" r="7.500"/><path d="M10 9.300v4.200M10 6.500v.1"/>', power: '<path d="M10 2.500v7M6 5a7 7 0 1 0 8 0"/>',
+  folder: '<path d="M2.500 5.500a1.500 1.500 0 0 1 1.500-1.500h3.500l2 2H16a1.500 1.500 0 0 1 1.500 1.500V14.500A1.500 1.500 0 0 1 16 16H4a1.500 1.500 0 0 1-1.500-1.500z"/>',
   pen: '<path d="M12.500 4.500l3 3L7 16l-3.500.500L4 13z"/>', key: '<circle cx="7" cy="13" r="3.500"/><path d="M9.500 10.500L16.500 3.500M13.500 6.500l2.500 2.500"/>',
 };
 const svg = (n) => `<svg viewBox="0 0 20 20" aria-hidden="true">${I[n]}</svg>`;
@@ -824,10 +828,18 @@ function when(ms) {
   return t.toLocaleDateString([], { day: 'numeric', month: 'short' });
 }
 const who = (r, ...k) => Object.keys(r.status).filter((id) => k.includes(r.status[id]) && st.accounts.includes(id)).map(nameOf).sort();
-// With names, or shorter where the avatars show which accounts.
-function detail(r, short) {
-  const s = who(r, 'split'), b = who(r, 'behind'), m = who(r, 'missing'), d = who(r, 'deleted'), some = (a) => short && a.length > 1 || a.length > 2 ? `${a.length} accounts` : join(a);
-  return [s.length && (short ? 'Continued separately' : `Continued separately in ${join(s)}`), b.length && `Out of date in ${short ? some(b) : join(b)}`, m.length && `Not in ${some(m)}`, d.length && (short ? `Stays out of ${some(d)}` : `Stays out of ${join(d)}, deleted there`)].filter(Boolean).join('  \u00b7  ');
+// How a chat differs between accounts.
+function detail(r) {
+  const s = who(r, 'split'), b = who(r, 'behind'), m = who(r, 'missing'), d = who(r, 'deleted');
+  return [s.length && `Continued separately in ${join(s)}`, b.length && `Out of date in ${join(b)}`, m.length && `Not in ${m.length > 2 ? m.length + ' accounts' : join(m)}`, d.length && `Stays out of ${join(d)}, deleted there`].filter(Boolean).join('  \u00b7  ');
+}
+// A folder that's long loses its middle, so the project's own name can always be read.
+function folder(path) {
+  const parts = path.replace(/\/+$/, '').split('/'), start = parts[0] + '/\u2026';
+  if (path.length <= 64 || parts.length < 3) return path;   // short, or nothing in the middle
+  let end = '/' + parts.pop();
+  while (parts.length > 1 && start.length + parts[parts.length - 1].length + 1 + end.length <= 64) end = '/' + parts.pop() + end;
+  return start + end;
 }
 // The accounts in the order they're shown everywhere, and an account's avatar.
 const order = () => Object.keys(data.counts).sort((a, b) => ((b === st.signedIn) - (a === st.signedIn)) || (!!st.names[b] - !!st.names[a]) || nameOf(a).localeCompare(nameOf(b)));
@@ -842,7 +854,8 @@ function avatars(r, keep = []) {
   }).join('')}</span>`;
 }
 // A list of chats to tick, its "Select all" and its button. Empty: a line instead of the list.
-// Returns a function that shows only some of them; a tick stays while its chat isn't shown.
+// Returns a function that shows only some of them, in the order given and with a line above
+// where above() has one; a tick stays while its chat isn't shown.
 function ticks(page, rows, verb, note) {
   let shown = rows;
   const list = $(page + 'List'), all = list.querySelector('.tick'), n0 = list.querySelector('.head .sub'), box = list.querySelector('.rows'), go = $(page + 'Go');
@@ -861,31 +874,51 @@ function ticks(page, rows, verb, note) {
     r.line = l;
   }
   all.onchange = () => { const v = shown.some((r) => !r.on); for (const r of shown) r.on = r.box.checked = v; upd(); };
-  const only = (is) => { shown = rows.filter(is); box.replaceChildren(...shown.map((r) => r.line)); box.scrollTop = 0; upd(); return shown.length; };
-  only(() => true);
+  const only = (some, above = () => '') => { shown = some; box.replaceChildren(...shown.flatMap((r) => [above(r), r.line].filter(Boolean))); box.scrollTop = 0; upd(); };
+  only(rows);
   return only;
 }
-function openSync() {
-  const rows = data.rows.filter(differs).map((r) => {
+const SORTS = { new: 'Newest first', old: 'Oldest first', name: 'Name' };
+let sorting = 'new';   // stays until the window closes
+// Puts chats from the same folder together and sorts both the folders and their chats.
+// They come newest first. Gives them back in order, and each folder's first chat with its path.
+function byFolder(list) {
+  const by = new Map(), base = (p) => p.split('/').pop();
+  if (sorting === 'old') list = [...list].reverse(); else if (sorting === 'name') list = [...list].sort((a, b) => a.title.localeCompare(b.title));
+  for (const r of list) { const k = r.folder.replace(/(.)\/+$/, '$1'); if (by.has(k)) by.get(k).push(r); else by.set(k, [r]); }
+  const keys = [...by.keys()];
+  if (sorting === 'name') keys.sort((a, b) => base(a).localeCompare(base(b)) || a.localeCompare(b));
+  keys.sort((a, b) => !a - !b);   // those without a folder come last
+  return [keys.flatMap((k) => by.get(k)), new Map(keys.map((k) => [by.get(k)[0], k || (keys.length > 1 ? 'No folder' : '')]))];
+}
+function openSync() {  const rows = data.rows.filter(differs).map((r) => {
     const end = avatars(r, ['gone', 'stuck', 'deleted']), tip = detail(r);   // a chat stays out of the account it was deleted in
-    return { key: r.key, title: r.title, status: r.status, tip, detail: [when(r.progress), end ? detail(r, true) : tip].filter(Boolean).join('  \u00b7  '), end, on: false };
+    const how = !end ? tip : has(r, 'split') ? 'Continued separately' : '';   // the avatars show the rest
+    return { key: r.key, title: r.title, status: r.status, folder: r.folder, find: `${r.title}\n${r.folder}`.toLowerCase(), tip: [r.folder, tip].filter(Boolean).join('\n'), detail: [when(r.progress), how].filter(Boolean).join('  \u00b7  '), end, on: false };
   });
   const only = ticks('sync', rows, 'Sync', (n, hidden) => hidden ? `Includes ${chats(hidden)} not shown right now. You can undo it.` : n ? 'Nothing is deleted, and you can undo it.' : 'Tick the chats to sync.');
-  // Shows the chats that have every word of the search in their title, and that the picked account has.
+  // Shows the chats that have every word of the search in their title or folder, and that the picked account has.
   let acc = '';
-  const find = $('syncFind'), pick = $('syncWho');
+  const find = $('syncFind'), pick = $('syncWho'), sort = $('syncSort');
   const sift = () => {
     const words = find.value.toLowerCase().split(/\s+/).filter(Boolean), name = acc ? nameOf(acc) : 'All accounts';
-    const n = only((r) => (!acc || ['ok', 'behind', 'split', 'stuck'].includes(r.status[acc])) && words.every((w) => r.title.toLowerCase().includes(w)));
+    const [some, heads] = byFolder(rows.filter((r) => (!acc || ['ok', 'behind', 'split', 'stuck'].includes(r.status[acc])) && words.every((w) => r.find.includes(w)))), n = some.length;
+    only(some, (r) => {
+      const path = heads.get(r); if (!path) return '';
+      const d = document.createElement('div'); d.className = 'folder'; d.innerHTML = `${svg('folder')}<span title="${esc(path)}">${esc(folder(path))}</span>`;
+      return d;
+    });
+    sort.setAttribute('aria-label', `Sort: ${SORTS[sorting]}`);
     pick.firstElementChild.textContent = name; pick.setAttribute('aria-label', `Show chats of: ${name}`);
     $('syncClear').hidden = !find.value;
     $('syncTools').hidden = !rows.length; $('syncList').hidden = !n; $('syncNot').hidden = !rows.length || n > 0;
-    $('syncNot').children[1].textContent = !words.length ? `${name} has none of the chats that can be synced.` : acc ? `${name} has no chat with that in its title.` : 'No chat has that in its title.';
+    $('syncNot').children[1].textContent = !words.length ? `${name} has none of the chats that can be synced.` : acc ? `${name} has no chat with that in its title or folder.` : 'No chat has that in its title or folder.';
   };
   find.value = ''; find.oninput = sift; sift();
   $('syncClear').onclick = () => { find.value = ''; sift(); find.focus(); };
   $('syncNot').lastChild.onclick = () => { acc = ''; find.value = ''; sift(); find.focus(); };
   pick.onclick = () => menu(pick, ['', ...order()].map((id) => ({ text: id ? nameOf(id) : 'All accounts', face: id ? ['s ' + faceOf(id)[0], faceOf(id)[1]] : ['s gray', svg('people')], on: id === acc, go: () => { acc = id; sift(); } })));
+  sort.onclick = () => menu(sort, Object.keys(SORTS).map((k) => ({ text: SORTS[k], icon: k === sorting ? 'check' : '', go: () => { sorting = k; sift(); } })));
   $('syncGo').onclick = () => { const k = rows.filter((r) => r.on).map((r) => r.key); sync({ Keys: k }, { title: `Sync ${chats(k.length)}`, yes: 'Sync' }); };
   show('sync');
 }

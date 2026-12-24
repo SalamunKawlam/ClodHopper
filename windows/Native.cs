@@ -39,6 +39,7 @@ public sealed class ChatRow : INotifyPropertyChanged {
     public string Title { get; set; }
     public string Detail { get; set; }
     public string Tip { get; set; }
+    public string Head { get; set; }      // a line above it: the folder it and the next ones are from
     public string When { get; set; }
     public object Who { get; set; }
     public object Row { get; set; }
