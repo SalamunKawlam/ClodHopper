@@ -53,6 +53,26 @@ END
   rm -rf "$support/ClaudeAccountSwitcher"
 }
 
+# Which link opens System Settings right at "Open Anyway"? The website uses one. Only a look: it never fails.
+settings() {
+  trap - ERR; set +e
+  found=""
+  for link in PrivacySecurity.extension 'PrivacySecurity.extension?Security' 'PrivacySecurity.extension?General' 'PrivacySecurity.extension?Advanced'; do
+    killall "System Settings" 2>/dev/null; sleep 2
+    open "x-apple.systempreferences:com.apple.settings.$link"
+    sleep 8
+    name="settings-$(printf '%s' "$link" | tr -c 'A-Za-z\n' '-')"
+    picture "$name"
+    text=$(swift "$work/read.swift" "$pictures/$name.png" 2>/dev/null)
+    case "$text" in *[Aa]nyway*) sees="shows Open Anyway" ;; *) sees="doesn't show Open Anyway" ;; esac
+    found="$found[$link $sees: $(printf '%s' "$text" | cut -c 1-420)] "
+  done
+  # osascript can wait for a permission nobody gives, so it gets 20 seconds
+  osascript -e 'tell application "System Settings" to get name of anchors of pane id "com.apple.settings.PrivacySecurity.extension"' > "$work/anchors.txt" 2>&1 &
+  asked=$!; for _ in $(seq 1 20); do kill -0 $asked 2>/dev/null || break; sleep 1; done; kill $asked 2>/dev/null
+  killall "System Settings" 2>/dev/null
+  say "links to Privacy & Security: $found Places it knows: $(cat "$work/anchors.txt")"
+}
 # 2. A made-up Claude: two accounts, one chat that only the first one has
 accounts() {
   talk=22222222-0000-0000-0000-000000000002
@@ -184,7 +204,7 @@ pictures="$PWD/pictures"; mkdir -p "$pictures"
 work=$(mktemp -d)
 export here signed unsigned pictures work
 failed=0
-for each in downloaded accounts installing window files updating; do
+for each in downloaded settings accounts installing window files updating; do
   echo "== $each"
   bash "$here/Test-Mac.sh" part "$each" || failed=1
 done

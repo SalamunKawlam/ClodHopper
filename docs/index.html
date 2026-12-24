@@ -160,6 +160,7 @@ code{font:.88em/1.5 "Cascadia Mono",ui-monospace,Menlo,Consolas,monospace;overfl
 .let h4{margin:0;font-size:1.12rem;font-weight:650;letter-spacing:-.01em;color:var(--text)}
 .let p{margin-top:6px;font-size:1rem;line-height:1.5;text-wrap:pretty}
 .let .small{margin-top:14px;font-size:.95rem}
+#mac{scroll-margin-top:40vh}
 .lift{filter:drop-shadow(0 8px 18px rgba(0,0,0,.13))}
 .key{font-weight:650;fill:#1d1d1f;text-anchor:middle}
 .tap{fill:none;stroke-width:2.5;opacity:0}
@@ -417,15 +418,15 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
           <h3><svg class="os" aria-hidden="true"><use href="#apple"/></svg>Mac</h3>
           <ol class="do">
             <li>Open ClodHopper, then click Done</li>
-            <li><span>Go to <a href="x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension">Privacy &amp; Security</a> and scroll down</span></li>
+            <li><span>Go to <a href="x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security">Privacy &amp; Security</a> and scroll down</span></li>
             <li>Click Open Anyway</li>
           </ol>
         </div>
-        <div class="alt">
-          <h4>Rather use Terminal?</h4>
+        <div class="alt" id="mac">
+          <h4>Or skip all of that with one line</h4>
           <p>Press Command and Space, type Terminal and open it. Then paste this and press Return.</p>
           <div class="cmd"><code>curl -fsSL <wbr>https://clodhopper.pages.dev/<wbr><span class="nb">install.sh | sh</span></code><button type="button" aria-label="Copy"><svg class="ico" aria-hidden="true"><use href="#copy"/></svg><span role="status"></span></button></div>
-          <p class="small">It puts ClodHopper in Applications and opens it.</p>
+          <p class="small">It puts ClodHopper in Applications and opens it. macOS doesn't block it this way.</p>
         </div>
       </div>
     </div>
@@ -474,7 +475,8 @@ if (phone) {
   files[0].classList.remove('mine'); files[1].classList.add('mine'); files[0].before(files[1]); sign('#apple');
   const lets = document.querySelectorAll('.let'); lets[0].before(lets[1]);
   $('best').href = files[1].href; $('best').lastChild.textContent = 'Download for Mac';
-  $('bestNote').innerHTML = 'Early test version, macOS 12 or newer. Also on <a href="#download">Windows</a>.';
+  $('bestNote').innerHTML = 'Early test version, macOS 12 or newer.<br>So macOS doesn\'t block it, <a href="#mac">install it with one line</a>.';
+  const more = document.querySelector('.more'); more.href = '#mac'; more.textContent = 'Install with one line, so macOS doesn\'t block it';
 }
 
 // Scenes: the same moves as the app's cover, on a loop, resting while out of view.
