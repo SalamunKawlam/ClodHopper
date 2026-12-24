@@ -14,7 +14,8 @@ function Get-Spot([double]$x, [double]$y) {
 }
 Ok ((Get-Spot 69 24) -eq 9) 'Windows knows the Maximize button (snap layouts)'
 Ok ((Get-Spot 23 24) -eq 1 -and (Get-Spot 115 24) -eq 1) 'Close and Minimize are clickable'
-Ok ((Get-Spot 300 24) -eq 2) 'the rest of the bar drags the window'
+Ok ((Get-Spot ($script:Win.ActualWidth - 44) 24) -eq 1) 'and so is the menu'
+Ok ((Get-Spot 300 24) -eq 2 -and (Get-Spot ($script:Win.ActualWidth - 100) 24) -eq 2) 'the rest of the bar drags the window'
 Ok ((Get-Spot 300 200) -eq 1) 'the page below does not'
 Ok (-not $script:Said) 'no error left of and above the main screen'
 [void][T.Win]::SendMessage($h, 0xA0, [IntPtr]9, [IntPtr]::Zero); Ok ($ui.BarMax.Tag -eq '1') 'Maximize lights up when pointed at'

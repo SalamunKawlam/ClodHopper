@@ -35,8 +35,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("ClodHopper")]
 [assembly: AssemblyProduct("ClodHopper")]
 [assembly: AssemblyDescription("Switch Claude Desktop between accounts and keep Code-tab chats in sync")]
-[assembly: AssemblyVersion("1.5.2.0")]
-[assembly: AssemblyFileVersion("1.5.2.0")]
+[assembly: AssemblyVersion("@version.0")]
+[assembly: AssemblyFileVersion("@version.0")]
 
 static class Program {
     static readonly string[] Files = { "Claude-Accounts.ps1", "ClaudeAccountsCore.ps1", "ClaudeAccountsCore.dll", "ClaudeAccountsWorker.ps1", "ClaudeAccounts.ico", @"fonts\HankenGrotesk-Regular.ttf", @"fonts\HankenGrotesk-SemiBold.ttf", @"fonts\OFL.txt" };
@@ -141,7 +141,7 @@ function Get-SplashData {
         $m = Find-Text "\b$c\s*=\s*'(#\w{6})', '(#\w{6})'"; "color|$c|$($m[1].Value)|$($m[2].Value)"
     }
     $shapes = [ordered]@{
-        logo   = 'x:Name="TopBar"[\s\S]*?Data="([^"]+)"'
+        logo   = 'x:Name="LogoMark"[^>]*Data="([^"]+)"'
         sun    = 'Data="([^"]+)">\s*<Path\.RenderTransform>\s*<TransformGroup><RotateTransform x:Name="SunTurn"'
         hill   = '<Path Fill="\{DynamicResource Hill\}" Stretch="Fill"[^>]*Data="([^"]+)"'
         front  = '<Path Fill="\{DynamicResource Bg\}" Stretch="Fill"[^>]*Data="([^"]+)"'
@@ -163,7 +163,9 @@ $work = Join-Path $env:TEMP ('ClaudeAccountsBuild-' + [guid]::NewGuid().ToString
 New-Item -ItemType Directory -Path $work | Out-Null
 try {
     $cs = Join-Path $work 'Program.cs'
-    [System.IO.File]::WriteAllText($cs, $source)
+    $v = [regex]::Match([System.IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Claude-Accounts.ps1')), "script:Version = '(\d+\.\d+\.\d+)'").Groups[1].Value
+    if (-not $v) { throw 'The version in Claude-Accounts.ps1 was not found.' }
+    [System.IO.File]::WriteAllText($cs, $source.Replace('@version', $v))
     [System.IO.File]::WriteAllLines((Join-Path $work 'splash.txt'), [string[]]@(Get-SplashData))
     # The core's own C#, compiled here: on some PCs it can't be (see ClaudeAccountsCore.ps1).
     $m = [regex]::Match([System.IO.File]::ReadAllText((Join-Path $PSScriptRoot 'ClaudeAccountsCore.ps1')), "(?s)ScannerSource = @'\r?\n(.*?)\n'@")

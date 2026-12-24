@@ -20,12 +20,13 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 )
 
-const version = "1.5.2"
+const version = "1.6.0"
 
 //go:embed ui.html
 var page []byte
@@ -84,6 +85,7 @@ type server struct {
 	here     string    // last known signed-in account
 	view     string    // the page is in "front", "behind" another window, or "hidden"
 	turned   chan bool // told when view changes
+	leave    chan bool // told when Quit is chosen in the page's menu
 }
 
 func (s *server) send(e event) {
@@ -109,6 +111,7 @@ func (s *server) signedIn() string {
 }
 
 type stateReply struct {
+	Version  string            `json:"version"`
 	Found    bool              `json:"found"`
 	Running  bool              `json:"running"`
 	SignedIn string            `json:"signedIn"`
@@ -121,7 +124,7 @@ type stateReply struct {
 }
 
 func (s *server) state() stateReply {
-	r := stateReply{Found: s.c.Root != "", Accounts: []string{}}
+	r := stateReply{Version: version, Found: s.c.Root != "", Accounts: []string{}}
 	if !r.Found {
 		return r
 	}
@@ -328,8 +331,54 @@ func (s *server) do(op string, q request) (any, error) {
 		return nil, nil
 	case "report":
 		return nil, copyText(s.report())
+	case "update":
+		return newer(latest, version)
+	case "site":
+		return nil, openBrowser("https://clodhopper.pages.dev/")
+	case "exit":
+		select {
+		case s.leave <- true:
+		default:
+		}
+		return nil, nil
 	}
 	return nil, errors.New("unknown request")
+}
+
+// These are about the app, not the chats: they work without Claude, and don't wait for a check.
+var ownOps = map[string]bool{"report": true, "update": true, "site": true, "exit": true}
+
+// Leads to the newest version's page, whose address ends in its number.
+const latest = "https://github.com/SalamunKawlam/ClodHopper/releases/latest"
+
+type updateReply struct{ Now, New string } // New "": nothing newer
+
+// Only when asked: the app never goes online by itself.
+func newer(link, now string) (any, error) {
+	c := http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	q, err := http.NewRequest(http.MethodHead, link, nil)
+	if err != nil {
+		return nil, err
+	}
+	q.Header.Set("User-Agent", "ClodHopper")
+	r, err := c.Do(q)
+	if err != nil {
+		return nil, err
+	}
+	r.Body.Close()
+	parts := func(v string) (n [3]int, ok bool) {
+		k, _ := fmt.Sscanf(v, "%d.%d.%d", &n[0], &n[1], &n[2])
+		return n, k == 3
+	}
+	_, tag, _ := strings.Cut(r.Header.Get("Location"), "/releases/tag/v")
+	there, ok := parts(tag)
+	if !ok {
+		return nil, fmt.Errorf("GitHub didn't say which version is the newest (%s)", r.Status)
+	}
+	if here, _ := parts(now); slices.Compare(there[:], here[:]) > 0 {
+		return updateReply{now, tag}, nil
+	}
+	return updateReply{Now: now}, nil
 }
 
 // What a tester can send back when something goes wrong: where things are and
@@ -438,17 +487,19 @@ func (s *server) handler(token, host string) http.Handler {
 			return
 		}
 		op := r.PathValue("op")
-		if s.c.Root == "" && op != "report" {
+		if s.c.Root == "" && !ownOps[op] {
 			reply(w, nil, errors.New("Claude hasn't been opened on this Mac yet."))
 			return
 		}
 		s.mu.Lock()
 		s.busy++
 		s.mu.Unlock()
-		s.work.Lock()
+		if !ownOps[op] || op == "report" {
+			s.work.Lock()
+			defer s.work.Unlock()
+		}
 		start := time.Now()
 		v, err := s.do(op, q)
-		s.work.Unlock()
 		s.mu.Lock()
 		s.busy--
 		s.mu.Unlock()
@@ -570,7 +621,7 @@ func (s *server) serveWindow(store, url string) {
 	if win == nil {
 		useBrowser()
 	}
-	windowClosed := false
+	windowClosed, leaving := false, false
 	for {
 		// Once the window is up, only its closing matters.
 		wait := 500 * time.Millisecond
@@ -580,9 +631,17 @@ func (s *server) serveWindow(store, url string) {
 				wait = 2 * time.Second
 			}
 		}
+		if leaving {
+			wait = 100 * time.Millisecond
+		}
 		select {
 		case <-closed:
 			windowClosed = true
+		case <-s.leave:
+			leaving = true
+			if !browser {
+				win.Process.Kill()
+			}
 		case <-time.After(wait):
 		}
 		s.mu.Lock()
@@ -593,6 +652,8 @@ func (s *server) serveWindow(store, url string) {
 			logf("the window didn't load; using the browser")
 			useBrowser()
 		case busy > 0:
+		case browser && leaving:
+			return
 		case !browser && windowClosed:
 			return
 		case browser && !seen && time.Since(started) > time.Minute:
@@ -655,7 +716,7 @@ func main() {
 	if t := os.Getenv("CA_TOKEN"); t != "" && runtime.GOOS != "darwin" {
 		token = t
 	}
-	s := &server{c: c, clients: map[chan event]bool{}, turned: make(chan bool, 1)}
+	s := &server{c: c, clients: map[chan event]bool{}, turned: make(chan bool, 1), leave: make(chan bool, 1)}
 	host := ln.Addr().String()
 	go http.Serve(ln, s.handler(token, host))
 	go s.watch()
@@ -665,7 +726,7 @@ func main() {
 
 // For tests: do one thing and print the result as JSON.
 func command(c *Core, args []string) int {
-	s := &server{c: c, clients: map[chan event]bool{}, turned: make(chan bool, 1)}
+	s := &server{c: c, clients: map[chan event]bool{}, turned: make(chan bool, 1), leave: make(chan bool, 1)}
 	var q request
 	if len(args) > 1 {
 		if err := json.Unmarshal([]byte(args[1]), &q); err != nil {

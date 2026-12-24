@@ -15,6 +15,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$script:Version = '1.6.0'      # Build-Exe.ps1 reads it here
 
 # Started from PowerShell 7, this would use that one's modules, which Windows PowerShell can't load.
 if ($env:PSModulePath -notlike "$PSHOME\Modules;*") { $env:PSModulePath = "$PSHOME\Modules;$env:PSModulePath" }
@@ -968,13 +969,12 @@ $Dot = [string][char]0x00B7
       <RowDefinition Height="*"/>
     </Grid.RowDefinitions>
 
-    <!-- ============ Top bar: logo and name, and the window's buttons ============ -->
+    <!-- ============ Top bar: the menu, and the window's buttons ============ -->
     <Border x:Name="TopBar">
-      <StackPanel Orientation="Horizontal" Margin="36,0,0,0" VerticalAlignment="Center">
-        <!-- The burst from the app's icon (assets\Icon.ps1) as a shape, so it's sharp at any scale -->
-        <Path Width="27" Height="27" Stretch="Uniform" SnapsToDevicePixels="False" Fill="#D9623B" Data="F1M12.97,14.2L12.76,13.32 12.65,12.34 12.67,11.33 12.84,10.3 13.17,9.29 13.66,8.31 14.31,7.39 15.11,6.54 16.07,5.79 17.16,5.16 18.37,4.66 19.59,4.34A1.54,1.54 0 0 1 20.26,7.35L19.22,7.54 18.35,7.82 17.58,8.19 16.9,8.64 16.32,9.15 15.83,9.72 15.45,10.33 15.17,10.98 14.99,11.64 14.91,12.33 14.92,13.03 15.03,13.8ZM13.13,13.41L13.6,12.64 14.22,11.87 14.95,11.17 15.79,10.57 16.74,10.08 17.78,9.74 18.9,9.54 20.06,9.51 21.27,9.65 22.49,9.98 23.69,10.49 24.78,11.12A1.54,1.54 0 0 1 23.13,13.72L22.26,13.12 21.45,12.7 20.64,12.42 19.84,12.26 19.07,12.21 18.32,12.27 17.62,12.43 16.97,12.69 16.37,13.04 15.82,13.46 15.34,13.96 14.87,14.59ZM13.8,12.97L14.68,12.76 15.66,12.65 16.67,12.67 17.7,12.84 18.71,13.17 19.69,13.66 20.61,14.31 21.46,15.11 22.21,16.07 22.84,17.16 23.34,18.37 23.66,19.59A1.54,1.54 0 0 1 20.65,20.26L20.46,19.22 20.18,18.35 19.81,17.58 19.36,16.9 18.85,16.32 18.28,15.83 17.67,15.45 17.02,15.17 16.36,14.99 15.67,14.91 14.97,14.92 14.2,15.03ZM14.59,13.13L15.36,13.6 16.13,14.22 16.83,14.95 17.43,15.79 17.92,16.74 18.26,17.78 18.46,18.9 18.49,20.06 18.35,21.27 18.02,22.49 17.51,23.69 16.88,24.78A1.54,1.54 0 0 1 14.28,23.13L14.88,22.26 15.3,21.45 15.58,20.64 15.74,19.84 15.79,19.07 15.73,18.32 15.57,17.62 15.31,16.97 14.96,16.37 14.54,15.82 14.04,15.34 13.41,14.87ZM15.03,13.8L15.24,14.68 15.35,15.66 15.33,16.67 15.16,17.7 14.83,18.71 14.34,19.69 13.69,20.61 12.89,21.46 11.93,22.21 10.84,22.84 9.63,23.34 8.41,23.66A1.54,1.54 0 0 1 7.74,20.65L8.78,20.46 9.65,20.18 10.42,19.81 11.1,19.36 11.68,18.85 12.17,18.28 12.55,17.67 12.83,17.02 13.01,16.36 13.09,15.67 13.08,14.97 12.97,14.2ZM14.87,14.59L14.4,15.36 13.78,16.13 13.05,16.83 12.21,17.43 11.26,17.92 10.22,18.26 9.1,18.46 7.94,18.49 6.73,18.35 5.51,18.02 4.31,17.51 3.22,16.88A1.54,1.54 0 0 1 4.87,14.28L5.74,14.88 6.55,15.3 7.36,15.58 8.16,15.74 8.93,15.79 9.68,15.73 10.38,15.57 11.03,15.31 11.63,14.96 12.18,14.54 12.66,14.04 13.13,13.41ZM14.2,15.03L13.32,15.24 12.34,15.35 11.33,15.33 10.3,15.16 9.29,14.83 8.31,14.34 7.39,13.69 6.54,12.89 5.79,11.93 5.16,10.84 4.66,9.63 4.34,8.41A1.54,1.54 0 0 1 7.35,7.74L7.54,8.78 7.82,9.65 8.19,10.42 8.64,11.1 9.15,11.68 9.72,12.17 10.33,12.55 10.98,12.83 11.64,13.01 12.33,13.09 13.03,13.08 13.8,12.97ZM13.41,14.87L12.64,14.4 11.87,13.78 11.17,13.05 10.57,12.21 10.08,11.26 9.74,10.22 9.54,9.1 9.51,7.94 9.65,6.73 9.98,5.51 10.49,4.31 11.12,3.22A1.54,1.54 0 0 1 13.72,4.87L13.12,5.74 12.7,6.55 12.42,7.36 12.26,8.16 12.21,8.93 12.27,9.68 12.43,10.38 12.69,11.03 13.04,11.63 13.46,12.18 13.96,12.66 14.59,13.13Z"/>
-        <TextBlock Text="ClodHopper" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource Logo}" Margin="8,0,0,1" VerticalAlignment="Center"/>
-      </StackPanel>
+      <!-- Its icon is in line with the logo and the cards below -->
+      <Button x:Name="MenuBtn" Style="{StaticResource IconBtn}" Margin="28,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="Menu">
+        <TextBlock Style="{StaticResource Glyph}" Text="&#xE700;"/>
+      </Button>
     </Border>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Panel.ZIndex="1">
       <Button x:Name="BarMin" Style="{StaticResource BarBtn}" Content="&#xE921;" AutomationProperties.Name="Minimize"/>
@@ -1151,7 +1151,12 @@ $Dot = [string][char]0x00B7
                     <Border Canvas.Left="-11" Canvas.Top="1" Width="14" Height="3.6" CornerRadius="1.8" Background="#F2B08F"/>
                   </Canvas>
             </Canvas>
-            <TextBlock Margin="36,20,0,0" HorizontalAlignment="Left" FontSize="25" FontWeight="SemiBold" LineHeight="30" LineStackingStrategy="BlockLineHeight">Switch accounts,<LineBreak/>keep coding sessions</TextBlock>
+            <StackPanel Orientation="Horizontal" Margin="36,4,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
+              <!-- The burst from the app's icon (assets\Icon.ps1) as a shape, so it's sharp at any scale -->
+              <Path x:Name="LogoMark" Width="28" Height="28" Stretch="Uniform" Fill="#D9623B" Data="F1M12.97,14.2L12.76,13.32 12.65,12.34 12.67,11.33 12.84,10.3 13.17,9.29 13.66,8.31 14.31,7.39 15.11,6.54 16.07,5.79 17.16,5.16 18.37,4.66 19.59,4.34A1.54,1.54 0 0 1 20.26,7.35L19.22,7.54 18.35,7.82 17.58,8.19 16.9,8.64 16.32,9.15 15.83,9.72 15.45,10.33 15.17,10.98 14.99,11.64 14.91,12.33 14.92,13.03 15.03,13.8ZM13.13,13.41L13.6,12.64 14.22,11.87 14.95,11.17 15.79,10.57 16.74,10.08 17.78,9.74 18.9,9.54 20.06,9.51 21.27,9.65 22.49,9.98 23.69,10.49 24.78,11.12A1.54,1.54 0 0 1 23.13,13.72L22.26,13.12 21.45,12.7 20.64,12.42 19.84,12.26 19.07,12.21 18.32,12.27 17.62,12.43 16.97,12.69 16.37,13.04 15.82,13.46 15.34,13.96 14.87,14.59ZM13.8,12.97L14.68,12.76 15.66,12.65 16.67,12.67 17.7,12.84 18.71,13.17 19.69,13.66 20.61,14.31 21.46,15.11 22.21,16.07 22.84,17.16 23.34,18.37 23.66,19.59A1.54,1.54 0 0 1 20.65,20.26L20.46,19.22 20.18,18.35 19.81,17.58 19.36,16.9 18.85,16.32 18.28,15.83 17.67,15.45 17.02,15.17 16.36,14.99 15.67,14.91 14.97,14.92 14.2,15.03ZM14.59,13.13L15.36,13.6 16.13,14.22 16.83,14.95 17.43,15.79 17.92,16.74 18.26,17.78 18.46,18.9 18.49,20.06 18.35,21.27 18.02,22.49 17.51,23.69 16.88,24.78A1.54,1.54 0 0 1 14.28,23.13L14.88,22.26 15.3,21.45 15.58,20.64 15.74,19.84 15.79,19.07 15.73,18.32 15.57,17.62 15.31,16.97 14.96,16.37 14.54,15.82 14.04,15.34 13.41,14.87ZM15.03,13.8L15.24,14.68 15.35,15.66 15.33,16.67 15.16,17.7 14.83,18.71 14.34,19.69 13.69,20.61 12.89,21.46 11.93,22.21 10.84,22.84 9.63,23.34 8.41,23.66A1.54,1.54 0 0 1 7.74,20.65L8.78,20.46 9.65,20.18 10.42,19.81 11.1,19.36 11.68,18.85 12.17,18.28 12.55,17.67 12.83,17.02 13.01,16.36 13.09,15.67 13.08,14.97 12.97,14.2ZM14.87,14.59L14.4,15.36 13.78,16.13 13.05,16.83 12.21,17.43 11.26,17.92 10.22,18.26 9.1,18.46 7.94,18.49 6.73,18.35 5.51,18.02 4.31,17.51 3.22,16.88A1.54,1.54 0 0 1 4.87,14.28L5.74,14.88 6.55,15.3 7.36,15.58 8.16,15.74 8.93,15.79 9.68,15.73 10.38,15.57 11.03,15.31 11.63,14.96 12.18,14.54 12.66,14.04 13.13,13.41ZM14.2,15.03L13.32,15.24 12.34,15.35 11.33,15.33 10.3,15.16 9.29,14.83 8.31,14.34 7.39,13.69 6.54,12.89 5.79,11.93 5.16,10.84 4.66,9.63 4.34,8.41A1.54,1.54 0 0 1 7.35,7.74L7.54,8.78 7.82,9.65 8.19,10.42 8.64,11.1 9.15,11.68 9.72,12.17 10.33,12.55 10.98,12.83 11.64,13.01 12.33,13.09 13.03,13.08 13.8,12.97ZM13.41,14.87L12.64,14.4 11.87,13.78 11.17,13.05 10.57,12.21 10.08,11.26 9.74,10.22 9.54,9.1 9.51,7.94 9.65,6.73 9.98,5.51 10.49,4.31 11.12,3.22A1.54,1.54 0 0 1 13.72,4.87L13.12,5.74 12.7,6.55 12.42,7.36 12.26,8.16 12.21,8.93 12.27,9.68 12.43,10.38 12.69,11.03 13.04,11.63 13.46,12.18 13.96,12.66 14.59,13.13Z"/>
+              <TextBlock Text="ClodHopper" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource Logo}" Margin="8,0,0,1" VerticalAlignment="Center"/>
+            </StackPanel>
+            <TextBlock Margin="36,44,0,0" HorizontalAlignment="Left" FontSize="25" FontWeight="SemiBold" LineHeight="30" LineStackingStrategy="BlockLineHeight">Switch accounts,<LineBreak/>keep coding sessions</TextBlock>
           </Grid>
         <StackPanel Margin="36,0,36,16">
 
@@ -1603,7 +1608,7 @@ if (Test-Path -LiteralPath $iconPath) {
     try { $script:Win.Icon = [System.Windows.Media.Imaging.BitmapFrame]::Create([Uri]$iconPath) } catch { }
 }
 $ui = @{}
-foreach ($n in 'RootGrid','TopBar','BarMin','BarMax','BarClose','HomePage','HomeScroll','Cover','SunTurn','SunMove','LeftMove','RightMove','BubbleA','ModeArrow','SyncArrow','ModeText','ModeBtn','ModeName','ThemeArrow','ThemeText','ThemeBtn','ThemeName','BusyCard','DialogCard','DlgSwitch','DlgSwitchText','DlgNote','InfoBar','InfoIcon','InfoText','InfoClose','AccountList','AddBtn',
+foreach ($n in 'RootGrid','TopBar','MenuBtn','BarMin','BarMax','BarClose','HomePage','HomeScroll','Cover','SunTurn','SunMove','LeftMove','RightMove','BubbleA','ModeArrow','SyncArrow','ModeText','ModeBtn','ModeName','ThemeArrow','ThemeText','ThemeBtn','ThemeName','BusyCard','DialogCard','DlgSwitch','DlgSwitchText','DlgNote','InfoBar','InfoIcon','InfoText','InfoClose','AccountList','AddBtn',
                'SyncIcon','SyncTitle','SyncText','SyncWas','WasTitle','WasText','SyncProgress','SyncAllBtn','CheckBtn','SyncSplit', 'SyncMoreBtn','OpenCopyPage','UndoCard','UndoBtn',
                'DeletedCard','DeletedTitle','DeletedBtn','DeletedPage','DeletedBack','DeletedList','DeletedEmpty','DeletedDone',
                'ClaudeDot','ClaudeState','ClaudeBtn',
@@ -1629,6 +1634,7 @@ $Palette = [ordered]@{
     Danger  = '#C42B1C', '#FF8F85';   DangerFill = '#C42B1C', '#C42B1C'; Amber      = '#C27C0E', '#E8A33D'
     Sky     = '#FFEDE2', '#33241D';   Hill    = '#FFD5BF', '#4D3428';   SkyText     = '#5C463C', '#D9C0B3'
     Paper   = '#FFFFFF', '#F6E6DC';   Ink     = '#FFD5BF', '#E9B79C';   Logo        = '#23110B', '#FFEFE6'
+    BarLit  = '#14000000', '#1FFFFFFF'
     # Avatars
     OrangeBg = '#FFE1D2', '#573222';  OrangeInk = '#A8401C', '#FFB797'; BlueBg   = '#DAE8FB', '#223B5A'; BlueInk   = '#1F5A9E', '#A3CBF7'
     GreenBg  = '#D9EFDD', '#24442E';  GreenInk  = '#22683A', '#98D9A9'; PurpleBg = '#E8E1FA', '#3D3260'; PurpleInk = '#6244AE', '#CBBCFA'
@@ -2175,7 +2181,7 @@ function Update-Job {
         if ($lines.Count -gt $job.Seen) {
             $msg = $lines[$lines.Count - 1]
             $job.Seen = $lines.Count
-            $ui.BusyText.Text = $msg
+            if (-not $script:Asking) { $ui.BusyText.Text = $msg }
             if (-not $script:State) { $ui.SyncText.Text = $msg }   # first check: progress on the chats card
         }
     }
@@ -2959,6 +2965,60 @@ $ui.ModeBtn.Add_Click({
     Open-Menu $menu $ui.ModeBtn
 })
 
+# --- The menu in the top bar ---
+$Site = 'https://clodhopper.pages.dev/'
+$Latest = 'https://github.com/SalamunKawlam/ClodHopper/releases/latest'
+function Open-Site {
+    try { Start-Process $Site } catch { Show-Error "Couldn't open the website" "Go to $Site in your browser." }
+}
+function Show-About {
+    $ans = Show-Dialog -Title "ClodHopper $($script:Version)" -Primary 'Open website' -Secondary 'Close' `
+        -Text "Switches Claude Desktop between your accounts and keeps your coding sessions in all of them.`n`nUnofficial, not made by Anthropic."
+    if ($ans.Ok) { Open-Site }
+}
+# The newest version on GitHub, or $null. It's read from where the "latest" link
+# leads. The app never goes online by itself, only when you ask for this.
+function Get-NewestVersion {
+    $ps = [powershell]::Create()        # on its own thread, so the window doesn't freeze
+    [void]$ps.AddScript({
+        param($Link)
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        $q = [Net.WebRequest]::Create($Link)
+        $q.Method = 'HEAD'; $q.AllowAutoRedirect = $false; $q.UserAgent = 'ClodHopper'; $q.Timeout = 10000
+        $r = $q.GetResponse(); $r.Headers['Location']; $r.Close()
+    }.ToString()).AddArgument($Latest)
+    $script:Asking = @{ Run = $ps.BeginInvoke(); Until = (Get-Date).AddSeconds(12); Frame = New-Object System.Windows.Threading.DispatcherFrame }
+    $tm = New-Object System.Windows.Threading.DispatcherTimer
+    $tm.Interval = [TimeSpan]::FromMilliseconds(100)
+    $tm.Add_Tick({ if ($script:Asking.Run.IsCompleted -or (Get-Date) -gt $script:Asking.Until) { $script:Asking.Frame.Continue = $false } })
+    $tm.Start(); [System.Windows.Threading.Dispatcher]::PushFrame($script:Asking.Frame); $tm.Stop()
+    $run = $script:Asking.Run; $script:Asking = $null
+    if (-not $run.IsCompleted) { [void]$ps.BeginStop($null, $null); return $null }
+    try { $to = [string]@($ps.EndInvoke($run))[0] } catch { return $null } finally { $ps.Dispose() }
+    if ($to -match '/releases/tag/v(\d+\.\d+\.\d+)$') { return [version]$Matches[1] }
+}
+function Invoke-UpdateCheck {
+    Set-Busy 'Checking for updates' 'Asking GitHub for the newest version...'
+    try { $new = Get-NewestVersion } finally { Clear-Busy }
+    if (-not $new) { Show-Error "Couldn't check for updates" 'Check your internet connection, then try again.' }
+    elseif ($new -le [version]$script:Version) { [void](Show-Dialog -Title 'You have the newest version' -Text "This is ClodHopper $($script:Version)." -Primary 'OK') }
+    else {
+        $ans = Show-Dialog -Title "ClodHopper $new is out" -Primary 'Open website' -Secondary 'Not now' `
+            -Text "You have $($script:Version). Get the new one from the website, the same way you got this one. Your accounts, chats and settings stay."
+        if ($ans.Ok) { Open-Site }
+    }
+}
+function Close-App { $script:Win.Close() }
+$ui.MenuBtn.Add_Click({
+    if (Test-MenuJustClosed $ui.MenuBtn) { return }
+    $menu = New-Menu
+    [void]$menu.Items.Add((New-MenuEntry 'Check for updates' 'Invoke-UpdateCheck' $null -Icon ([string][char]0xE896)))
+    [void]$menu.Items.Add((New-MenuEntry 'About ClodHopper' 'Show-About' $null -Icon ([string][char]0xE946)))
+    [void]$menu.Items.Add((New-MenuLine))
+    [void]$menu.Items.Add((New-MenuEntry 'Exit' 'Close-App' $null -Icon ([string][char]0xE7E8)))
+    Open-Menu $menu $ui.MenuBtn
+})
+
 # --- Theme: as Windows / light / dark ---
 $Themes = [ordered]@{
     system = @{ Name = 'Same as Windows'; Text = 'Changes along with your Windows setting' }
@@ -3130,7 +3190,7 @@ function Open-Menu($Menu, $Btn, $Under = $Btn) {
     $Menu.PlacementTarget = $Under
     $Menu.Placement = 'Bottom'
     $script:MenuBtn = $Btn
-    Set-Paint $Btn 'Background' $(if ($Btn -eq $ui.SyncMoreBtn) { 'AccentLit' } else { 'BtnLit' })
+    Set-Paint $Btn 'Background' $(if ($Btn -eq $ui.SyncMoreBtn) { 'AccentLit' } elseif ($Btn -eq $ui.MenuBtn) { 'BarLit' } else { 'BtnLit' })
     Set-ArrowTurn $Btn 180
     $Menu.Add_Closed({
         Set-ArrowTurn $script:MenuBtn 0
@@ -3145,13 +3205,17 @@ function Test-MenuJustClosed($Btn) {
             [System.Windows.Input.InputManager]::Current.MostRecentInputDevice -is [System.Windows.Input.MouseDevice])
 }
 
+function New-MenuLine {
+    $sep = New-Object System.Windows.Controls.Separator
+    $sep.Template = [Windows.Markup.XamlReader]::Parse('<ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" TargetType="Separator"><Border Height="1" Margin="-4,4" Background="{DynamicResource Line}"/></ControlTemplate>')
+    return $sep
+}
+
 function New-AccountMenu($Item) {
     $menu = New-Menu
     [void]$menu.Items.Add((New-MenuEntry 'Rename' 'Invoke-Rename' $Item -Icon ([string][char]0xE8AC)))
     if ($Item.Saved -and -not $Item.Here) { [void]$menu.Items.Add((New-MenuEntry 'Forget saved sign-in' 'Invoke-Forget' $Item -Icon ([string][char]0xE8D7))) }
-    $sep = New-Object System.Windows.Controls.Separator
-    $sep.Template = [Windows.Markup.XamlReader]::Parse('<ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" TargetType="Separator"><Border Height="1" Margin="-4,4" Background="{DynamicResource Line}"/></ControlTemplate>')
-    [void]$menu.Items.Add($sep)
+    [void]$menu.Items.Add((New-MenuLine))
     [void]$menu.Items.Add((New-MenuEntry 'Remove account' 'Invoke-RemoveAccount' $Item -Danger -Icon ([string][char]0xE711)))
     [void]$menu.Items.Add((New-MenuEntry 'Remove and delete its chats' 'Invoke-DeleteAccount' $Item -Danger -Icon ([string][char]0xE74D)))
     return $menu
@@ -3189,14 +3253,14 @@ $ui.ClaudeBtn.Add_Click({
 
 $script:Win.Add_Closing({
     param($s, $e)
-    if ($script:BusyOn) { $e.Cancel = $true; $ui.BusyText.Text = 'Almost done. The window can close once this finishes.' }
+    if ($script:BusyOn -and -not $script:Asking) { $e.Cancel = $true; $ui.BusyText.Text = 'Almost done. The window can close once this finishes.' }
 })
 # An open dialog counts as cancelled when the window closes. (Its nested loop
 # would otherwise keep the app running with no window.)
 $script:Win.Add_Closed({
     $script:Closed = $true
     Close-Dialog 'secondary'
-    foreach ($f in $script:WaitFrame, $script:CheckFrame) { if ($f) { $f.Continue = $false } }
+    foreach ($f in $script:WaitFrame, $script:CheckFrame, $script:Asking.Frame) { if ($f) { $f.Continue = $false } }
 })
 
 # An unexpected error in a click handler is shown; it doesn't end the app.

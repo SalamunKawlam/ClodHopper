@@ -165,9 +165,9 @@ class Sheet : Form {
         using (var g = Graphics.FromImage(page)) {
             Ready(g); g.Clear(colors["Bg"]);
             using (var b = new SolidBrush(colors["Sky"])) g.FillRectangle(b, Box(0, 0, w, 208));
-            var l = shapes["logo"].GetBounds(); float k = 27 / Math.Max(l.Width, l.Height);
-            Stretch(g, Orange, "logo", Snap(36) + (27 - l.Width * k) / 2, 10.5f + (27 - l.Height * k) / 2, l.Width * k, l.Height * k);
-            Fill(g, colors["Logo"], "name", 71, Snap(12.4)); Fill(g, colors["Text"], "head1", 36, 66); Fill(g, colors["Text"], "head2", 36, 96);
+            var l = shapes["logo"].GetBounds(); float k = 28 / Math.Max(l.Width, l.Height);
+            Stretch(g, Orange, "logo", Snap(36) + (28 - l.Width * k) / 2, 52 + (28 - l.Height * k) / 2, l.Width * k, l.Height * k);
+            Fill(g, colors["Logo"], "name", 72, Snap(54.4)); Fill(g, colors["Text"], "head1", 36, 90); Fill(g, colors["Text"], "head2", 36, 120);
             Fill(g, colors["Text"], "accounts", 36, 224);
             double y = 250.25; int[] name = { 96, 72, 118, 84 };
             for (int i = 0; i < accounts; i++, y += 68) Card(g, foot, y, 64, name[i % 4], 72, i == 0 ? 32 : 126, 32);
@@ -218,10 +218,11 @@ class Sheet : Form {
         Fill(g, colors["Paper"], new RectangleF((float)x, (float)y, 54, 110), 9); Fill(g, Orange, "person", x + 27, y + 20);
         Fill(g, colors["Ink"], new RectangleF((float)x + 10, (float)y + 42, 34, 5), 2.5f); Fill(g, colors["Ink"], new RectangleF((float)x + 10, (float)y + 52, 24, 5), 2.5f);
     }
-    // Minimize and maximize wait for the real window; closing works already.
+    // The menu, minimize and maximize wait for the real window; closing works already.
     void Buttons(Graphics g, float w) {
         if (overClose) using (var b = new SolidBrush(Color.FromArgb(0xC4, 0x2B, 0x1C))) g.FillRectangle(b, w - 46, 0, 46, 48);
         using (var p = new Pen(Color.FromArgb(128, colors["Text"]), 1)) using (var q = new Pen(overClose ? Color.White : p.Color, 1)) {
+            for (int y = 19; y < 30; y += 5) g.DrawLine(p, 37, y, 51, y);
             g.DrawLine(p, w - 120, 24, w - 110, 24);
             using (var r = Round(new RectangleF(w - 73.5f, 19.5f, 9, 9), 1.5f)) g.DrawPath(p, r);
             g.DrawLine(q, w - 28, 19, w - 18, 29); g.DrawLine(q, w - 18, 19, w - 28, 29);
