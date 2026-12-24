@@ -36,11 +36,11 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke
 .cover>svg{position:absolute;right:24px;bottom:0;width:284px;height:160px;stroke:none;overflow:visible}
 .cover .hill{left:0;right:0;bottom:-1px;width:100%;height:62px;fill:var(--hill)}
 .cover .front{height:34px;fill:var(--bg)}
-.cover h1{position:relative}
+.cover h1{position:relative;font-size:18px;line-height:24px;font-weight:400;letter-spacing:0;color:var(--sky-text)}
 /* The logo and name open the app's menu. Not in the title bar: there macOS uses clicks to move the window. */
-#app{position:relative;display:flex;align-items:center;gap:8px;height:36px;margin:0 0 8px -8px;padding:0 8px;border-radius:7px;color:var(--logo);font-size:17px;font-weight:600;transition:background .12s}
+#app{position:relative;display:flex;align-items:center;gap:8px;height:44px;margin:0 0 12px -8px;padding:0 8px;border-radius:8px;color:var(--logo);font-size:22px;font-weight:600;transition:background .12s}
 #app:hover{background:rgba(var(--tint),.05)}#app:active,#app.lit{background:rgba(var(--tint),.09)}
-#app svg{width:28px;height:28px;stroke:none;fill:#d9623b}
+#app svg{width:36px;height:36px;stroke:none;fill:#d9623b}
 #app::before{content:"";position:absolute;right:4px;top:6px;width:6px;height:6px;border-radius:50%;background:#d9623b;opacity:0;transition:opacity .2s}#app.new::before{opacity:1}
 #app .down{width:12px;height:12px;margin-left:-2px;stroke:currentColor;fill:none;opacity:.7;transition:transform .2s}
 .closed{display:grid;place-content:center;height:100%;text-align:center}

@@ -91,19 +91,35 @@ function Save-WideLogo([string]$path, [string]$textColour) {
     $w = [Math]::Ceiling($word.Bounds.Right); $h = [Math]::Ceiling([Math]::Max($b.Height, $word.Bounds.Bottom))
     [IO.File]::WriteAllText($path, "<svg xmlns=`"http://www.w3.org/2000/svg`" width=`"$w`" height=`"$h`" viewBox=`"0 0 $w $h`" role=`"img`" aria-label=`"ClodHopper`"><path fill=`"#D9623B`" d=`"$(& $draw $mark)`"/><path fill=`"$textColour`" d=`"$(& $draw $word)`"/></svg>`n")
 }
+# One size of the Windows icon as a plain bitmap: the pixels from the bottom up, then the see-through ones.
+function Get-Dib($bmp) {
+    $n = $bmp.PixelWidth; $row = 4 * $n; $maskRow = 4 * [Math]::Ceiling($n / 32)
+    $px = New-Object byte[] ($row * $n); $mask = New-Object byte[] ($maskRow * $n)
+    (New-Object System.Windows.Media.Imaging.FormatConvertedBitmap $bmp, ([System.Windows.Media.PixelFormats]::Bgra32), $null, 0).CopyPixels($px, $row, 0)
+    $ms = New-Object System.IO.MemoryStream; $w = New-Object System.IO.BinaryWriter $ms
+    foreach ($v in 40, $n, (2 * $n)) { $w.Write([int]$v) }
+    $w.Write([int16]1); $w.Write([int16]32)
+    foreach ($v in 0, ($px.Length + $mask.Length), 0, 0, 0, 0) { $w.Write([int]$v) }
+    for ($y = 0; $y -lt $n; $y++) {
+        $w.Write($px, $row * ($n - 1 - $y), $row)
+        for ($x = 0; $x -lt $n; $x++) { if ($px[$row * ($n - 1 - $y) + 4 * $x + 3] -eq 0) { $i = $maskRow * $y + [Math]::Floor($x / 8); $mask[$i] = $mask[$i] -bor (0x80 -shr ($x % 8)) } }
+    }
+    $w.Write($mask); return , $ms.ToArray()
+}
 # The Windows icon, all sizes in one file:  . assets\Icon.ps1; Save-Ico "$PWD\windows\ClaudeAccounts.ico"
 # The square logo:  [IO.File]::WriteAllBytes("$PWD\assets\logo.png", (Get-Png (Render-Icon 1024 0)))
+# Only the largest is a PNG: Chrome can't read those for its list of downloads.
 function Save-Ico([string]$path) {
     $sizes = 16, 20, 24, 30, 32, 36, 40, 48, 64, 256
-    $pngs = @($sizes | ForEach-Object { , (Get-Png (Render-Icon $_ 0)) })
+    $images = @($sizes | ForEach-Object { $b = Render-Icon $_ 0; , $(if ($_ -lt 256) { Get-Dib $b } else { Get-Png $b }) })
     $ms = New-Object System.IO.MemoryStream; $w = New-Object System.IO.BinaryWriter $ms
     $w.Write([uint16]0); $w.Write([uint16]1); $w.Write([uint16]$sizes.Count)
     $at = 6 + 16 * $sizes.Count
     for ($i = 0; $i -lt $sizes.Count; $i++) {
         $d = [byte]($sizes[$i] % 256)
         $w.Write($d); $w.Write($d); $w.Write([uint16]0); $w.Write([uint16]1); $w.Write([uint16]32)
-        $w.Write([uint32]$pngs[$i].Length); $w.Write([uint32]$at); $at += $pngs[$i].Length
+        $w.Write([uint32]$images[$i].Length); $w.Write([uint32]$at); $at += $images[$i].Length
     }
-    foreach ($b in $pngs) { $w.Write([byte[]]$b) }
+    foreach ($b in $images) { $w.Write([byte[]]$b) }
     [IO.File]::WriteAllBytes($path, $ms.ToArray())
 }

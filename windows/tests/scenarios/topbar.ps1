@@ -12,12 +12,18 @@ function Get-Spot([double]$x, [double]$y) {
     $px = [int]($q.R - $x * $k); $py = [int]($q.T + $y * $k)
     [int][T.Win]::SendMessage($h, 0x84, [IntPtr]::Zero, [IntPtr]([int64]($py -band 0xFFFF) * 65536 + ($px -band 0xFFFF)))
 }
-Ok ((Get-Spot 69 24) -eq 9) 'Windows knows the Maximize button (snap layouts)'
-Ok ((Get-Spot 23 24) -eq 1 -and (Get-Spot 115 24) -eq 1) 'Close and Minimize are clickable'
-Ok ((Get-Spot ($script:Win.ActualWidth - 44) 24) -eq 1) 'and so is the menu'
-Ok ((Get-Spot 300 24) -eq 2 -and (Get-Spot ($script:Win.ActualWidth - 100) 24) -eq 2) 'the rest of the bar drags the window'
-Ok ((Get-Spot 300 200) -eq 1) 'the page below does not'
+Ok ((Get-Spot 69 16) -eq 9) 'Windows knows the Maximize button (snap layouts)'
+Ok ((Get-Spot 23 16) -eq 1 -and (Get-Spot 115 16) -eq 1) 'Close and Minimize are clickable'
+Ok ((Get-Spot ($script:Win.ActualWidth - 44) 16) -eq 1 -and (Get-Spot ($script:Win.ActualWidth - 10) 16) -eq 1) 'and so is the menu, up to the window''s edge'
+$at = { param($b) $p = $b.TranslatePoint((New-Object System.Windows.Point 0, 0), $ui.RootGrid); "$($p.X),$($p.Y) $($b.ActualWidth)x$($b.ActualHeight)" }
+Ok ((& $at $ui.MenuBtn) -eq '0,0 46x32' -and (& $at $ui.BarClose) -eq "$($ui.RootGrid.ActualWidth - 46),0 46x32") 'the menu and Close fill the two corners, and are the same size'
+Ok ((Get-Spot 300 16) -eq 2 -and (Get-Spot ($script:Win.ActualWidth - 100) 16) -eq 2) 'the rest of the bar drags the window'
+Ok ((Get-Spot 300 34) -eq 1 -and (Get-Spot 300 200) -eq 1) 'the page below does not'
 Ok (-not $script:Said) 'no error left of and above the main screen'
+# Chrome's list of downloads can't show an icon whose small sizes are PNGs.
+$ico = [IO.File]::ReadAllBytes("$PSScriptRoot\ClaudeAccounts.ico")
+$pngs = @(0..($ico[4] - 1) | Where-Object { $ico[[BitConverter]::ToInt32($ico, 18 + 16 * $_)] -eq 0x89 } | ForEach-Object { [int]$ico[6 + 16 * $_] })
+Ok ($ico[4] -eq 10 -and "$pngs" -eq '0') 'only the icon''s largest size is a PNG'
 [void][T.Win]::SendMessage($h, 0xA0, [IntPtr]9, [IntPtr]::Zero); Ok ($ui.BarMax.Tag -eq '1') 'Maximize lights up when pointed at'
 [void][T.Win]::SendMessage($h, 0xA1, [IntPtr]9, [IntPtr]::Zero); Ok ($ui.BarMax.Tag -eq '2') 'and shows a press'
 [void][T.Win]::SendMessage($h, 0xA2, [IntPtr]9, [IntPtr]::Zero); Pump 300

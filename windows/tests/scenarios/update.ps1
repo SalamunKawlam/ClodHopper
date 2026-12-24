@@ -64,7 +64,7 @@ Ok ($hub.Asked -eq 0) 'nor while something is going on'
 Wait-Look; Ok ($hub.Asked -eq 1 -and $ui.MenuDot.Visibility -eq 'Visible') 'then it asks, and a dot says an update is out'
 $ui.RootGrid.UpdateLayout()
 $dot = $ui.MenuDot.TranslatePoint((New-Object System.Windows.Point 0, 0), $ui.RootGrid); $btn = $ui.MenuBtn.TranslatePoint((New-Object System.Windows.Point 0, 0), $ui.RootGrid)
-Ok ($dot.X -ge $btn.X + 21 -and $dot.X + 6 -le $btn.X + 32 -and $dot.Y -ge $btn.Y) 'the dot is beside the three lines, inside the button'
+Ok ($dot.X -ge $btn.X + 30 -and $dot.X + 6 -le $btn.X + 46 -and $dot.Y -ge $btn.Y -and $dot.Y + 6 -le $btn.Y + 32) 'the dot is beside the three lines, inside the button'
 Ok ([System.Windows.Automation.AutomationProperties]::GetName($ui.MenuBtn) -like '*update is available*') 'a screen reader hears it too'
 $kept = Read-AppSettings; Ok ($kept.Newest -eq '9.9.9' -and $kept.Theme -eq 'light') 'it is remembered for the next start, with the other settings'
 Set-Opened; Wait-Look; Ok ($hub.Asked -eq 1) 'opened again the same day: it does not ask again'

@@ -139,7 +139,7 @@ function Get-SplashData {
         }
         (@($Name, [int]($flat.FillRule -eq 'Nonzero')) + @($parts)) -join '|'
     }
-    foreach ($c in 'Bg', 'CardBg', 'Text', 'Line', 'Groove', 'Sky', 'Hill', 'Paper', 'Ink', 'Logo') {
+    foreach ($c in 'Bg', 'CardBg', 'Text', 'Line', 'Groove', 'Sky', 'Hill', 'SkyText', 'Paper', 'Ink', 'Logo') {
         $m = Find-Text "\b$c\s*=\s*'(#\w{6})', '(#\w{6})'"; "color|$c|$($m[1].Value)|$($m[2].Value)"
     }
     $shapes = [ordered]@{
@@ -151,9 +151,11 @@ function Get-SplashData {
         bubble = 'x:Name="BubbleAMove"[\s\S]*?Data="([^"]+)"'
     }
     foreach ($k in $shapes.Keys) { Get-Outline $k ([System.Windows.Media.Geometry]::Parse((Find-Text $shapes[$k])[1].Value)) }
-    $face = New-Object System.Windows.Media.Typeface ((New-Object System.Windows.Media.FontFamily ([Uri]"$PSScriptRoot\fonts\"), './#Hanken Grotesk'), 'Normal', 'SemiBold', 'Normal')
-    $head = Find-Text 'FontSize="25"[^>]*>([^<]+)<LineBreak/>([^<]+)</TextBlock>'
-    foreach ($x in @('name', 'ClodHopper', 17), @('head1', $head[1].Value, 25), @('head2', $head[2].Value, 25), @('accounts', 'Accounts', 14)) {
+    $family = New-Object System.Windows.Media.FontFamily ([Uri]"$PSScriptRoot\fonts\"), './#Hanken Grotesk'
+    $name = Find-Text 'Text="(ClodHopper)" FontSize="(\d+)"'
+    $head = Find-Text 'FontSize="(\d+)"[^>]*>([^<]+)<LineBreak/>([^<]+)</TextBlock>'
+    foreach ($x in @('name', $name[1].Value, $name[2].Value, 'SemiBold'), @('head1', $head[2].Value, $head[1].Value, 'Normal'), @('head2', $head[3].Value, $head[1].Value, 'Normal'), @('accounts', 'Accounts', 14, 'SemiBold')) {
+        $face = New-Object System.Windows.Media.Typeface ($family, 'Normal', $x[3], 'Normal')
         $ft = New-Object System.Windows.Media.FormattedText ($x[1], $inv, 'LeftToRight', $face, $x[2], [System.Windows.Media.Brushes]::Black)
         Get-Outline $x[0] $ft.BuildGeometry((New-Object System.Windows.Point 0, 0))
     }

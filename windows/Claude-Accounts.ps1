@@ -15,7 +15,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$script:Version = '1.6.2'      # Build-Exe.ps1 reads it here
+$script:Version = '1.6.3'      # Build-Exe.ps1 reads it here
 
 # Started from PowerShell 7, this would use that one's modules, which Windows PowerShell can't load.
 if ($env:PSModulePath -notlike "$PSHOME\Modules;*") { $env:PSModulePath = "$PSHOME\Modules;$env:PSModulePath" }
@@ -310,18 +310,19 @@ $Dot = [string][char]0x00B7
       <Setter Property="Height" Value="32"/>
       <Setter Property="Padding" Value="0"/>
     </Style>
-    <!-- The window's own buttons, in the top bar. Tag: the Maximize button's state, see MaxButton -->
+    <!-- The buttons in the top bar: the menu, and the window's own. Tag: the Maximize button's state, see MaxButton -->
     <Style x:Key="BarBtn" TargetType="Button">
       <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+      <Setter Property="Background" Value="Transparent"/>
       <Setter Property="Width" Value="46"/>
       <Setter Property="Focusable" Value="False"/>
       <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Grid Background="Transparent">
+            <Grid Background="{TemplateBinding Background}">
               <Border x:Name="ov" Background="{DynamicResource Tint}" Opacity="0"/>
-              <TextBlock x:Name="icon" Style="{StaticResource Glyph}" Text="{TemplateBinding Content}" FontSize="10" HorizontalAlignment="Center"/>
+              <ContentPresenter x:Name="icon" TextElement.FontFamily="{StaticResource Icons}" TextElement.FontSize="10" TextOptions.TextHintingMode="Animated" HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Grid>
             <ControlTemplate.Triggers>
               <DataTrigger Binding="{Binding IsActive, RelativeSource={RelativeSource AncestorType=Window}}" Value="False"><Setter TargetName="icon" Property="Opacity" Value="0.5"/></DataTrigger>
@@ -965,23 +966,21 @@ $Dot = [string][char]0x00B7
        (Anything that scrolls, or has a shadow, has to be told again.) -->
   <Grid x:Name="RootGrid" Background="{DynamicResource Bg}" RenderOptions.ClearTypeHint="Enabled">
     <Grid.RowDefinitions>
-      <RowDefinition Height="48"/>
+      <RowDefinition Height="32"/>
       <RowDefinition Height="*"/>
     </Grid.RowDefinitions>
 
     <!-- ============ Top bar: the menu, and the window's buttons ============ -->
     <Border x:Name="TopBar">
-      <!-- Its icon is as wide as the window buttons' icons, and in line with the logo and the cards below -->
-      <Button x:Name="MenuBtn" Style="{StaticResource IconBtn}" Margin="25,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="Menu">
+      <!-- In the corner, and the same size as the window's buttons -->
+      <Button x:Name="MenuBtn" Style="{StaticResource BarBtn}" Focusable="True" FocusVisualStyle="{StaticResource FocusRingInside}" HorizontalAlignment="Left" AutomationProperties.Name="Menu">
         <!-- Drawn, because the font's icon blurs at this size -->
-        <Grid Width="32" Height="32">
-          <StackPanel Width="10" Height="10">
-            <Rectangle Height="1" Fill="{DynamicResource Text}"/>
-            <Rectangle Height="1" Fill="{DynamicResource Text}" Margin="0,3"/>
-            <Rectangle Height="1" Fill="{DynamicResource Text}"/>
-          </StackPanel>
+        <Grid Width="14" Height="11">
+          <Rectangle Height="1" Fill="{DynamicResource Text}" VerticalAlignment="Top"/>
+          <Rectangle Height="1" Fill="{DynamicResource Text}" Margin="0,5,0,0" VerticalAlignment="Top"/>
+          <Rectangle Height="1" Fill="{DynamicResource Text}" Margin="0,10,0,0" VerticalAlignment="Top"/>
           <!-- An update is out -->
-          <Ellipse x:Name="MenuDot" Width="6" Height="6" Margin="22,6,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Fill="#D9623B" Visibility="Collapsed"/>
+          <Ellipse x:Name="MenuDot" Width="6" Height="6" Margin="0,-3,-8,0" HorizontalAlignment="Right" VerticalAlignment="Top" Fill="#D9623B" Visibility="Collapsed"/>
         </Grid>
       </Button>
     </Border>
@@ -1012,7 +1011,7 @@ $Dot = [string][char]0x00B7
           <!-- Cover: a burst rises behind the hills while two accounts pass
                chats over it. It plays once when the window opens and after
                something was done (Start-Cover), then rests. -->
-          <Grid x:Name="Cover" Height="160" Background="{DynamicResource Sky}" ClipToBounds="True" SnapsToDevicePixels="False" UseLayoutRounding="False">
+          <Grid x:Name="Cover" Height="176" Background="{DynamicResource Sky}" ClipToBounds="True" SnapsToDevicePixels="False" UseLayoutRounding="False">
             <Grid.Resources>
               <PathGeometry x:Key="FlyRight" Figures="M142,22 C205,22 253,42 253,84"/>
               <PathGeometry x:Key="FlyLeft" Figures="M253,84 C253,42 205,22 142,22 C79,22 31,46 31,92"/>
@@ -1113,7 +1112,7 @@ $Dot = [string][char]0x00B7
                   </DoubleAnimationUsingKeyFrames>
               </Storyboard>
             </Grid.Resources>
-            <Canvas Width="284" HorizontalAlignment="Right" Margin="0,0,28,0">
+            <Canvas Width="284" HorizontalAlignment="Right" Margin="0,16,28,0">
               <Path Canvas.Left="142" Canvas.Top="125" Fill="#D9623B" Data="F1 M-5.1,0.2 L-10.9,-65 A8.6,8.6 0 0 1 6.3,-65.6 L5.1,-0.2Z M-4.3,-2.8 L25.6,-55.2 A8.6,8.6 0 0 1 40,-45.8 L4.3,2.8Z M-2.3,-4.6 L54.3,-37.4 A8.6,8.6 0 0 1 62.2,-22 L2.3,4.6Z M0.4,-5.1 L59.7,-4.5 A8.6,8.6 0 0 1 58.5,12.7 L-0.4,5.1Z M3,-4.2 L58,31.4 A8.6,8.6 0 0 1 47.8,45.4 L-3,4.2Z M4.8,-1.8 L28.7,53.6 A8.6,8.6 0 0 1 12.5,59.5 L-4.8,1.8Z M5,1 L-4,65.8 A8.6,8.6 0 0 1 -20.9,62.5 L-5,-1Z M3.7,3.6 L-36.3,50.1 A8.6,8.6 0 0 1 -48.8,38.1 L-3.7,-3.6Z M1.2,5 L-61.7,23.1 A8.6,8.6 0 0 1 -65.6,6.3 L-1.2,-5Z M-1.7,4.9 L-58.8,-11.1 A8.6,8.6 0 0 1 -53.2,-27.4 L1.7,-4.9Z M-4,3.2 L-45.8,-44.6 A8.6,8.6 0 0 1 -32.2,-55.2 L4,-3.2Z">
                 <Path.RenderTransform>
                   <TransformGroup><RotateTransform x:Name="SunTurn"/><TranslateTransform x:Name="SunMove"/></TransformGroup>
@@ -1121,7 +1120,7 @@ $Dot = [string][char]0x00B7
               </Path>
             </Canvas>
             <Path Fill="{DynamicResource Hill}" Stretch="Fill" Height="62" VerticalAlignment="Bottom" Margin="0,0,0,-1" Data="M0,160 L0,138 C110,124 220,118 330,116 C450,113 560,126 664,98 L664,160 Z"/>
-            <Canvas Width="284" HorizontalAlignment="Right" Margin="0,0,28,0">
+            <Canvas Width="284" HorizontalAlignment="Right" Margin="0,16,28,0">
                   <Canvas Canvas.Left="4" Canvas.Top="80">
                     <Canvas.RenderTransform>
                       <TransformGroup><ScaleTransform x:Name="LeftSize" CenterX="27" CenterY="80"/><TranslateTransform x:Name="LeftMove"/></TransformGroup>
@@ -1142,7 +1141,7 @@ $Dot = [string][char]0x00B7
                   </Canvas>
             </Canvas>
             <Path Fill="{DynamicResource Bg}" Stretch="Fill" Height="34" VerticalAlignment="Bottom" Margin="0,0,0,-1" Data="M0,160 L0,150 C150,138 260,156 390,146 C500,138 590,124 664,132 L664,160 Z"/>
-            <Canvas Width="284" HorizontalAlignment="Right" Margin="0,0,28,0">
+            <Canvas Width="284" HorizontalAlignment="Right" Margin="0,16,28,0">
                   <Canvas x:Name="BubbleA" Opacity="1">
                     <Canvas.RenderTransform>
                       <TransformGroup><ScaleTransform x:Name="BubbleASize"/><TranslateTransform x:Name="BubbleAMove" X="142" Y="22"/></TransformGroup>
@@ -1160,12 +1159,12 @@ $Dot = [string][char]0x00B7
                     <Border Canvas.Left="-11" Canvas.Top="1" Width="14" Height="3.6" CornerRadius="1.8" Background="#F2B08F"/>
                   </Canvas>
             </Canvas>
-            <StackPanel Orientation="Horizontal" Margin="36,4,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
+            <StackPanel Orientation="Horizontal" Margin="36,16,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
               <!-- The burst from the app's icon (assets\Icon.ps1) as a shape, so it's sharp at any scale -->
-              <Path x:Name="LogoMark" Width="28" Height="28" Stretch="Uniform" Fill="#D9623B" Data="F1M12.97,14.2L12.76,13.32 12.65,12.34 12.67,11.33 12.84,10.3 13.17,9.29 13.66,8.31 14.31,7.39 15.11,6.54 16.07,5.79 17.16,5.16 18.37,4.66 19.59,4.34A1.54,1.54 0 0 1 20.26,7.35L19.22,7.54 18.35,7.82 17.58,8.19 16.9,8.64 16.32,9.15 15.83,9.72 15.45,10.33 15.17,10.98 14.99,11.64 14.91,12.33 14.92,13.03 15.03,13.8ZM13.13,13.41L13.6,12.64 14.22,11.87 14.95,11.17 15.79,10.57 16.74,10.08 17.78,9.74 18.9,9.54 20.06,9.51 21.27,9.65 22.49,9.98 23.69,10.49 24.78,11.12A1.54,1.54 0 0 1 23.13,13.72L22.26,13.12 21.45,12.7 20.64,12.42 19.84,12.26 19.07,12.21 18.32,12.27 17.62,12.43 16.97,12.69 16.37,13.04 15.82,13.46 15.34,13.96 14.87,14.59ZM13.8,12.97L14.68,12.76 15.66,12.65 16.67,12.67 17.7,12.84 18.71,13.17 19.69,13.66 20.61,14.31 21.46,15.11 22.21,16.07 22.84,17.16 23.34,18.37 23.66,19.59A1.54,1.54 0 0 1 20.65,20.26L20.46,19.22 20.18,18.35 19.81,17.58 19.36,16.9 18.85,16.32 18.28,15.83 17.67,15.45 17.02,15.17 16.36,14.99 15.67,14.91 14.97,14.92 14.2,15.03ZM14.59,13.13L15.36,13.6 16.13,14.22 16.83,14.95 17.43,15.79 17.92,16.74 18.26,17.78 18.46,18.9 18.49,20.06 18.35,21.27 18.02,22.49 17.51,23.69 16.88,24.78A1.54,1.54 0 0 1 14.28,23.13L14.88,22.26 15.3,21.45 15.58,20.64 15.74,19.84 15.79,19.07 15.73,18.32 15.57,17.62 15.31,16.97 14.96,16.37 14.54,15.82 14.04,15.34 13.41,14.87ZM15.03,13.8L15.24,14.68 15.35,15.66 15.33,16.67 15.16,17.7 14.83,18.71 14.34,19.69 13.69,20.61 12.89,21.46 11.93,22.21 10.84,22.84 9.63,23.34 8.41,23.66A1.54,1.54 0 0 1 7.74,20.65L8.78,20.46 9.65,20.18 10.42,19.81 11.1,19.36 11.68,18.85 12.17,18.28 12.55,17.67 12.83,17.02 13.01,16.36 13.09,15.67 13.08,14.97 12.97,14.2ZM14.87,14.59L14.4,15.36 13.78,16.13 13.05,16.83 12.21,17.43 11.26,17.92 10.22,18.26 9.1,18.46 7.94,18.49 6.73,18.35 5.51,18.02 4.31,17.51 3.22,16.88A1.54,1.54 0 0 1 4.87,14.28L5.74,14.88 6.55,15.3 7.36,15.58 8.16,15.74 8.93,15.79 9.68,15.73 10.38,15.57 11.03,15.31 11.63,14.96 12.18,14.54 12.66,14.04 13.13,13.41ZM14.2,15.03L13.32,15.24 12.34,15.35 11.33,15.33 10.3,15.16 9.29,14.83 8.31,14.34 7.39,13.69 6.54,12.89 5.79,11.93 5.16,10.84 4.66,9.63 4.34,8.41A1.54,1.54 0 0 1 7.35,7.74L7.54,8.78 7.82,9.65 8.19,10.42 8.64,11.1 9.15,11.68 9.72,12.17 10.33,12.55 10.98,12.83 11.64,13.01 12.33,13.09 13.03,13.08 13.8,12.97ZM13.41,14.87L12.64,14.4 11.87,13.78 11.17,13.05 10.57,12.21 10.08,11.26 9.74,10.22 9.54,9.1 9.51,7.94 9.65,6.73 9.98,5.51 10.49,4.31 11.12,3.22A1.54,1.54 0 0 1 13.72,4.87L13.12,5.74 12.7,6.55 12.42,7.36 12.26,8.16 12.21,8.93 12.27,9.68 12.43,10.38 12.69,11.03 13.04,11.63 13.46,12.18 13.96,12.66 14.59,13.13Z"/>
-              <TextBlock Text="ClodHopper" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource Logo}" Margin="8,0,0,1" VerticalAlignment="Center"/>
+              <Path x:Name="LogoMark" Width="36" Height="36" Stretch="Uniform" Fill="#D9623B" Data="F1M12.97,14.2L12.76,13.32 12.65,12.34 12.67,11.33 12.84,10.3 13.17,9.29 13.66,8.31 14.31,7.39 15.11,6.54 16.07,5.79 17.16,5.16 18.37,4.66 19.59,4.34A1.54,1.54 0 0 1 20.26,7.35L19.22,7.54 18.35,7.82 17.58,8.19 16.9,8.64 16.32,9.15 15.83,9.72 15.45,10.33 15.17,10.98 14.99,11.64 14.91,12.33 14.92,13.03 15.03,13.8ZM13.13,13.41L13.6,12.64 14.22,11.87 14.95,11.17 15.79,10.57 16.74,10.08 17.78,9.74 18.9,9.54 20.06,9.51 21.27,9.65 22.49,9.98 23.69,10.49 24.78,11.12A1.54,1.54 0 0 1 23.13,13.72L22.26,13.12 21.45,12.7 20.64,12.42 19.84,12.26 19.07,12.21 18.32,12.27 17.62,12.43 16.97,12.69 16.37,13.04 15.82,13.46 15.34,13.96 14.87,14.59ZM13.8,12.97L14.68,12.76 15.66,12.65 16.67,12.67 17.7,12.84 18.71,13.17 19.69,13.66 20.61,14.31 21.46,15.11 22.21,16.07 22.84,17.16 23.34,18.37 23.66,19.59A1.54,1.54 0 0 1 20.65,20.26L20.46,19.22 20.18,18.35 19.81,17.58 19.36,16.9 18.85,16.32 18.28,15.83 17.67,15.45 17.02,15.17 16.36,14.99 15.67,14.91 14.97,14.92 14.2,15.03ZM14.59,13.13L15.36,13.6 16.13,14.22 16.83,14.95 17.43,15.79 17.92,16.74 18.26,17.78 18.46,18.9 18.49,20.06 18.35,21.27 18.02,22.49 17.51,23.69 16.88,24.78A1.54,1.54 0 0 1 14.28,23.13L14.88,22.26 15.3,21.45 15.58,20.64 15.74,19.84 15.79,19.07 15.73,18.32 15.57,17.62 15.31,16.97 14.96,16.37 14.54,15.82 14.04,15.34 13.41,14.87ZM15.03,13.8L15.24,14.68 15.35,15.66 15.33,16.67 15.16,17.7 14.83,18.71 14.34,19.69 13.69,20.61 12.89,21.46 11.93,22.21 10.84,22.84 9.63,23.34 8.41,23.66A1.54,1.54 0 0 1 7.74,20.65L8.78,20.46 9.65,20.18 10.42,19.81 11.1,19.36 11.68,18.85 12.17,18.28 12.55,17.67 12.83,17.02 13.01,16.36 13.09,15.67 13.08,14.97 12.97,14.2ZM14.87,14.59L14.4,15.36 13.78,16.13 13.05,16.83 12.21,17.43 11.26,17.92 10.22,18.26 9.1,18.46 7.94,18.49 6.73,18.35 5.51,18.02 4.31,17.51 3.22,16.88A1.54,1.54 0 0 1 4.87,14.28L5.74,14.88 6.55,15.3 7.36,15.58 8.16,15.74 8.93,15.79 9.68,15.73 10.38,15.57 11.03,15.31 11.63,14.96 12.18,14.54 12.66,14.04 13.13,13.41ZM14.2,15.03L13.32,15.24 12.34,15.35 11.33,15.33 10.3,15.16 9.29,14.83 8.31,14.34 7.39,13.69 6.54,12.89 5.79,11.93 5.16,10.84 4.66,9.63 4.34,8.41A1.54,1.54 0 0 1 7.35,7.74L7.54,8.78 7.82,9.65 8.19,10.42 8.64,11.1 9.15,11.68 9.72,12.17 10.33,12.55 10.98,12.83 11.64,13.01 12.33,13.09 13.03,13.08 13.8,12.97ZM13.41,14.87L12.64,14.4 11.87,13.78 11.17,13.05 10.57,12.21 10.08,11.26 9.74,10.22 9.54,9.1 9.51,7.94 9.65,6.73 9.98,5.51 10.49,4.31 11.12,3.22A1.54,1.54 0 0 1 13.72,4.87L13.12,5.74 12.7,6.55 12.42,7.36 12.26,8.16 12.21,8.93 12.27,9.68 12.43,10.38 12.69,11.03 13.04,11.63 13.46,12.18 13.96,12.66 14.59,13.13Z"/>
+              <TextBlock Text="ClodHopper" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource Logo}" Margin="8,0,0,1" VerticalAlignment="Center"/>
             </StackPanel>
-            <TextBlock Margin="36,44,0,0" HorizontalAlignment="Left" FontSize="25" FontWeight="SemiBold" LineHeight="30" LineStackingStrategy="BlockLineHeight">Switch accounts,<LineBreak/>keep coding sessions</TextBlock>
+            <TextBlock Margin="36,68,0,0" HorizontalAlignment="Left" FontSize="18" Foreground="{DynamicResource SkyText}" LineHeight="24" LineStackingStrategy="BlockLineHeight">Switch accounts,<LineBreak/>keep coding sessions</TextBlock>
           </Grid>
         <StackPanel Margin="36,0,36,16">
 
@@ -1411,7 +1410,7 @@ $Dot = [string][char]0x00B7
     </Grid>
 
     <!-- ============ Sync specific chats ============ -->
-    <Grid x:Name="SyncPage" Grid.Row="1" Visibility="Collapsed" Margin="36,12,36,20">
+    <Grid x:Name="SyncPage" Grid.Row="1" Visibility="Collapsed" Margin="36,16,36,20">
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto"/>
         <RowDefinition Height="Auto"/>
@@ -1445,7 +1444,7 @@ $Dot = [string][char]0x00B7
     </Grid>
 
     <!-- ============ Copy chats ============ -->
-    <Grid x:Name="CopyPage" Grid.Row="1" Visibility="Collapsed" Margin="36,12,36,20">
+    <Grid x:Name="CopyPage" Grid.Row="1" Visibility="Collapsed" Margin="36,16,36,20">
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto"/>
         <RowDefinition Height="Auto"/>
@@ -1485,7 +1484,7 @@ $Dot = [string][char]0x00B7
     </Grid>
 
     <!-- ============ Chats deleted in some accounts ============ -->
-    <Grid x:Name="DeletedPage" Grid.Row="1" Visibility="Collapsed" Margin="36,12,36,20">
+    <Grid x:Name="DeletedPage" Grid.Row="1" Visibility="Collapsed" Margin="36,16,36,20">
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto"/>
         <RowDefinition Height="Auto"/>
@@ -1724,7 +1723,7 @@ function Update-Theme {
 }
 # Gives the top bar the colour of what is under it: the cover, or the page.
 function Update-TitleBar {
-    $top = $(if ($ui.HomePage.Visibility -eq 'Visible' -and $ui.HomeScroll.VerticalOffset -lt 130) { 'Sky' } else { 'Bg' })
+    $top = $(if ($ui.HomePage.Visibility -eq 'Visible' -and $ui.HomeScroll.VerticalOffset -lt 146) { 'Sky' } else { 'Bg' })
     if ($top -eq $script:BarColor) { return }
     $script:BarColor = $top
     Set-Paint $ui.TopBar 'Background' $top
@@ -1745,7 +1744,7 @@ $script:Win.Add_SourceInitialized({
     $h = (New-Object System.Windows.Interop.WindowInteropHelper $script:Win).Handle
     $m = $script:MaxButton
     if ($m) {
-        $m::FromRight = 46; $m::Width = 46; $m::Height = 48
+        $m::FromRight = 46; $m::Width = 46; $m::Height = 32
         $m::Scale = [System.Windows.PresentationSource]::FromVisual($script:Win).CompositionTarget.TransformToDevice.M11
         $m::Attach($h, [Action[int]]{ param($state) $ui.BarMax.Tag = [string]$state })
     }
@@ -1753,7 +1752,7 @@ $script:Win.Add_SourceInitialized({
         $script:Notice::Attach($h, $script:ShowSignal, [Action[int]]{ param($what) try { if ($what -eq 2) { Show-Again } else { Update-Theme } } catch { } })
     }
     $chrome = New-Object System.Windows.Shell.WindowChrome
-    $chrome.CaptionHeight = 42; $chrome.ResizeBorderThickness = 6; $chrome.CornerRadius = 0; $chrome.UseAeroCaptionButtons = $false
+    $chrome.CaptionHeight = 26; $chrome.ResizeBorderThickness = 6; $chrome.CornerRadius = 0; $chrome.UseAeroCaptionButtons = $false
     $chrome.GlassFrameThickness = '0,0,0,1'      # keeps the shadow and round corners
     [System.Windows.Shell.WindowChrome]::SetWindowChrome($script:Win, $chrome)
 })
@@ -3340,6 +3339,7 @@ function Set-ArrowTurn($Btn, [double]$To) {
 function Open-Menu($Menu, $Btn, $Under = $Btn) {
     $Menu.PlacementTarget = $Under
     $Menu.Placement = 'Bottom'
+    if ($Btn -eq $ui.MenuBtn) { $Menu.HorizontalOffset = 4 }      # that one is at the window's edge
     $script:MenuBtn = $Btn
     Set-Paint $Btn 'Background' $(if ($Btn -eq $ui.SyncMoreBtn) { 'AccentLit' } elseif ($Btn -eq $ui.MenuBtn) { 'BarLit' } else { 'BtnLit' })
     Set-ArrowTurn $Btn 180

@@ -70,7 +70,7 @@ class Sheet : Form {
     [ComImport, Guid("56FDF342-FD6D-11d0-958A-006097C9A090"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     interface ITaskbarList { void HrInit(); void AddTab(IntPtr h); void DeleteTab(IntPtr h); }
 
-    const double RiseEnds = 2.2, FadeIn = .12, FadeOut = .35;
+    const double RiseEnds = 2.2, FadeIn = .12, FadeOut = .35; const int BarHeight = 32, ButtonWidth = 46;
     readonly Dictionary<string, GraphicsPath> shapes = new Dictionary<string, GraphicsPath>();
     readonly Dictionary<string, Color> colors = new Dictionary<string, Color>();
     readonly Stopwatch clock = new Stopwatch(); readonly System.Windows.Forms.Timer tick = new System.Windows.Forms.Timer();
@@ -165,9 +165,9 @@ class Sheet : Form {
         using (var g = Graphics.FromImage(page)) {
             Ready(g); g.Clear(colors["Bg"]);
             using (var b = new SolidBrush(colors["Sky"])) g.FillRectangle(b, Box(0, 0, w, 208));
-            var l = shapes["logo"].GetBounds(); float k = 28 / Math.Max(l.Width, l.Height);
-            Stretch(g, Orange, "logo", Snap(36) + (28 - l.Width * k) / 2, 52 + (28 - l.Height * k) / 2, l.Width * k, l.Height * k);
-            Fill(g, colors["Logo"], "name", 72, Snap(54.4)); Fill(g, colors["Text"], "head1", 36, 90); Fill(g, colors["Text"], "head2", 36, 120);
+            var l = shapes["logo"].GetBounds(); float k = 36 / Math.Max(l.Width, l.Height);
+            Stretch(g, Orange, "logo", Snap(36) + (36 - l.Width * k) / 2, 48 + (36 - l.Height * k) / 2, l.Width * k, l.Height * k);
+            Fill(g, colors["Logo"], "name", 80, Snap(51.2)); Fill(g, colors["SkyText"], "head1", 36, 100); Fill(g, colors["SkyText"], "head2", 36, 124);
             Fill(g, colors["Text"], "accounts", 36, 224);
             double y = 250.25; int[] name = { 96, 72, 118, 84 };
             for (int i = 0; i < accounts; i++, y += 68) Card(g, foot, y, 64, name[i % 4], 72, i == 0 ? 32 : 126, 32);
@@ -197,7 +197,7 @@ class Sheet : Form {
         g.CompositingMode = CompositingMode.SourceCopy; g.DrawImage(page, e.ClipRectangle, e.ClipRectangle, GraphicsUnit.Pixel); g.CompositingMode = CompositingMode.SourceOver;
         Ready(g); double t = Seconds;
         if (e.ClipRectangle.Top < 208 * scale) {
-            var keep = g.Save(); g.IntersectClip(Box(0, 48, Width / scale, 160));
+            var keep = g.Save(); g.IntersectClip(Box(0, BarHeight, Width / scale, 208 - BarHeight));
             float w = Width / scale, x = w - 312;
             Fill(g, Orange, "sun", x + 142, 173 + 100 * (1 - Ease(t, 0, 1.8)));
             Stretch(g, colors["Hill"], "hill", 0, 147, w, 62);
@@ -220,12 +220,12 @@ class Sheet : Form {
     }
     // The menu, minimize and maximize wait for the real window; closing works already.
     void Buttons(Graphics g, float w) {
-        if (overClose) using (var b = new SolidBrush(Color.FromArgb(0xC4, 0x2B, 0x1C))) g.FillRectangle(b, w - 46, 0, 46, 48);
+        if (overClose) using (var b = new SolidBrush(Color.FromArgb(0xC4, 0x2B, 0x1C))) g.FillRectangle(b, w - ButtonWidth, 0, ButtonWidth, BarHeight);
         using (var p = new Pen(Color.FromArgb(128, colors["Text"]), 1)) using (var q = new Pen(overClose ? Color.White : p.Color, 1)) {
-            for (float y = 19.5f; y < 28; y += 4) g.DrawLine(p, 36, y, 46, y);
-            g.DrawLine(p, w - 120, 24, w - 110, 24);
-            using (var r = Round(new RectangleF(w - 73.5f, 19.5f, 9, 9), 1.5f)) g.DrawPath(p, r);
-            g.DrawLine(q, w - 28, 19, w - 18, 29); g.DrawLine(q, w - 18, 19, w - 28, 29);
+            for (float y = 10.5f; y < 22; y += 5) g.DrawLine(p, 16, y, 30, y);
+            g.DrawLine(p, w - 120, 16, w - 110, 16);
+            using (var r = Round(new RectangleF(w - 73.5f, 11.5f, 9, 9), 1.5f)) g.DrawPath(p, r);
+            g.DrawLine(q, w - 28, 11, w - 18, 21); g.DrawLine(q, w - 18, 11, w - 28, 21);
         }
     }
 
@@ -266,8 +266,8 @@ class Sheet : Form {
     void CloseApp() { Splash.Closed = true; if (real != IntPtr.Zero) PostMessage(real, 0x10, IntPtr.Zero, IntPtr.Zero); Finish(); }
 
     protected override void OnFormClosing(FormClosingEventArgs e) { if (!Gone && e.CloseReason != CloseReason.WindowsShutDown) { e.Cancel = true; BeginInvoke(new Action(CloseApp)); } base.OnFormClosing(e); }
-    bool AtClose(Point p) { return p.X >= Width - 46 * scale && p.Y >= 0 && p.Y < 48 * scale; }
-    void Over(bool on) { if (on != overClose) { overClose = on; Invalidate(new Rectangle(Width - (int)(46 * scale) - 1, 0, (int)(46 * scale) + 1, (int)(48 * scale) + 1)); } }
+    bool AtClose(Point p) { return p.X >= Width - ButtonWidth * scale && p.Y >= 0 && p.Y < BarHeight * scale; }
+    void Over(bool on) { if (on != overClose) { overClose = on; Invalidate(new Rectangle(Width - (int)(ButtonWidth * scale) - 1, 0, (int)(ButtonWidth * scale) + 1, (int)(BarHeight * scale) + 1)); } }
     protected override void OnMouseMove(MouseEventArgs e) { Over(AtClose(e.Location)); base.OnMouseMove(e); }
     protected override void OnMouseLeave(EventArgs e) { Over(false); base.OnMouseLeave(e); }
     protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); if (e.Button == MouseButtons.Left && AtClose(e.Location)) CloseApp(); }
@@ -275,7 +275,7 @@ class Sheet : Form {
     protected override void WndProc(ref Message m) {
         if (m.Msg == 0x84) {                                                          // the top bar drags the window
             var p = PointToClient(new Point(unchecked((int)(long)m.LParam)));
-            m.Result = (IntPtr)(p.Y < 48 * scale && p.X < Width - 138 * scale ? 2 : 1); return;
+            m.Result = (IntPtr)(p.Y < BarHeight * scale && p.X < Width - 3 * ButtonWidth * scale ? 2 : 1); return;
         }
         if (m.Msg == 0x2E0) {                                                         // moved to a screen with another scale
             scale = ((long)m.WParam & 0xFFFF) / 96f; var r = (Rect)Marshal.PtrToStructure(m.LParam, typeof(Rect));
