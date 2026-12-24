@@ -95,7 +95,7 @@ $run = @{ FilePath = "$W\test.exe" }
 if ($Scripts) {
     $dir = "$H\local\ClaudeAccountSwitcher\app\scripts"      # as deep as the exe unpacks them
     New-Item -ItemType Directory -Force $dir | Out-Null
-    foreach ($f in 'Claude-Accounts.ps1', 'ClaudeAccountsCore.ps1', 'ClaudeAccountsWorker.ps1', 'Native.cs', 'ClaudeAccounts.ico', 'fonts') { Copy-Item "$W\$f" $dir -Recurse }
+    foreach ($f in 'Claude-Accounts.ps1', 'ClaudeAccountsCore.ps1', 'ClaudeAccountsWorker.ps1', 'ClaudeAccountsUpdate.ps1', 'Native.cs', 'ClaudeAccounts.ico', 'fonts') { Copy-Item "$W\$f" $dir -Recurse }
     $core = [IO.File]::ReadAllText("$dir\ClaudeAccountsCore.ps1"); $was = 'function Test-SmartAppControl {'
     if (-not $core.Contains($was)) { throw "not in the app any more: $was" }
     [IO.File]::WriteAllText("$dir\ClaudeAccountsCore.ps1", $core.Replace($was, "$was return `$true"), (New-Object Text.UTF8Encoding $true))
@@ -106,6 +106,16 @@ if (-not $p.WaitForExit(150000)) { Stop-Process -Id $p.Id -Force; 'FAIL: timed o
 $out = @(Get-Content "$W\out.txt"); $out
 $err = @(Get-Content "$W\err.txt"); $err
 if (-not ($out -match 'reached the end')) { "FAIL: stopped before the end (exit code $($p.ExitCode))"; exit 1 }
+if ($Name -eq 'update') {      # it closed to update itself: did the new version take its place, and open?
+    $to = [IO.File]::ReadAllText("$H\home\updating.txt"); $mark = "$H\home\opened.txt"
+    $n = 0; while (-not (Test-Path $mark) -and $n++ -lt 300) { Start-Sleep -Milliseconds 100 }
+    $n = 0; while (@(Get-ChildItem -LiteralPath (Split-Path $to) | Where-Object { $_.Name -like '*.old' }).Count -and $n++ -lt 150) { Start-Sleep -Milliseconds 100 }
+    $said = $(if (Test-Path $mark) { [IO.File]::ReadAllText($mark) })
+    $is = $(if (Test-Path -LiteralPath $to -PathType Container) { [IO.File]::ReadAllText("$to\Claude-Accounts.ps1") } else { [Diagnostics.FileVersionInfo]::GetVersionInfo($to).FileVersion })
+    $left = @(Get-ChildItem -LiteralPath (Split-Path $to) | Where-Object { $_.Name -match '\.[0-9a-f]{32}\.' }).Count
+    if ($said -ne '9.9.9 done;' -or -not $is.Contains('9.9.9') -or $left) { "FAIL the app updated itself (it said '$said', $left files left)"; exit 1 }
+    'PASS the app updated itself: the new version is in its place, and opened'
+}
 if ($Scripts -and (Get-ChildItem "$H\local" -Recurse -Filter *.dll)) { 'FAIL: a compiled file was saved'; exit 1 }
 if ($err.Count -or $out -cmatch 'FAIL' -or -not ($out -cmatch 'PASS')) { exit 1 }
 exit 0

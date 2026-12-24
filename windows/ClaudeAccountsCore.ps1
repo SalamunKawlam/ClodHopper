@@ -436,8 +436,9 @@ function Get-CardInfo([System.IO.FileInfo]$File) {
 # LastSync: what was picked last time it asked.
 # Theme: 'system' (as Windows), 'light' or 'dark'.
 # Known: the accounts seen last time, so they're listed before the first check is done.
+# Newest, AskedAt: the newest version GitHub had, and when it was asked (Unix time).
 function Read-AppSettings {
-    $s = [pscustomobject]@{ SwitchSync = 'ask'; LastSync = $true; Theme = 'system'; Known = @() }
+    $s = [pscustomobject]@{ SwitchSync = 'ask'; LastSync = $true; Theme = 'system'; Known = @(); Newest = ''; AskedAt = [long]0 }
     if (Test-Path -LiteralPath $script:SettingsPath) {
         try {
             $j = Get-Content -LiteralPath $script:SettingsPath -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -445,6 +446,7 @@ function Read-AppSettings {
             if ($j.LastSync -is [bool]) { $s.LastSync = $j.LastSync }
             if ($j.Theme -in 'system', 'light', 'dark') { $s.Theme = [string]$j.Theme }
             $s.Known = @($j.Known | Where-Object { $_ -is [string] -and $_ -match '^[0-9a-fA-F-]{36}$' })
+            if ($j.Newest -match '^\d{1,5}\.\d{1,5}\.\d{1,5}$') { $s.Newest = [string]$j.Newest; $s.AskedAt = [long]$j.AskedAt }
         } catch { }
     }
     return $s

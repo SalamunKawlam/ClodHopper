@@ -34,9 +34,11 @@ foreach ($f in 'ClaudeAccountsCore.ps1','Claude-Accounts.ps1','ClaudeAccountsWor
   }
   if ($f -eq 'Claude-Accounts.ps1') {
     $src = Swap $src '    if ($RenderTo) { [Console]::Error' '    if ($true) { [Console]::Error'    # an error mustn't wait for a click
+    $src = Swap $src "'https://github.com/SalamunKawlam/ClodHopper/releases'" "'http://127.0.0.1:1'"      # a test never goes online
+    $src = Swap $src "'https://api.github.com/" "'http://127.0.0.1:1/"
     if ($Still) { $src = Swap $src '[bool]([System.Windows.SystemParameters]::ClientAreaAnimation)' '$false' }
     $src = Swap $src 'if (-not $RenderTo) {' 'if ($false) {'                               # several windows at once are fine
-    $src = Swap $src "if (`$RenderTo) {`n    `$script:Win.ShowInTaskbar" ". `"`$PSScriptRoot\..\..\..\..\actions.ps1`"; return`nif (`$RenderTo) {`n    `$script:Win.ShowInTaskbar"
+    $src = Swap $src "if (`$RenderTo) {`n    `$script:Win.ShowInTaskbar" ". `"`$PSScriptRoot\..\..\..\..\actions.ps1`"; Stop-App; return`nif (`$RenderTo) {`n    `$script:Win.ShowInTaskbar"
   }
   $src = $src.Replace('function Test-ClaudeDesktopRunning {', 'function Test-ClaudeDesktopRunning { return [bool]$env:FAKE_CLAUDE_RUNNING')
   $src = $src.Replace('function Request-ClaudeClose {', 'function Request-ClaudeClose { Add-Content "$env:USERPROFILE\claude-actions.txt" close; return')
@@ -46,7 +48,7 @@ foreach ($f in 'ClaudeAccountsCore.ps1','Claude-Accounts.ps1','ClaudeAccountsWor
     "function Show-Message([string]`$Text, [string]`$Icon = 'Information', [string]`$Buttons = 'OK') {`n    Add-Content `"`$env:USERPROFILE\dialogs.txt`" (`"[`$Buttons] `" + `$Text.Replace([string][char]10,' ')); if (`$env:DLG_NO -and `$Text -like `"*`$env:DLG_NO*`") { return 'Cancel' }; if (`$Buttons -eq 'YesNo') { return 'Yes' }; return 'OK'")
   [IO.File]::WriteAllText("$W\$f", $src, (New-Object Text.UTF8Encoding $true))
 }
-Copy-Item "$(Split-Path $PSScriptRoot)\Native.cs", "$(Split-Path $PSScriptRoot)\Splash.cs" $W
+Copy-Item "$(Split-Path $PSScriptRoot)\Native.cs", "$(Split-Path $PSScriptRoot)\Splash.cs", "$(Split-Path $PSScriptRoot)\ClaudeAccountsUpdate.ps1" $W
 $build = (Get-Content "$(Split-Path $PSScriptRoot)\Build-Exe.ps1" -Raw).Replace("`r`n", "`n")
 [IO.File]::WriteAllText("$W\Build-Exe.ps1", (Swap $build 'if (!ClaudeAccounts.Splash.Start()) return 0;' ''))      # tests drive the window themselves
 $all = (Get-Content "$W\ClaudeAccountsCore.ps1","$W\Claude-Accounts.ps1" -Raw) -join ''

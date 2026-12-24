@@ -118,6 +118,41 @@ files() {
   say "sync, undo and switching work on made-up accounts"
 }
 
+# 6. A real update: the installed app gets a made-up 9.9.9, closes, and opens as that one
+updating() {
+  pkill -f ClaudeAccountSwitcher/window.js || true
+  pkill -f "$program" || true
+  sleep 2
+  hub="$work/hub"; mkdir -p "$hub/releases/download/v9.9.9" "$hub/info"
+  ditto -x -k "$signed" "$work/next"
+  plist="$work/next/ClodHopper for Mac/ClodHopper.app/Contents/Info.plist"
+  plutil -replace CFBundleShortVersionString -string 9.9.9 "$plist"
+  codesign --force --sign - "$work/next/ClodHopper for Mac/ClodHopper.app"
+  file="$hub/releases/download/v9.9.9/ClodHopper.for.Mac.zip"
+  ditto -c -k --norsrc --noextattr --keepParent "$work/next/ClodHopper for Mac" "$file"
+  at=http://127.0.0.1:8765
+  printf '{"assets":[{"name":"ClodHopper.for.Mac.zip","digest":"sha256:%s","browser_download_url":"%s"}]}' "$(shasum -a 256 "$file" | cut -d ' ' -f 1)" "$at/releases/download/v9.9.9/ClodHopper.for.Mac.zip" > "$hub/info/v9.9.9"
+  (cd "$hub" && exec python3 -m http.server 8765 --bind 127.0.0.1) > "$work/hub.txt" 2>&1 &
+  server=$!
+  sleep 2
+  # The version is already known, so only the download is asked for.
+  printf '{"Newest":"9.9.9","Asked":%s}' "$(date +%s)" > "$support/ClaudeAccountSwitcher/update.json"
+  : > "$log"
+  CA_GITHUB="$at" "$program" install '{}' > "$work/install.txt" 2>&1 || bad "the update failed: $(cat "$work/install.txt" "$log")"
+  for _ in $(seq 1 60); do if pgrep -qf ClaudeAccountSwitcher/window.js; then break; fi; sleep 0.5; done
+  sleep 5
+  kill "$server" || true
+  picture updated
+  wrote=$(cat "$log"); echo "$wrote"
+  now=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
+  [ "$now" = 9.9.9 ] || bad "the app wasn't replaced, it's still $now: $wrote"
+  codesign --verify --strict "$app" || bad "the updated app isn't whole"
+  pgrep -qf "$program" || bad "the updated app didn't open: $wrote"
+  left=$(find /Applications -maxdepth 1 -name '.clodhopper.*')
+  [ -z "$left" ] || bad "the update left something behind: $left"
+  say "an update replaces the app, and the new one opens"
+}
+
 if [ -z "${GITHUB_ACTIONS:-}" ]; then echo "Only for GitHub's Macs."; exit 1; fi
 # Each part runs on its own, so one that fails doesn't hide what the others say.
 if [ "$1" = part ]; then
@@ -134,7 +169,7 @@ pictures="$PWD/pictures"; mkdir -p "$pictures"
 work=$(mktemp -d)
 export here signed unsigned pictures work
 failed=0
-for each in downloaded accounts installing window files; do
+for each in downloaded accounts installing window files updating; do
   echo "== $each"
   bash "$here/Test-Mac.sh" part "$each" || failed=1
 done

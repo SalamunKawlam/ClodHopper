@@ -6,6 +6,7 @@ package main
 // really started or closed here: a file says whether it's "running".
 
 import (
+	"archive/zip"
 	"errors"
 	"os"
 	"os/exec"
@@ -53,6 +54,27 @@ func openWindow(string, string) (*exec.Cmd, error) { return nil, errors.New("no 
 func openBrowser(string) error                     { return nil }
 func copyText(s string) error {
 	return os.WriteFile(filepath.Join(os.Getenv("CA_STORE"), "copied.txt"), []byte(s), 0o600)
+}
+func bundle() (string, error) {
+	if app := os.Getenv("CA_APP"); app != "" {
+		return app, nil
+	}
+	return "", errors.New("no app here")
+}
+func unpack(from, to string) error {
+	z, err := zip.OpenReader(from)
+	if err != nil {
+		return err
+	}
+	defer z.Close()
+	return os.CopyFS(to, z)
+}
+func reopen(app, tmp string) error {
+	if os.Getenv("CA_FAKE_NO_OPEN") != "" {
+		return errors.New("can't open it")
+	}
+	note("reopen")
+	return os.RemoveAll(tmp)
 }
 func osVersion() string                { return "test system" }
 func supportDir(home string) string    { return filepath.Join(home, "Library", "Application Support") }

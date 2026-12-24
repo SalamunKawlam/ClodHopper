@@ -20,7 +20,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -85,7 +84,10 @@ type server struct {
 	here     string    // last known signed-in account
 	view     string    // the page is in "front", "behind" another window, or "hidden"
 	turned   chan bool // told when view changes
-	leave    chan bool // told when Quit is chosen in the page's menu
+	leave    chan bool // told when Quit is chosen in the page's menu, or an update is ready
+	updated  string    // how the update before this start went
+	loaded   time.Time // when the chats were first read
+	looked   bool      // the quiet look for an update is done, or wasn't needed
 }
 
 func (s *server) send(e event) {
@@ -121,10 +123,12 @@ type stateReply struct {
 	Settings settings          `json:"settings"`
 	Looks    map[string]look   `json:"looks"`
 	CanUndo  bool              `json:"canUndo"`
+	Newest   string            `json:"newest"` // an update that's out
+	Updated  string            `json:"updated"`
 }
 
 func (s *server) state() stateReply {
-	r := stateReply{Version: version, Found: s.c.Root != "", Accounts: []string{}}
+	r := stateReply{Version: version, Found: s.c.Root != "", Accounts: []string{}, Newest: s.waiting(), Updated: s.updated}
 	if !r.Found {
 		return r
 	}
@@ -332,54 +336,21 @@ func (s *server) do(op string, q request) (any, error) {
 	case "report":
 		return nil, copyText(s.report())
 	case "update":
-		return newer(latest, version)
+		return s.lookForUpdate()
+	case "install":
+		return nil, s.install()
 	case "site":
 		return nil, openBrowser("https://clodhopper.pages.dev/")
 	case "exit":
-		select {
-		case s.leave <- true:
-		default:
-		}
+		s.quit()
 		return nil, nil
 	}
 	return nil, errors.New("unknown request")
 }
 
-// These are about the app, not the chats: they work without Claude, and don't wait for a check.
-var ownOps = map[string]bool{"report": true, "update": true, "site": true, "exit": true}
-
-// Leads to the newest version's page, whose address ends in its number.
-const latest = "https://github.com/SalamunKawlam/ClodHopper/releases/latest"
-
-type updateReply struct{ Now, New string } // New "": nothing newer
-
-// Only when asked: the app never goes online by itself.
-func newer(link, now string) (any, error) {
-	c := http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	q, err := http.NewRequest(http.MethodHead, link, nil)
-	if err != nil {
-		return nil, err
-	}
-	q.Header.Set("User-Agent", "ClodHopper")
-	r, err := c.Do(q)
-	if err != nil {
-		return nil, err
-	}
-	r.Body.Close()
-	parts := func(v string) (n [3]int, ok bool) {
-		k, _ := fmt.Sscanf(v, "%d.%d.%d", &n[0], &n[1], &n[2])
-		return n, k == 3
-	}
-	_, tag, _ := strings.Cut(r.Header.Get("Location"), "/releases/tag/v")
-	there, ok := parts(tag)
-	if !ok {
-		return nil, fmt.Errorf("GitHub didn't say which version is the newest (%s)", r.Status)
-	}
-	if here, _ := parts(now); slices.Compare(there[:], here[:]) > 0 {
-		return updateReply{now, tag}, nil
-	}
-	return updateReply{Now: now}, nil
-}
+// These are about the app, not the chats, so they work without Claude. The true ones
+// don't wait for a check or a change to finish.
+var ownOps = map[string]bool{"report": false, "install": false, "update": true, "site": true, "exit": true}
 
 // What a tester can send back when something goes wrong: where things are and
 // what failed. No sign-in data, account ids, names or chat titles.
@@ -487,14 +458,15 @@ func (s *server) handler(token, host string) http.Handler {
 			return
 		}
 		op := r.PathValue("op")
-		if s.c.Root == "" && !ownOps[op] {
+		atOnce, own := ownOps[op]
+		if s.c.Root == "" && !own {
 			reply(w, nil, errors.New("Claude hasn't been opened on this Mac yet."))
 			return
 		}
 		s.mu.Lock()
 		s.busy++
 		s.mu.Unlock()
-		if !ownOps[op] || op == "report" {
+		if !atOnce {
 			s.work.Lock()
 			defer s.work.Unlock()
 		}
@@ -502,6 +474,9 @@ func (s *server) handler(token, host string) http.Handler {
 		v, err := s.do(op, q)
 		s.mu.Lock()
 		s.busy--
+		if op == "check" && err == nil && s.loaded.IsZero() {
+			s.loaded = time.Now()
+		}
 		s.mu.Unlock()
 		if err != nil {
 			logf("%s failed: %v", op, err)
@@ -577,6 +552,7 @@ func (s *server) watch() {
 			}
 			last = now
 		}
+		s.lookQuietly(time.Now())
 		s.mu.Lock()
 		wait := pause(s.view)
 		s.mu.Unlock()
@@ -696,6 +672,9 @@ func main() {
 		claudeData = c.AppDir
 		c.repairLogins()
 	}
+	if g := os.Getenv("CA_GITHUB"); g != "" {
+		releases, releaseInfo = g+"/releases", g+"/info/v"
+	}
 	if len(os.Args) > 1 {
 		os.Exit(command(c, os.Args[1:]))
 	}
@@ -717,6 +696,7 @@ func main() {
 		token = t
 	}
 	s := &server{c: c, clients: map[chan event]bool{}, turned: make(chan bool, 1), leave: make(chan bool, 1)}
+	s.updated = s.afterUpdate()
 	host := ln.Addr().String()
 	go http.Serve(ln, s.handler(token, host))
 	go s.watch()

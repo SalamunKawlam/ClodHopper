@@ -41,6 +41,7 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke
 #app{position:relative;display:flex;align-items:center;gap:8px;height:36px;margin:0 0 8px -8px;padding:0 8px;border-radius:7px;color:var(--logo);font-size:17px;font-weight:600;transition:background .12s}
 #app:hover{background:rgba(var(--tint),.05)}#app:active,#app.lit{background:rgba(var(--tint),.09)}
 #app svg{width:28px;height:28px;stroke:none;fill:#d9623b}
+#app::before{content:"";position:absolute;right:4px;top:6px;width:6px;height:6px;border-radius:50%;background:#d9623b;opacity:0;transition:opacity .2s}#app.new::before{opacity:1}
 #app .down{width:12px;height:12px;margin-left:-2px;stroke:currentColor;fill:none;opacity:.7;transition:transform .2s}
 .closed{display:grid;place-content:center;height:100%;text-align:center}
 .cover .o{fill:#d9623b}.cover .w{fill:var(--paper)}.cover .p{fill:var(--ink)}
@@ -573,7 +574,9 @@ function drawChats() {
   d.querySelector('button').onclick = () => { drawDeleted(); show('deleted'); };
 }
 
-async function load() { st = await get('state'); paint(); if (st.found) draw(); }
+async function load() {
+  st = await get('state'); paint(); $('app').classList.toggle('new', !!st.newest); $('app').setAttribute('aria-label', 'ClodHopper menu' + (st.newest ? ', an update is available' : '')); if (st.found) draw();
+}
 async function check(quiet) {
   if (!quiet && data) busy('Checking chats'); else if (!data) { checkError = ''; draw(); }
   try { data = await run('check'); checkedAt = Date.now(); checkError = ''; await load(); if (copyNext && $('home').classList.contains('on') && !document.querySelector('dialog[open]')) $('openCopy').click(); }
@@ -687,10 +690,10 @@ async function remove(a, withData) {
   if (fail) return tell(`Couldn't remove ${a.name}`, fail);
   info(withData ? `Removed ${a.name} and moved its chat list to the Trash.` : `Removed ${a.name}. Its chats are still on this Mac.`);
 }
-// The app's own menu. It never goes online by itself, only to look for an update when asked.
+// The app's own menu.
 const site = () => attempt("Couldn't open the website", () => run('site'));
 $('app').onclick = () => menu($('app'), [
-  { text: 'Check for updates', icon: 'down', go: lookForUpdate },
+  st.newest ? { text: `Update to ${st.newest}`, icon: 'down', go: () => offer(st.newest) } : { text: 'Check for updates', icon: 'down', go: lookForUpdate },
   { text: 'About ClodHopper', icon: 'info', go: about },
   null,
   { text: 'Quit ClodHopper', icon: 'power', go: leave },
@@ -701,7 +704,13 @@ async function lookForUpdate() {
   idle();
   if (!r) return tell("Couldn't check for updates", 'Check your internet connection, then try again.');
   if (!r.New) return tell('You have the newest version', `This is ClodHopper ${r.Now}.`);
-  if (await ask({ title: `ClodHopper ${r.New} is out`, text: `You have ${r.Now}. Get the new one from the website, the same way you got this one. Your accounts, chats and settings stay.`, yes: 'Open website', no: 'Not now' })) site();
+  await load(); offer(r.New);
+}
+async function offer(v) {
+  if (!await ask({ title: `ClodHopper ${v} is out`, text: `You have ${st.version}. ClodHopper downloads the update, closes, and opens again by itself. Your accounts, chats and settings stay.`, yes: 'Update', no: 'Not now' })) return;
+  busy(`Updating to ClodHopper ${v}`, 'Downloading...');
+  try { await run('install'); gone('ClodHopper is updating', 'It opens again by itself. You can close this tab.'); }
+  catch (e) { idle(); if (await ask({ title: "Couldn't get the update", text: `${e.message}\n\nNothing was changed. Try again later, or get the new version from the website.`, yes: 'Open website', no: 'Close' })) site(); }
 }
 async function about() {
   if (await ask({ title: `ClodHopper ${st.version}`, text: 'Switches Claude between your accounts and keeps your coding sessions in all of them.', note: 'Unofficial, not made by Anthropic.', yes: 'Open website', no: 'Close' })) site();
@@ -709,7 +718,12 @@ async function about() {
 async function leave() {
   events.close();
   try { await run('exit'); } catch { }     // it may be gone before it answers
-  if (!document.documentElement.classList.contains('window')) document.body.innerHTML = '<div class="closed"><h1>ClodHopper has closed</h1><p>You can close this tab.</p></div>';
+  gone('ClodHopper has closed', 'You can close this tab.');
+}
+// In its own window nothing is left to see; a browser's tab stays.
+function gone(title, text) {
+  events.close();
+  if (!document.documentElement.classList.contains('window')) document.body.innerHTML = `<div class="closed"><h1>${title}</h1><p>${text}</p></div>`;
 }
 $('mode').onclick = () => menu($('mode'), Object.keys(MODES).map((k) => ({ text: MODES[k][0], icon: k === st.settings.SwitchSync ? 'check' : '',
   go: () => attempt("Couldn't save that", async () => { await save({ Mode: k }); await load(); }) })));
@@ -823,6 +837,7 @@ addEventListener('focus', () => { if (data && !busyOn && !document.querySelector
   try { await load(); } finally { $('home').classList.add('ready'); }
   cover(true);
   turned();
+  if (st.updated) info(st.updated === 'done' ? `Updated to ClodHopper ${st.version}.` : `The update couldn't be installed, so this is still ClodHopper ${st.version}.`, st.updated !== 'done');
   if (!st.found) { document.querySelectorAll('h2,.card,.tip').forEach((e) => e.remove()); $('claudeBtn').remove(); info("Claude hasn't been opened on this Mac yet. Open it once, then open ClodHopper again.", true); return; }
   check(true);
 })();

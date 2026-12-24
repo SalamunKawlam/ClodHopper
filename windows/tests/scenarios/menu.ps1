@@ -4,6 +4,8 @@ function Ok($cond, $what) { if ($cond) { "PASS $what" } else { "FAIL $what" } }
 $script:TestAnswer = { param($t, $x) $script:Said = "$t $x"; [pscustomobject]@{ Ok = $script:Yes } }
 $script:Win.WindowStartupLocation='Manual'; $script:Win.Left=-20000; $script:Win.Top=100; $script:Win.ShowInTaskbar=$false; $script:Win.ShowActivated=$false; $script:Win.Show(); Pump 200
 $script:Opened = 0; function Open-Site { $script:Opened++ }      # no real browser
+function Get-UpdatePlace { }      # a copy that can't update itself; update.ps1 is about those that can
+$script:Looked = $true         # no quiet look in between
 
 # A pretend GitHub on this PC. It answers once; $null: it never does.
 function Set-Answer($Reply) {
@@ -32,6 +34,7 @@ function Open-It {
 }
 function Get-Entries { @($script:Shown.Items | Where-Object { $_ -is [System.Windows.Controls.MenuItem] }) }
 function Use-Menu([string]$Pick) {
+    $script:Settings.Newest = ''
     Open-It
     $entry = @(Get-Entries | Where-Object { $_.Header -eq $Pick })[0]
     $script:Shown.IsOpen = $false; Pump 100

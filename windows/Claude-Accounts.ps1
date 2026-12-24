@@ -974,11 +974,15 @@ $Dot = [string][char]0x00B7
       <!-- Its icon is as wide as the window buttons' icons, and in line with the logo and the cards below -->
       <Button x:Name="MenuBtn" Style="{StaticResource IconBtn}" Margin="25,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="Menu">
         <!-- Drawn, because the font's icon blurs at this size -->
-        <StackPanel Width="10" Height="10">
-          <Rectangle Height="1" Fill="{DynamicResource Text}"/>
-          <Rectangle Height="1" Fill="{DynamicResource Text}" Margin="0,3"/>
-          <Rectangle Height="1" Fill="{DynamicResource Text}"/>
-        </StackPanel>
+        <Grid Width="32" Height="32">
+          <StackPanel Width="10" Height="10">
+            <Rectangle Height="1" Fill="{DynamicResource Text}"/>
+            <Rectangle Height="1" Fill="{DynamicResource Text}" Margin="0,3"/>
+            <Rectangle Height="1" Fill="{DynamicResource Text}"/>
+          </StackPanel>
+          <!-- An update is out -->
+          <Ellipse x:Name="MenuDot" Width="6" Height="6" Margin="22,6,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Fill="#D9623B" Visibility="Collapsed"/>
+        </Grid>
       </Button>
     </Border>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Panel.ZIndex="1">
@@ -1613,7 +1617,7 @@ if (Test-Path -LiteralPath $iconPath) {
     try { $script:Win.Icon = [System.Windows.Media.Imaging.BitmapFrame]::Create([Uri]$iconPath) } catch { }
 }
 $ui = @{}
-foreach ($n in 'RootGrid','TopBar','MenuBtn','BarMin','BarMax','BarClose','HomePage','HomeScroll','Cover','SunTurn','SunMove','LeftMove','RightMove','BubbleA','ModeArrow','SyncArrow','ModeText','ModeBtn','ModeName','ThemeArrow','ThemeText','ThemeBtn','ThemeName','BusyCard','DialogCard','DlgSwitch','DlgSwitchText','DlgNote','InfoBar','InfoIcon','InfoText','InfoClose','AccountList','AddBtn',
+foreach ($n in 'RootGrid','TopBar','MenuBtn','MenuDot','BarMin','BarMax','BarClose','HomePage','HomeScroll','Cover','SunTurn','SunMove','LeftMove','RightMove','BubbleA','ModeArrow','SyncArrow','ModeText','ModeBtn','ModeName','ThemeArrow','ThemeText','ThemeBtn','ThemeName','BusyCard','DialogCard','DlgSwitch','DlgSwitchText','DlgNote','InfoBar','InfoIcon','InfoText','InfoClose','AccountList','AddBtn',
                'SyncIcon','SyncTitle','SyncText','SyncWas','WasTitle','WasText','SyncProgress','SyncAllBtn','CheckBtn','SyncSplit', 'SyncMoreBtn','OpenCopyPage','UndoCard','UndoBtn',
                'DeletedCard','DeletedTitle','DeletedBtn','DeletedPage','DeletedBack','DeletedList','DeletedEmpty','DeletedDone',
                'ClaudeDot','ClaudeState','ClaudeBtn',
@@ -2146,15 +2150,18 @@ function New-Inbox {
     New-Item -ItemType Directory -Path $script:Inbox -Force | Out-Null
 }
 
+function Get-PowerShellPath {
+    if ($PSHOME -and (Test-Path -LiteralPath (Join-Path $PSHOME 'powershell.exe'))) { return (Join-Path $PSHOME 'powershell.exe') }
+    return (Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe')
+}
+
 # The worker process: started once and kept running (it ends with the window).
 function Start-Worker {
     $p = $script:WorkerProc
     if ($p -and -not $p.HasExited) { return $p }
     New-Inbox
     $si = New-Object System.Diagnostics.ProcessStartInfo
-    $psExe = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
-    if ($PSHOME -and (Test-Path -LiteralPath (Join-Path $PSHOME 'powershell.exe'))) { $psExe = Join-Path $PSHOME 'powershell.exe' }
-    $si.FileName = $psExe
+    $si.FileName = Get-PowerShellPath
     $si.Arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{0}" -Inbox "{1}" -Root "{2}" -Parent {3}' -f $script:WorkerPath, $script:Inbox, $script:Root, $PID
     $si.UseShellExecute = $false
     $si.CreateNoWindow = $true
@@ -2972,7 +2979,9 @@ $ui.ModeBtn.Add_Click({
 
 # --- The menu in the top bar ---
 $Site = 'https://clodhopper.pages.dev/'
-$Latest = 'https://github.com/SalamunKawlam/ClodHopper/releases/latest'
+$Releases = 'https://github.com/SalamunKawlam/ClodHopper/releases'
+$Latest = "$Releases/latest"      # leads to the newest version's page, whose address ends in its number
+$ReleaseInfo = 'https://api.github.com/repos/SalamunKawlam/ClodHopper/releases/tags/v'
 function Open-Site {
     try { Start-Process $Site } catch { Show-Error "Couldn't open the website" "Go to $Site in your browser." }
 }
@@ -2981,43 +2990,180 @@ function Show-About {
         -Text "Switches Claude Desktop between your accounts and keeps your coding sessions in all of them.`n`nUnofficial, not made by Anthropic."
     if ($ans.Ok) { Open-Site }
 }
-# The newest version on GitHub, or $null. It's read from where the "latest" link
-# leads. The app never goes online by itself, only when you ask for this.
-function Get-NewestVersion {
-    $ps = [powershell]::Create()        # on its own thread, so the window doesn't freeze
-    [void]$ps.AddScript({
-        param($Link)
-        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-        $q = [Net.WebRequest]::Create($Link)
-        $q.Method = 'HEAD'; $q.AllowAutoRedirect = $false; $q.UserAgent = 'ClodHopper'; $q.Timeout = 10000
-        $r = $q.GetResponse(); $r.Headers['Location']; $r.Close()
-    }.ToString()).AddArgument($Latest)
-    $script:Asking = @{ Run = $ps.BeginInvoke(); Until = (Get-Date).AddSeconds(12); Frame = New-Object System.Windows.Threading.DispatcherFrame }
+
+# --- Updates ---
+# These two run on a thread of their own, where this script's functions can't be seen.
+$AskNewest = {
+    param($Link)
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    $q = [Net.WebRequest]::Create($Link)
+    $q.Method = 'HEAD'; $q.AllowAutoRedirect = $false; $q.UserAgent = 'ClodHopper'; $q.Timeout = 10000
+    $r = $q.GetResponse(); $r.Headers['Location']; $r.Close()
+}
+# Downloads $File of version $Version next to $To, as "<To>.<id>.new", and checks that it's
+# exactly the file GitHub lists.
+$GetUpdate = {
+    param($Info, $Releases, $Version, $File, $To, $Id)
+    $ErrorActionPreference = 'Stop'
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    function Open-Link([string]$Link) {
+        $q = [Net.WebRequest]::Create($Link); $q.UserAgent = 'ClodHopper'; $q.Timeout = 20000; $q.ReadWriteTimeout = 30000
+        return $q.GetResponse()
+    }
+    $new = "$To.$Id.new"; $zip = "$To.$Id.zip"
+    $got = $(if ($File -like '*.zip') { $zip } else { $new })
+    $ok = $false; $out = $null
+    try {
+        $out = [IO.File]::Create($got)      # first, because it tells whether this folder can be written to
+        $r = Open-Link "$Info$Version"
+        try { $about = (New-Object IO.StreamReader ($r.GetResponseStream(), [Text.Encoding]::UTF8)).ReadToEnd() | ConvertFrom-Json } finally { $r.Close() }
+        $asset = @($about.assets | Where-Object { $_.name -eq $File })[0]
+        if (-not $asset -or [string]$asset.digest -notmatch '^sha256:([0-9a-fA-F]{64})$') { throw "GitHub doesn't list this version's file." }
+        $sum = $Matches[1]; $link = [string]$asset.browser_download_url
+        if (-not $link.StartsWith("$Releases/download/v$Version/")) { throw 'GitHub gave an unexpected address.' }
+        $r = Open-Link $link
+        try { $r.GetResponseStream().CopyTo($out) } finally { $r.Close() }
+        $out.Position = 0
+        $is = [BitConverter]::ToString((New-Object Security.Cryptography.SHA256CryptoServiceProvider).ComputeHash($out)).Replace('-', '')
+        $out.Close(); $out = $null
+        if ($is -ne $sum) { throw 'The download is damaged.' }
+        if ($got -eq $zip) {
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            [IO.Compression.ZipFile]::ExtractToDirectory($zip, $new); [IO.File]::Delete($zip)
+            $right = [IO.File]::ReadAllText("$new\Claude-Accounts.ps1").Contains("script:Version = '$Version'")
+        } else { $right = [Diagnostics.FileVersionInfo]::GetVersionInfo($new).FileVersion -eq "$Version.0" }
+        if (-not $right) { throw 'The download is a different version.' }
+        $ok = $true
+    } finally {
+        if ($out) { $out.Close() }
+        if (-not $ok) { foreach ($x in $zip, $new) { if (Test-Path -LiteralPath $x) { Remove-Item -LiteralPath $x -Recurse -Force -ErrorAction SilentlyContinue } } }
+    }
+}
+
+$script:Asides = @()      # those still at work
+function Start-Aside([scriptblock]$Work, [object[]]$With) {
+    $ps = [powershell]::Create()
+    [void]$ps.AddScript($Work.ToString())
+    foreach ($x in $With) { [void]$ps.AddArgument($x) }
+    $a = @{ Shell = $ps; Run = $ps.BeginInvoke() }
+    $script:Asides = @($script:Asides | Where-Object { -not $_.Run.IsCompleted }) + $a
+    return $a
+}
+# Runs $Work and waits for its answer, while the window stays alive and can be closed.
+function Invoke-Aside([scriptblock]$Work, [object[]]$With, [int]$Seconds) {
+    $script:Asking = Start-Aside $Work $With
+    $script:Asking.Until = (Get-Date).AddSeconds($Seconds); $script:Asking.Frame = New-Object System.Windows.Threading.DispatcherFrame
     $tm = New-Object System.Windows.Threading.DispatcherTimer
     $tm.Interval = [TimeSpan]::FromMilliseconds(100)
     $tm.Add_Tick({ if ($script:Asking.Run.IsCompleted -or (Get-Date) -gt $script:Asking.Until) { $script:Asking.Frame.Continue = $false } })
     $tm.Start(); [System.Windows.Threading.Dispatcher]::PushFrame($script:Asking.Frame); $tm.Stop()
-    $run = $script:Asking.Run; $script:Asking = $null
-    if (-not $run.IsCompleted) { [void]$ps.BeginStop($null, $null); return $null }
-    try { $to = [string]@($ps.EndInvoke($run))[0] } catch { return $null } finally { $ps.Dispose() }
-    if ($to -match '/releases/tag/v(\d+\.\d+\.\d+)$') { return [version]$Matches[1] }
+    $a = $script:Asking; $script:Asking = $null
+    if (-not $a.Run.IsCompleted) { [void]$a.Shell.BeginStop($null, $null); throw 'It took too long.' }
+    try { return $a.Shell.EndInvoke($a.Run) } finally { $a.Shell.Dispose() }
 }
+
+function ConvertTo-Version([string]$Link) { if ($Link -match '/releases/tag/v(\d+\.\d+\.\d+)$') { return [version]$Matches[1] } }
+function Get-NewestVersion {      # $null if GitHub can't be asked
+    try { return (ConvertTo-Version @(Invoke-Aside $AskNewest @($Latest) 12)[0]) } catch { return $null }
+}
+# The update that's out, or $null.
+function Get-Update {
+    if ($script:Settings.Newest -and [version]$script:Settings.Newest -gt [version]$script:Version) { return [version]$script:Settings.Newest }
+}
+function Update-MenuDot {
+    $new = Get-Update
+    $ui.MenuDot.Visibility = $(if ($new) { 'Visible' } else { 'Collapsed' })
+    [System.Windows.Automation.AutomationProperties]::SetName($ui.MenuBtn, $(if ($new) { 'Menu, an update is available' } else { 'Menu' }))
+}
+function Get-UnixTime { return [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() }
+function Save-Newest([version]$Newest) {
+    $script:Settings.Newest = "$Newest"; $script:Settings.AskedAt = Get-UnixTime
+    try { Save-AppSettings $script:Settings } catch { }
+    Update-MenuDot
+}
+# Is there an update? Asked at most once each time the app is opened, and once a day: a moment
+# after everything has loaded, when nothing else is going on. Without an answer, it's left
+# until the app is opened another time.
+$script:Looking = $null; $script:Looked = $false
+function Update-Newest {
+    if ($script:Looking) {
+        if (-not $script:Looking.Run.IsCompleted) { return }
+        $a = $script:Looking; $script:Looking = $null
+        try { $new = ConvertTo-Version @($a.Shell.EndInvoke($a.Run))[0]; if ($new) { Save-Newest $new } } catch { } finally { $a.Shell.Dispose() }
+        return
+    }
+    if ($script:Looked -or -not $script:State -or $script:Job -or $script:BusyOn -or $script:DlgFrame -or
+        ((Get-Date) - $script:LastCheck).TotalSeconds -lt 5) { return }
+    $script:Looked = $true
+    $since = (Get-UnixTime) - $script:Settings.AskedAt
+    if ($since -lt 0 -or $since -ge 86400) { $script:Looking = Start-Aside $AskNewest @($Latest) }
+}
+
 function Invoke-UpdateCheck {
     Set-Busy 'Checking for updates' 'Asking GitHub for the newest version...'
     try { $new = Get-NewestVersion } finally { Clear-Busy }
-    if (-not $new) { Show-Error "Couldn't check for updates" 'Check your internet connection, then try again.' }
-    elseif ($new -le [version]$script:Version) { [void](Show-Dialog -Title 'You have the newest version' -Text "This is ClodHopper $($script:Version)." -Primary 'OK') }
-    else {
+    if (-not $new) { Show-Error "Couldn't check for updates" 'Check your internet connection, then try again.'; return }
+    Save-Newest $new
+    if (Get-Update) { Show-Update } else { [void](Show-Dialog -Title 'You have the newest version' -Text "This is ClodHopper $($script:Version)." -Primary 'OK') }
+}
+function Show-Update {
+    $new = Get-Update; $at = Get-UpdatePlace
+    if ($at) {
+        $ans = Show-Dialog -Title "ClodHopper $new is out" -Primary 'Update' -Secondary 'Not now' `
+            -Text "You have $($script:Version). ClodHopper downloads the update, closes, and opens again by itself. Your accounts, chats and settings stay."
+        if ($ans.Ok) { Install-Update $new $at }
+    } else {
         $ans = Show-Dialog -Title "ClodHopper $new is out" -Primary 'Open website' -Secondary 'Not now' `
-            -Text "You have $($script:Version). Get the new one from the website, the same way you got this one. Your accounts, chats and settings stay."
+            -Text "You have $($script:Version). Get the new one from the website. Your accounts, chats and settings stay."
         if ($ans.Ok) { Open-Site }
+    }
+}
+# What an update replaces: this exe, or the folder that docs\install.ps1 made. $null when the
+# scripts run from anywhere else (a copy of the source code, say).
+function Get-UpdatePlace {
+    if ($script:Splash) { return @{ File = 'ClodHopper.exe'; To = [System.Diagnostics.Process]::GetCurrentProcess().MainModule.FileName } }
+    $dir = Join-Path $env:LOCALAPPDATA 'Programs\ClodHopper'
+    if ($PSScriptRoot -eq $dir) { return @{ File = 'ClodHopper.scripts.zip'; To = $dir } }
+}
+# Downloads the update; a helper puts it in place once this window has closed, and opens it.
+function Install-Update([version]$New, $At) {
+    Set-Busy "Updating to ClodHopper $New" 'Downloading...'
+    $id = [guid]::NewGuid().ToString('N')
+    try {
+        [void](Invoke-Aside $GetUpdate @($ReleaseInfo, $Releases, "$New", $At.File, $At.To, $id) 300)
+        $si = New-Object System.Diagnostics.ProcessStartInfo
+        $si.FileName = Get-PowerShellPath
+        $si.Arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{0}" -Wait {1} -New "{2}" -To "{3}"' -f (Join-Path $PSScriptRoot 'ClaudeAccountsUpdate.ps1'), $PID, "$($At.To).$id.new", $At.To
+        $si.WorkingDirectory = Join-Path $env:WINDIR 'System32'      # not the folder that gets replaced
+        $si.UseShellExecute = $false; $si.CreateNoWindow = $true
+        [void][System.Diagnostics.Process]::Start($si)
+    } catch {
+        $why = $_.Exception.GetBaseException().Message
+        Clear-Busy
+        $ans = Show-Dialog -Title "Couldn't get the update" -Primary 'Open website' -Secondary 'Close' -Text "$why`n`nNothing was changed. Try again later, or get the new version from the website."
+        if ($ans.Ok) { Open-Site }
+        return
+    }
+    try { [void][ClaudeAccounts.Dpi]::AllowSetForegroundWindow(-1) } catch { }      # so the new window opens in front
+    $script:BusyOn = $false
+    Close-App
+}
+# What an update that was cut short left behind.
+function Remove-UpdateLeftovers {
+    $at = Get-UpdatePlace
+    if (-not $at) { return }
+    $name = [regex]::Escape((Split-Path -Leaf $at.To))
+    foreach ($f in @(Get-ChildItem -LiteralPath (Split-Path -Parent $at.To) -ErrorAction SilentlyContinue)) {
+        if ($f.Name -match "^$name\.[0-9a-f]{32}\.(new|old|zip)$" -and $f.LastWriteTime -lt (Get-Date).AddHours(-1)) { Remove-Item -LiteralPath $f.FullName -Recurse -Force -ErrorAction SilentlyContinue }
     }
 }
 function Close-App { $script:Win.Close() }
 $ui.MenuBtn.Add_Click({
     if (Test-MenuJustClosed $ui.MenuBtn) { return }
     $menu = New-Menu
-    [void]$menu.Items.Add((New-MenuEntry 'Check for updates' 'Invoke-UpdateCheck' $null -Icon ([string][char]0xE896)))
+    $new = Get-Update
+    if ($new) { [void]$menu.Items.Add((New-MenuEntry "Update to $new" 'Show-Update' $null -Icon ([string][char]0xE896))) }
+    else { [void]$menu.Items.Add((New-MenuEntry 'Check for updates' 'Invoke-UpdateCheck' $null -Icon ([string][char]0xE896))) }
     [void]$menu.Items.Add((New-MenuEntry 'About ClodHopper' 'Show-About' $null -Icon ([string][char]0xE946)))
     [void]$menu.Items.Add((New-MenuLine))
     [void]$menu.Items.Add((New-MenuEntry 'Exit' 'Close-App' $null -Icon ([string][char]0xE7E8)))
@@ -3290,6 +3436,7 @@ function Update-Look {
     Update-ClaudeState
     # Someone just signed in: read that account's chats too.
     if ($script:State -and $script:LastSignedIn -and $before -ne $script:LastSignedIn) { Invoke-Refresh -Quiet }
+    Update-Newest
 }
 # Opened a second time: come to the front instead.
 function Show-Again {
@@ -3355,6 +3502,19 @@ Update-ThemeCard
 Update-ClaudeState -Force
 Update-Accounts
 Update-Home
+Update-MenuDot
+$said = $env:CLODHOPPER_UPDATE; $env:CLODHOPPER_UPDATE = $null      # from ClaudeAccountsUpdate.ps1
+if ($said -eq 'done') { Show-Info "Updated to ClodHopper $($script:Version)." }
+elseif ($said -eq 'failed') { Show-Info "The update couldn't be installed, so this is still ClodHopper $($script:Version)." 'warn' }
+
+# After the window has closed. Only a quiet check (which changes nothing) can still be
+# running: the window won't close during anything else.
+function Stop-App {
+    Stop-Worker
+    # A question to GitHub that's still waiting would keep the app alive without a window,
+    # and then it couldn't be opened again. (The exe always ends right away.)
+    if (-not $script:Splash -and @($script:Asides | Where-Object { -not $_.Run.IsCompleted }).Count) { [System.Diagnostics.Process]::GetCurrentProcess().Kill() }
+}
 
 # Puts the window right behind the first picture, which fades out once it's drawn.
 function Start-HandOver {
@@ -3454,12 +3614,11 @@ if ($RenderTo) {
 }
 
 $script:Live = $true
+Remove-UpdateLeftovers
 Invoke-Refresh -Quiet
 Update-Pace
 Start-HandOver
 if (-not $script:Splash -or -not $script:Splash::Closed) { [void]$script:Win.ShowDialog() }
 Close-Splash
 $script:Live = $false; $timer.Stop()
-# Only a quiet check (which changes nothing) can still be running here: the
-# window won't close during anything else.
-Stop-Worker
+Stop-App

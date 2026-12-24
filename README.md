@@ -46,7 +46,7 @@ curl -fsSL https://raw.githubusercontent.com/SalamunKawlam/ClodHopper/main/docs/
 
 The PowerShell and Terminal lines download the newest release and open it. They need no administrator rights and change no security settings. Paste the line again to update. You can read them first: [install.ps1](docs/install.ps1), [install.sh](docs/install.sh).
 
-To see if there is a newer version, choose **Check for updates** in the app's menu: the three lines at the top left on Windows, or the ClodHopper name on a Mac. The app asks GitHub only when you choose that, and sends nothing about you or your chats.
+When a newer version is out, a small dot shows on the menu at the top left (on a Mac, the ClodHopper name). Choose **Update** there, and ClodHopper downloads it, closes, and opens again as the new version. To find out, it asks GitHub for the newest version number shortly after you open it, at most once a day. It sends nothing about you or your chats. You can also choose **Check for updates** any time.
 
 Open Claude Desktop and sign in at least once before you start.
 

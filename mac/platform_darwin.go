@@ -131,6 +131,36 @@ func openWindow(store, url string) (*exec.Cmd, error) {
 	return cmd, cmd.Start()
 }
 
+// The app this program is in.
+func bundle() (string, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	app := filepath.Dir(filepath.Dir(filepath.Dir(exe)))
+	if strings.Contains(app, "/AppTranslocation/") { // macOS runs a fresh download from a read-only place
+		return "", errors.New("Drag ClodHopper into Applications first, and open it from there.")
+	}
+	if !strings.HasSuffix(app, ".app") {
+		return "", errors.New("This copy isn't an app.")
+	}
+	return app, nil
+}
+
+func unpack(zip, to string) error { return exec.Command("/usr/bin/ditto", "-x", "-k", zip, to).Run() }
+
+// Opens the app once this copy has closed, then clears tmp away. If the new version won't
+// open, the old one in tmp comes back. macOS can need a moment before it knows a new app.
+func reopen(app, tmp string) error {
+	cmd := exec.Command("/bin/sh", "-c", `
+while kill -0 "$1" 2>/dev/null; do sleep 0.2; done
+if open "$2" || { sleep 3; open "$2"; }; then rm -rf "$3"
+else rm -rf "$2"; mv "$3/old.app" "$2" && rm -rf "$3"; open "$2"; fi`, "sh", fmt.Sprint(os.Getpid()), app, tmp)
+	cmd.Dir = "/"
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true} // so it outlives this copy
+	return cmd.Start()
+}
+
 func openBrowser(url string) error { return exec.Command("/usr/bin/open", url).Run() }
 
 func copyText(s string) error {
