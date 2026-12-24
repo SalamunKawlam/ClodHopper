@@ -55,6 +55,8 @@ h3{font-size:1.2rem;font-weight:650;letter-spacing:-.01em;line-height:1.3}
 
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:0 24px;border-radius:9px;border:1px solid transparent;font-weight:600;text-decoration:none;white-space:nowrap;transition:background .15s}
 .btn svg{width:20px;height:20px;flex:none}
+.btn.bare{padding:0 14px;color:var(--sky-text)}
+.btn.bare:hover{text-decoration:underline;text-underline-offset:4px}
 .main{background:var(--accent);color:#fff}.main:hover{background:var(--accent-over)}
 .quiet{border-color:currentColor;color:var(--sky-text)}.quiet:hover{background:var(--tint)}
 
@@ -475,7 +477,8 @@ if (phone) {
   files[0].classList.remove('mine'); files[1].classList.add('mine'); files[0].before(files[1]); sign('#apple');
   const lets = document.querySelectorAll('.let'); lets[0].before(lets[1]);
   $('best').href = files[1].href; $('best').lastChild.textContent = 'Download for Mac';
-  const line = $('best').nextElementSibling; line.href = '#mac'; line.textContent = 'Install with one line'; // macOS doesn't block that one
+  const github = $('best').nextElementSibling, line = github.cloneNode(); line.href = '#mac'; line.textContent = 'Install with one line'; // macOS doesn't block that one
+  github.before(line); github.classList.replace('quiet', 'bare'); github.textContent = 'GitHub'; // so all three fit in a row
   $('bestNote').textContent = 'Early test version, macOS 12 or newer.';
   const more = document.querySelector('.more'); more.href = '#mac'; more.textContent = 'Install with one line, so macOS doesn\'t block it';
 }
