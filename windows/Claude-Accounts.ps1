@@ -971,9 +971,14 @@ $Dot = [string][char]0x00B7
 
     <!-- ============ Top bar: the menu, and the window's buttons ============ -->
     <Border x:Name="TopBar">
-      <!-- Its icon is in line with the logo and the cards below -->
-      <Button x:Name="MenuBtn" Style="{StaticResource IconBtn}" Margin="28,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="Menu">
-        <TextBlock Style="{StaticResource Glyph}" Text="&#xE700;"/>
+      <!-- Its icon is as wide as the window buttons' icons, and in line with the logo and the cards below -->
+      <Button x:Name="MenuBtn" Style="{StaticResource IconBtn}" Margin="25,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="Menu">
+        <!-- Drawn, because the font's icon blurs at this size -->
+        <StackPanel Width="10" Height="10">
+          <Rectangle Height="1" Fill="{DynamicResource Text}"/>
+          <Rectangle Height="1" Fill="{DynamicResource Text}" Margin="0,3"/>
+          <Rectangle Height="1" Fill="{DynamicResource Text}"/>
+        </StackPanel>
       </Button>
     </Border>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Panel.ZIndex="1">

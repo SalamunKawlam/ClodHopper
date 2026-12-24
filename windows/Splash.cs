@@ -222,7 +222,7 @@ class Sheet : Form {
     void Buttons(Graphics g, float w) {
         if (overClose) using (var b = new SolidBrush(Color.FromArgb(0xC4, 0x2B, 0x1C))) g.FillRectangle(b, w - 46, 0, 46, 48);
         using (var p = new Pen(Color.FromArgb(128, colors["Text"]), 1)) using (var q = new Pen(overClose ? Color.White : p.Color, 1)) {
-            for (int y = 19; y < 30; y += 5) g.DrawLine(p, 37, y, 51, y);
+            for (float y = 19.5f; y < 28; y += 4) g.DrawLine(p, 36, y, 46, y);
             g.DrawLine(p, w - 120, 24, w - 110, 24);
             using (var r = Round(new RectangleF(w - 73.5f, 19.5f, 9, 9), 1.5f)) g.DrawPath(p, r);
             g.DrawLine(q, w - 28, 19, w - 18, 29); g.DrawLine(q, w - 18, 19, w - 28, 29);
