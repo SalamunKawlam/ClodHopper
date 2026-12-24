@@ -475,7 +475,8 @@ if (phone) {
   files[0].classList.remove('mine'); files[1].classList.add('mine'); files[0].before(files[1]); sign('#apple');
   const lets = document.querySelectorAll('.let'); lets[0].before(lets[1]);
   $('best').href = files[1].href; $('best').lastChild.textContent = 'Download for Mac';
-  $('bestNote').innerHTML = 'Early test version, macOS 12 or newer.<br>So macOS doesn\'t block it, <a href="#mac">install it with one line</a>.';
+  const line = $('best').nextElementSibling; line.href = '#mac'; line.textContent = 'Install with one line'; // macOS doesn't block that one
+  $('bestNote').textContent = 'Early test version, macOS 12 or newer.';
   const more = document.querySelector('.more'); more.href = '#mac'; more.textContent = 'Install with one line, so macOS doesn\'t block it';
 }
 
