@@ -10,7 +10,9 @@ $bg = { $ui.RootGrid.Background.Color.ToString() }
 Ok ((& $bg) -eq '#FFF3F3F3') 'starts light, as saved'
 $bar = { $ui.TopBar.Background.Color.ToString() }; $light = & $bar
 Ok ($light -eq '#FFFFEDE2') 'title bar has the colour of the cover'
-Show-Page 'sync'; Ok ((& $bar) -eq '#FFF3F3F3') 'title bar follows the page'
+foreach ($p in 'sync', 'copy', 'deleted') { Show-Page $p; Ok ((& $bar) -eq $light) "$($p): title bar has the colour of its cover" }
+$tall = $script:Win.Height; $script:Win.Height = 480; Show-Page 'home'; Pump 200; $ui.HomeScroll.ScrollToEnd(); Pump 200; Ok ((& $bar) -eq '#FFF3F3F3') 'scrolled past the cover, it has the page''s colour'
+$ui.HomeScroll.ScrollToTop(); Pump 200; $script:Win.Height = $tall
 Show-Page 'home'; Ok ((& $bar) -eq $light) 'and goes back with it'
 Set-Busy 'x' 'y'; Pump 50; Ok ($ui.Busy.ActualHeight -eq $ui.RootGrid.ActualHeight) 'title bar dims with the window'; Clear-Busy
 $files = foreach ($w in 'Normal', 'SemiBold') {

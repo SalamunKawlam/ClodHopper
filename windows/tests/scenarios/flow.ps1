@@ -20,9 +20,9 @@ Invoke-Refresh -Quiet; Wait-J; $script:Win.UpdateLayout()
 # 2. Copy page: from Work(C) to Alex(A)
 Click $ui.OpenCopyPage
 "2. Copy page opened: from $(Get-ShortName $script:CopyFrom) to $(Get-ShortName $script:CopyTo): '$($ui.CopySummary.Text)' button '$($ui.CopyGo.Content)'"
-(@($ui.FromChips.Children | ? { $_.Tag -eq $C })[0]).IsChecked = $true
-"   picked from=cccccccc: to-chip for C disabled: $(-not (@($ui.ToChips.Children | ? { $_.Tag -eq $C })[0]).IsEnabled); list: $(@($script:CopyRows | % { "$($_.Title) ($($_.Detail))" }) -join '; ')"
-(@($ui.ToChips.Children | ? { $_.Tag -eq $A })[0]).IsChecked = $true
+Set-CopyPick 'from' $C
+"   picked from=cccccccc: list: $(@($script:CopyRows | % { "$($_.Title) ($($_.Detail))" }) -join '; ')"
+Set-CopyPick 'to' $A
 "   to=Alex: '$($ui.CopySummary.Text)' button '$($ui.CopyGo.Content)'"
 Click $ui.CopyGo; Wait-J
 "   After copy: 'Only in C' in $(Where-Chat local_s3) (want AC); page: home=$($ui.HomePage.Visibility -eq 'Visible')"; Home

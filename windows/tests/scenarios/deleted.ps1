@@ -42,7 +42,7 @@ Ok '   not put back in B, C keeps its card and mark' ((State local_s2) -eq 'A:ca
 Click $ui.DeletedBtn; $script:Win.UpdateLayout()
 $item = @($ui.DeletedList.ItemsSource)[0]
 "3. Review page: '$($item.Title)' / '$($item.Detail)'"
-Ok '   detail names where it was deleted and where it still is' ($item.Detail -like 'Deleted in Account cccccccc on *Deleted in Sam on *Still in Alex')
+Ok '   detail names where it was deleted, the avatars where it still is' ($item.Detail -like 'Deleted in Account cccccccc and Sam *' -and ((@($item.Who) | % { "$($_.Tip) $($_.Full)" }) -join ', ') -eq 'In Alex 1, Deleted in Sam 0, Deleted in Account cccccccc 0')
 
 # 4. Bring back, by clicking the row's button
 $cont = $ui.DeletedList.ItemContainerGenerator.ContainerFromItem($item)
@@ -76,8 +76,8 @@ $extra = @(Get-ChildItem $cs -Recurse -File | ? { $_.Name -like '*s2*' -and -not
 
 # 8. Copy page never offers it to an account that deleted it
 Open-CopyPage
-(@($ui.FromChips.Children | ? { $_.Tag -eq $A })[0]).IsChecked = $true
-(@($ui.ToChips.Children | ? { $_.Tag -eq $B })[0]).IsChecked = $true
+Set-CopyPick 'from' $A
+Set-CopyPick 'to' $B
 Ok '8. copy Alex -> Sam does not list it' (-not (@($script:CopyRows | ? { $_.Key -eq 'local_s2' }).Count))
 Show-Page 'home'
 

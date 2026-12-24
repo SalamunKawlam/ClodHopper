@@ -27,7 +27,10 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke
 .window{--bar:36px}
 .page{position:absolute;inset:var(--bar) 0 0;display:none;flex-direction:column;background:var(--bg)}
 .page.on{display:flex;animation:in .2s ease-out}
-.page.on.back{animation-name:inback}
+/* The cover stays where it is; what is under it slides in */
+#home.on,.sheet.on{animation:none}
+.sheet.on .rest{animation:in .2s ease-out}
+#home.back .scroll>:not(.cover){animation:inback .2s ease-out}
 @keyframes in{from{opacity:0;transform:translateX(20px)}}
 @keyframes inback{from{opacity:0;transform:translateX(-20px)}}
 @keyframes drop{from{opacity:0;transform:translateY(-8px)}}
@@ -143,38 +146,74 @@ footer{display:flex;align-items:center;gap:8px;padding:8px 24px 8px 34px;border-
 footer span{flex:1}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--track);transition:background .2s}
 .dot.open{background:var(--ok)}.dot.wait{background:var(--amber)}
-/* The other pages: the arrow back in the corner, a card as tall as its list, and the buttons in a bar like Home's */
+/* The other pages: a smaller cover with a picture of what the page does, a card as tall
+   as its list, and what happens next in a bar like Home's */
 .sheet{padding:0 32px;overflow-y:auto}
-.sheet .back.icon{margin:8px 0 8px -8px}
-.sheet h1{font-size:24px;line-height:32px}
-.sheet p{margin:4px 0 16px;color:var(--dim)}
-.list{flex:0 1 auto;min-height:64px;margin-bottom:24px;overflow-y:auto;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px}
-.none{display:grid;justify-items:center;gap:12px;text-align:center;color:var(--dim);padding:36px 20px}
-.none svg{width:28px;height:28px;color:var(--ok)}
+.sheet h1{font-size:24px;line-height:32px;font-weight:600;letter-spacing:-.01em;color:var(--logo)}
+.sheet .back{position:relative;margin:0 0 4px -8px;color:var(--logo)}
+.small{flex:none;height:152px;padding:4px 248px 0 32px}
+.small>svg{right:32px;width:200px;height:128px}
+.small .hill{right:0;height:48px}.small .front{height:26px}
+.small p{position:relative;margin:4px 0 0;color:var(--sky-text)}
+/* The burst comes up and the chats arrive, once */
+.small .sun{animation:rise .7s cubic-bezier(.2,.8,.3,1) both}
+.small .a,.small .b,.small .c{animation:arrive .42s .22s cubic-bezier(.2,.8,.3,1) both}
+.small .b{animation-delay:.33s}.small .c{animation-delay:.44s}
+.small .hop{animation:hop .7s .25s cubic-bezier(.2,.8,.3,1) both}
+@keyframes rise{from{transform:translateY(56px)}}
+@keyframes arrive{from{opacity:0;transform:translateY(14px)}}
+@keyframes hop{from{opacity:0;transform:translate(-66px,22px)}}
+.dashed{fill:none;stroke:#e08a63;stroke-width:1.5;stroke-dasharray:3.9 3.3}
+.dots{fill:none;stroke:#e08a63;stroke-width:1.5;stroke-dasharray:.1 5.1;stroke-linecap:round}
+.rest{flex:1 0 auto;display:flex;flex-direction:column;height:0;min-height:220px;padding:8px 0 16px}
+.list{flex:0 1 auto;display:flex;flex-direction:column;min-height:112px;overflow:hidden;background:var(--card);border:1px solid var(--line);border-radius:8px}
+.rows{overflow-y:auto;padding:4px}
+.head{flex:none;border-bottom:1px solid var(--line);padding:10px 16px!important;border-radius:0!important}
+.none{display:grid;justify-items:center;margin:auto;padding:0 24px 40px;text-align:center;color:var(--dim)}
+.none i{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:var(--good-bg);color:var(--ok)}
+.none svg{width:24px;height:24px;stroke-width:2}
+.none b{margin:16px 0 4px;font-size:16px;font-weight:600;color:var(--text)}
 .item{display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:6px;transition:background .1s}
 label.item:hover{background:rgba(var(--tint),.04)}
 label.item:active{background:rgba(var(--tint),.07)}
 .item>div{flex:1;min-width:0}
 .item .sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#deletedList{padding:0}
-.del{padding:12px 16px}
-.del+.del{border-top:1px solid var(--line);border-radius:0}
-.del .sub{white-space:pre-line}
-.del .link{height:32px;margin-right:-4px;color:var(--danger)}
+#deletedList .rows{padding:0}
+.del{padding:12px 16px;border-radius:0}
+.del+.del{border-top:1px solid var(--line)}
+.del .btn:last-child:hover{color:var(--danger)}
+/* Which accounts have a chat: filled where it is, hollow where it isn't, with a dot where
+   newer messages are missing. Ticking a chat or pointing at a button shows how it would be. */
+.in{display:flex;gap:6px;flex:none}
+.at{position:relative;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;color:var(--dim);font-size:11px;font-weight:600;line-height:1}
+.at::before{content:"";position:absolute;inset:1px;border:1px dashed var(--track);border-radius:50%}
+.at>svg{width:12px;height:12px;stroke-width:2.2}
+.av.s{width:24px;height:24px;font-size:12px}.av.s svg{width:14px;height:14px}
+.at .av{position:absolute;inset:0;opacity:0;transition:opacity .18s}
+.at::after{content:"";position:absolute;right:-3px;bottom:-2px;box-sizing:border-box;width:12px;height:12px;border-radius:50%;background:var(--amber);border:2px solid var(--card);opacity:0;transition:opacity .18s}
+.at.full .av,.at.late::after{opacity:1}
+:checked~.in .at:not(.stay) .av,.all .at:not(.stay) .av{opacity:1}
+:checked~.in .at:not(.stay)::after,.all .at:not(.stay)::after,.gone .at::after,.gone .at .av{opacity:0}
 input[type=checkbox].tick{appearance:none;-webkit-appearance:none;width:18px;height:18px;margin:0;border:1px solid var(--track);border-radius:5px;background:var(--field) no-repeat center/12px;transition:background-color .12s,transform .08s;flex:none}
 input[type=checkbox].tick:checked{background-color:var(--accent);border-color:transparent;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 6.5 4.8 9 10 3.2'/%3E%3C/svg%3E")}
+input[type=checkbox].tick:indeterminate{background-color:var(--accent);border-color:transparent;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' stroke='white' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M2.500 6h7'/%3E%3C/svg%3E")}
 label:active .tick{transform:scale(.9)}
-.end{display:flex;align-items:center;gap:8px;flex:none;position:sticky;bottom:0;margin:auto -32px 0;padding:12px 32px;background:var(--bg);border-top:1px solid var(--line)}
-.end .link{margin-right:auto;margin-left:-8px}
-.sides{margin:16px 0;background:var(--card);border:1px solid var(--line);border-radius:8px}
-.sides>div{display:flex;padding:12px 16px}.sides>div+div{border-top:1px solid var(--line)}
-.sides b{flex:none;width:48px;font-weight:400;line-height:32px;color:var(--dim)}
-.chips{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
-.chip{display:flex;align-items:center;gap:8px;max-width:100%;height:32px;padding:0 12px 0 3px;border-radius:16px;background:var(--card);border:1px solid var(--line);transition:background .12s,box-shadow .12s}
-.chip .av{width:24px;height:24px;font-size:12px}.chip .av svg{width:14px;height:14px}
-.chip:hover{background:linear-gradient(rgba(var(--tint),.05),rgba(var(--tint),.05)),var(--card)}
-.chip:active{background:linear-gradient(rgba(var(--tint),.1),rgba(var(--tint),.1)),var(--card)}
-.chip[aria-checked=true]{border-color:var(--link);box-shadow:inset 0 0 0 1px var(--link);background:linear-gradient(color-mix(in srgb,var(--link) 12%,transparent),color-mix(in srgb,var(--link) 12%,transparent)),var(--card)}
+.end{display:flex;align-items:center;gap:16px;flex:none;position:sticky;bottom:0;z-index:1;margin:auto -32px 0;padding:12px 32px;background:var(--bg);border-top:1px solid var(--line);color:var(--dim)}
+.end span{flex:1;min-width:0}
+/* Copying: from one account to the other, and a button that trades them */
+.route{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);flex:none;margin-bottom:8px;background:var(--card);border:1px solid var(--line);border-radius:8px}
+.side{display:flex;align-items:center;gap:12px;height:70px;padding:0 32px 0 16px;border-radius:7px 0 0 7px;transition:background .12s}
+#to{padding:0 16px 0 32px;border-radius:0 7px 7px 0;border-left:1px solid var(--line)}
+.side:hover{background:rgba(var(--tint),.035)}.side:active,.side.lit{background:rgba(var(--tint),.07)}
+.side .av{width:36px;height:36px;font-size:16px}
+.side div{flex:1;min-width:0}.side .name{font-weight:600}
+.side>svg{width:12px;height:12px;stroke-width:2.4;transition:transform .2s ease-out}
+.side .av svg,.menu .av svg{transform:none}
+.swap{position:absolute;z-index:1;left:50%;top:50%;display:grid;place-items:center;width:32px;height:32px;margin:-16px;border-radius:50%;background:var(--card);border:1px solid var(--line);box-shadow:0 1px 1px rgba(0,0,0,.04);transition:background .12s}
+.swap:hover{background:linear-gradient(rgba(var(--tint),.05),rgba(var(--tint),.05)),var(--card)}
+.swap:active{background:linear-gradient(rgba(var(--tint),.1),rgba(var(--tint),.1)),var(--card)}
+.swap svg{width:18px;height:18px}
+.menu .av{margin:-2px 0 -2px -4px}.menu .name{flex:1}
 dialog{border:0;padding:0;border-radius:12px;width:min(420px,calc(100vw - 48px));background:var(--card);color:var(--text);box-shadow:0 16px 48px rgba(0,0,0,.28)}
 dialog[open]{animation:pop .18s ease-out}
 dialog::backdrop{background:rgba(0,0,0,.38);animation:fade .15s}
@@ -203,7 +242,7 @@ dialog::backdrop{background:rgba(0,0,0,.38);animation:fade .15s}
 .menu svg{width:15px;height:15px}
 .menu hr{border:0;border-top:1px solid var(--line);margin:4px -4px}
 [hidden]{display:none!important}
-@media (prefers-reduced-motion:reduce){.page.on,.info,.menu,.fresh,dialog[open],dialog::backdrop{animation:none}*{transition:none!important}}
+@media (prefers-reduced-motion:reduce){.page.on,.sheet.on .rest,#home.back .scroll>:not(.cover),.small g,.info,.menu,.fresh,dialog[open],dialog::backdrop{animation:none}*{transition:none!important}}
 </style>
 </head>
 <body>
@@ -236,23 +275,28 @@ dialog::backdrop{background:rgba(0,0,0,.38);animation:fade .15s}
   <footer><i class="dot" id="dot"></i><span id="claude"></span><button class="link" id="report" title="Copies technical details to send if something doesn't work. No sign-ins, names or chats.">Copy report</button><button class="link" id="claudeBtn"></button></footer>
 </div>
 <div class="page sheet" id="sync">
-  <button class="icon back" aria-label="Back"><svg viewBox="0 0 20 20"><path d="M9 4l-6 6 6 6M3.500 10H17"/></svg></button><h1>Sync specific chats</h1>
-  <p>These chats are different between accounts. Tick the ones to sync; each ends up in every account, with every message.</p>
-  <div class="list" id="syncList"></div>
-  <div class="end"><button class="link" id="syncAllTick">Select all</button><button class="btn back">Cancel</button><button class="btn main" id="syncGo">Sync</button></div>
+  <div class="cover small" data-picture="sync"><button class="icon back" aria-label="Back"><svg viewBox="0 0 20 20"><path d="M9 4l-6 6 6 6M3.500 10H17"/></svg></button><h1>Sync specific chats</h1><p>Tick a chat, and every account gets it with every message.</p></div>
+  <div class="rest">
+    <div class="list" id="syncList"><label class="item head"><input type="checkbox" class="tick"><div>Select all</div><span class="sub"></span></label><div class="rows"></div></div>
+    <div class="none" id="syncNone"><i><svg viewBox="0 0 20 20"><path d="M4 10.500l4 4 8-9"/></svg></i><b>Nothing to sync</b>Every account already has the same chats.</div>
+  </div>
+  <div class="end"><span id="syncNote"></span><button class="btn main" id="syncGo">Sync</button></div>
 </div>
 <div class="page sheet" id="copy">
-  <button class="icon back" aria-label="Back"><svg viewBox="0 0 20 20"><path d="M9 4l-6 6 6 6M3.500 10H17"/></svg></button><h1>Copy chats to another account</h1>
-  <div class="sides"><div><b>From</b><div class="chips" id="from" role="radiogroup" aria-label="Copy from"></div></div>
-  <div><b>To</b><div class="chips" id="to" role="radiogroup" aria-label="To"></div></div></div>
-  <p id="copyText" style="margin:0 0 8px"></p>
-  <div class="list" id="copyList"></div>
-  <div class="end"><button class="link" id="copyAllTick">Clear selection</button><button class="btn back">Cancel</button><button class="btn main" id="copyGo">Copy</button></div>
+  <div class="cover small" data-picture="copy"><button class="icon back" aria-label="Back"><svg viewBox="0 0 20 20"><path d="M9 4l-6 6 6 6M3.500 10H17"/></svg></button><h1>Copy chats</h1><p>From one account to another. Nothing is deleted.</p></div>
+  <div class="rest">
+    <div class="route"><button class="side" id="from" aria-haspopup="menu"></button><button class="side" id="to" aria-haspopup="menu"></button><button class="swap" id="swap" title="Swap the two" aria-label="Swap the two accounts"><svg viewBox="0 0 20 20"><path d="M3.500 7h13M13.500 4l3 3-3 3M16.500 13h-13M6.500 10l-3 3 3 3"/></svg></button></div>
+    <div class="list" id="copyList"><label class="item head"><input type="checkbox" class="tick"><div>Select all</div><span class="sub"></span></label><div class="rows"></div></div>
+    <div class="none" id="copyNone"><i><svg viewBox="0 0 20 20"><path d="M4 10.500l4 4 8-9"/></svg></i><b></b><span></span></div>
+  </div>
+  <div class="end"><span id="copyNote"></span><button class="btn main" id="copyGo">Copy</button></div>
 </div>
 <div class="page sheet" id="deleted">
-  <button class="icon back" aria-label="Back"><svg viewBox="0 0 20 20"><path d="M9 4l-6 6 6 6M3.500 10H17"/></svg></button><h1>Deleted in some accounts</h1>
-  <p>Each of these chats was deleted in one account but is still in another. Bring it back to put it in every account again, or delete it everywhere.</p>
-  <div class="list" id="deletedList"></div>
+  <div class="cover small" data-picture="deleted"><button class="icon back" aria-label="Back"><svg viewBox="0 0 20 20"><path d="M9 4l-6 6 6 6M3.500 10H17"/></svg></button><h1>Deleted in some accounts</h1><p>Bring a chat back to every account, or delete it everywhere.</p></div>
+  <div class="rest">
+    <div class="list" id="deletedList"><div class="rows"></div></div>
+    <div class="none" id="deletedNone"><i><svg viewBox="0 0 20 20"><path d="M4 10.500l4 4 8-9"/></svg></i><b>All decided</b>No chat is deleted in one account and kept in another.</div>
+  </div>
 </div>
 <dialog id="ask"><form method="dialog"><div class="body"><h3 id="askTitle"></h3><p id="askText"></p>
   <label class="sw" id="askSw"><div>Sync chats first<div class="sub" id="askSwText"></div></div><input type="checkbox" role="switch" id="askSwitch"></label>
@@ -319,17 +363,18 @@ function paint() {
   tintBar();
 }
 // The strip under the window's title bar has the colour of the page's top edge: the
-// cover, or the page. In a browser, Safari colours its own bar the same way.
+// cover, or the page once that is scrolled away. In a browser, Safari colours its own bar the same way.
 let tint = '';
 function tintBar() {
-  const v = $('home').classList.contains('on') && $('homeScroll').scrollTop < 130 ? '--sky' : '--bg';
+  const on = document.querySelector('.page.on');
+  const v = (on.id === 'home' ? $('homeScroll') : on).scrollTop < 130 ? '--sky' : '--bg';
   const c = getComputedStyle(document.documentElement).getPropertyValue(v).trim();
   if (c === tint) return; tint = c;
   document.querySelector('meta[name=theme-color]').content = c;
   document.body.style.setProperty('--top', c);
 }
 systemDark.addEventListener('change', paint);
-$('homeScroll').addEventListener('scroll', tintBar);
+addEventListener('scroll', tintBar, true);
 const save = (changes) => run('settings', { Mode: st.settings.SwitchSync, Sync: st.settings.LastSync, Theme: st.settings.Theme, ...changes });
 
 // ---- Cover ----
@@ -464,6 +509,7 @@ function info(text, warn) {
 function show(page) {
   for (const p of document.querySelectorAll('.page')) { p.classList.toggle('back', page === 'home'); p.classList.toggle('on', p.id === page); }
   tintBar();
+  setTimeout(() => $('home').classList.remove('back'), 300);   // so nothing on Home slides in again later
 }
 for (const b of document.querySelectorAll('.back')) if (b.tagName === 'BUTTON') b.onclick = () => show('home');
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { if (menuEl) closeMenu(); else show('home'); } });
@@ -471,17 +517,19 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.querySe
 // ---- Menus ----
 let menuEl = null, menuBtn = null;
 function closeMenu(focus) { if (!menuEl) return; menuEl.remove(); menuEl = null; menuBtn.classList.remove('lit'); if (focus) menuBtn.focus({ focusVisible: false }); }
-function menu(btn, items, left) {
+function menu(btn, items, left, wide) {
   const again = menuBtn === btn && menuEl; closeMenu(); if (again) return;
   menuBtn = btn; btn.classList.add('lit');
   menuEl = document.createElement('div'); menuEl.className = 'menu'; menuEl.setAttribute('role', 'menu');
   for (const i of items) {
     if (!i) { menuEl.append(document.createElement('hr')); continue; }
     const b = document.createElement('button'); b.setAttribute('role', 'menuitem'); if (i.red) b.className = 'red';
-    b.innerHTML = (i.icon ? svg(i.icon) : '<svg></svg>') + esc(i.text);
+    b.innerHTML = i.face ? `<span class="av ${i.face[0]}">${i.face[1]}</span><span class="name">${esc(i.text)}</span>${i.on ? svg('check') : ''}` : (i.icon ? svg(i.icon) : '<svg></svg>') + esc(i.text);
+    if (i.face) { b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', !!i.on); }
     b.onclick = () => { closeMenu(true); i.go(); };
     menuEl.append(b);
   }
+  if (wide) menuEl.style.width = btn.offsetWidth + 'px';
   document.body.append(menuEl);
   const r = btn.getBoundingClientRect(), m = menuEl.getBoundingClientRect();
   menuEl.style.left = Math.max(8, Math.min(left ? r.left : r.right - m.width, innerWidth - m.width - 8)) + 'px';
@@ -757,29 +805,50 @@ function when(ms) {
   return t.toLocaleDateString([], { day: 'numeric', month: 'short' });
 }
 const who = (r, ...k) => Object.keys(r.status).filter((id) => k.includes(r.status[id]) && st.accounts.includes(id)).map(nameOf).sort();
-function detail(r) {
-  const s = who(r, 'split'), b = who(r, 'behind'), m = who(r, 'missing');
-  return [s.length && `Continued separately in ${join(s)}`, b.length && `Out of date in ${join(b)}`, m.length > 2 ? `Not in ${m.length} accounts` : m.length && `Not in ${join(m)}`, isDeleted(r) && `Stays out of ${join(who(r, 'deleted'))}, deleted there`].filter(Boolean).join('  \u00b7  ');
+// With names, or shorter where the avatars show which accounts.
+function detail(r, short) {
+  const s = who(r, 'split'), b = who(r, 'behind'), m = who(r, 'missing'), d = who(r, 'deleted'), some = (a) => short && a.length > 1 || a.length > 2 ? `${a.length} accounts` : join(a);
+  return [s.length && (short ? 'Continued separately' : `Continued separately in ${join(s)}`), b.length && `Out of date in ${short ? some(b) : join(b)}`, m.length && `Not in ${some(m)}`, d.length && (short ? `Stays out of ${some(d)}` : `Stays out of ${join(d)}, deleted there`)].filter(Boolean).join('  \u00b7  ');
 }
-function ticks(box, rows, all, go, verb, none) {
-  box.innerHTML = rows.length ? '' : `<div class="none">${svg('done')}${esc(none)}</div>`;
+// The accounts in the order they're shown everywhere, and an account's avatar.
+const order = () => Object.keys(data.counts).sort((a, b) => ((b === st.signedIn) - (a === st.signedIn)) || (!!st.names[b] - !!st.names[a]) || nameOf(a).localeCompare(nameOf(b)));
+const faceOf = (id) => [st.looks[id] ? st.looks[id].Color : 'gray', face(st.names[id] || '', st.looks[id] ? st.looks[id].Icon : '')];
+const MOST = 5;   // when there are more accounts than fit in a row, words say it instead
+function avatars(r, keep = []) {
+  const ids = order(); if (ids.length > MOST) return '';
+  const HAS = { ok: 'In X', behind: 'In X, without the newest messages', split: 'Continued separately in X', stuck: 'Continued separately in X' };
+  return `<span class="in" aria-hidden="true">${ids.map((id) => {
+    const s = r.status[id], f = faceOf(id), tip = (HAS[s] || (s === 'deleted' ? 'Deleted in X' : 'Not in X')).replace('X', () => nameOf(id));
+    return `<span class="at${HAS[s] ? ' full' : ''}${HAS[s] && s !== 'ok' ? ' late' : ''}${keep.includes(s) ? ' stay' : ''}" title="${esc(tip)}">${f[1]}<span class="av s ${f[0]}">${f[1]}</span></span>`;
+  }).join('')}</span>`;
+}
+// A list of chats to tick, its "Select all" and its button. Empty: a line instead of the list.
+function ticks(page, rows, verb, note) {
+  const list = $(page + 'List'), all = list.querySelector('.tick'), n0 = list.querySelector('.head .sub'), box = list.querySelector('.rows'), go = $(page + 'Go');
+  list.hidden = go.parentNode.hidden = !rows.length; $(page + 'None').hidden = !!rows.length;
   const upd = () => {
     const n = rows.filter((r) => r.on).length;
     go.textContent = n ? `${verb} ${chats(n)}` : verb; go.disabled = !n;
-    all.textContent = n && n === rows.length ? 'Clear selection' : 'Select all'; all.style.visibility = rows.length ? '' : 'hidden';
+    all.checked = n > 0 && n === rows.length; all.indeterminate = n > 0 && n < rows.length;
+    n0.textContent = n ? `${n} of ${rows.length} selected` : chats(rows.length);
+    $(page + 'Note').textContent = note(n);
   };
-  for (const r of rows) {
+  box.replaceChildren(...rows.map((r) => {
     const l = document.createElement('label'); l.className = 'item';
-    l.innerHTML = `<input type="checkbox" class="tick"><div><div class="name" title="${esc(r.title)}">${esc(r.title)}</div><div class="sub">${esc(r.detail)}</div></div><span class="sub">${when(r.progress)}</span>`;
+    l.innerHTML = `<input type="checkbox" class="tick"><div><div class="name" title="${esc(r.title)}">${esc(r.title)}</div><div class="sub" title="${esc(r.tip || r.detail)}">${esc(r.detail)}</div></div>${r.end}`;
     r.box = l.firstChild; r.box.checked = r.on; r.box.onchange = () => { r.on = r.box.checked; upd(); };
-    box.append(l);
-  }
-  all.onclick = () => { const v = rows.some((r) => !r.on); for (const r of rows) r.on = r.box.checked = v; upd(); };
+    return l;
+  }));
+  box.scrollTop = 0;
+  all.onchange = () => { const v = rows.some((r) => !r.on); for (const r of rows) r.on = r.box.checked = v; upd(); };
   upd();
 }
 function openSync() {
-  const rows = data.rows.filter(differs).map((r) => ({ key: r.key, title: r.title, progress: r.progress, detail: detail(r), on: false }));
-  ticks($('syncList'), rows, $('syncAllTick'), $('syncGo'), 'Sync', 'Every chat is already the same in every account.');
+  const rows = data.rows.filter(differs).map((r) => {
+    const end = avatars(r, ['gone', 'stuck', 'deleted']), tip = detail(r);   // a chat stays out of the account it was deleted in
+    return { key: r.key, title: r.title, tip, detail: [when(r.progress), end ? detail(r, true) : tip].filter(Boolean).join('  \u00b7  '), end, on: false };
+  });
+  ticks('sync', rows, 'Sync', (n) => n ? 'Nothing is deleted, and you can undo it.' : 'Tick the chats to sync.');
   $('syncGo').onclick = () => { const k = rows.filter((r) => r.on).map((r) => r.key); sync({ Keys: k }, { title: `Sync ${chats(k.length)}`, yes: 'Sync' }); };
   show('sync');
 }
@@ -793,46 +862,70 @@ $('openCopy').onclick = () => {
   if (!ids.includes(to) || to === from) to = ids.filter((i) => i !== from).sort((a, b) => !!st.names[b] - !!st.names[a])[0];
   drawCopy(); show('copy');
 };
-function drawCopy(focus) {
-  const ids = Object.keys(data.counts).sort((a, b) => ((b === st.signedIn) - (a === st.signedIn)) || (!!st.names[b] - !!st.names[a]) || nameOf(a).localeCompare(nameOf(b)));
-  for (const side of ['from', 'to']) {
-    $(side).replaceChildren(...ids.map((id) => {
-      const b = document.createElement('button'), cur = side === 'from' ? from : to;
-      b.className = 'chip'; b.innerHTML = `<span class="av ${st.looks[id] ? st.looks[id].Color : 'gray'}" aria-hidden="true">${face(st.names[id] || '', st.looks[id] ? st.looks[id].Icon : '')}</span><span class="name">${esc(nameOf(id))}</span>`; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', id === cur);
-      // Picking the account that's on the other side swaps the two.
-      b.onclick = () => { if (side === 'from') { if (id === to) to = from; from = id; } else { if (id === from) from = to; to = id; } drawCopy([side, id]); };
-      return b;
-    }));
+// Picking the account that's on the other side swaps the two.
+function pickSide(side, id) {
+  const was = [from, to];
+  if (side === 'from') { if (id === to) to = from; from = id; } else { if (id === from) from = to; to = id; }
+  if (from === was[0] && to === was[1]) return;
+  drawCopy();
+  if (calm.matches || !document.body.animate) return;
+  // What changed glides in: both sides when they trade places, each from the other.
+  const swapped = from === was[1] && to === was[0], ease = { duration: 200, easing: 'ease-out' };
+  const glide = (el, x, y) => el.animate([{ opacity: 0, transform: `translate(${x}px,${y}px)` }, {}], ease);
+  for (const [k, x, moved] of [['from', 40, from !== was[0]], ['to', -40, to !== was[1]]]) if (moved) for (const el of [...$(k).children].slice(0, 2)) glide(el, swapped ? x : 0, swapped ? 0 : 8);
+  if (swapped) $('swap').firstElementChild.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(180deg)' }], { duration: 260, easing: 'ease-out' });
+  glide($('copyList').hidden ? $('copyNone') : $('copyList'), 0, 8);
+  document.querySelector('#copy .hop').animate([{ opacity: 0, transform: 'translate(-66px,22px)' }, {}], { duration: 600, easing: 'cubic-bezier(.2,.8,.3,1)' });
+}
+$('swap').onclick = () => pickSide('from', to);
+for (const side of ['from', 'to']) $(side).onclick = () => menu($(side), order().map((id) => ({ text: nameOf(id), face: ['s ' + faceOf(id)[0], faceOf(id)[1]], on: id === (side === 'from' ? from : to), go: () => pickSide(side, id) })), true, true);
+function drawCopy() {
+  for (const [side, id] of [['from', from], ['to', to]]) {
+    const f = faceOf(id);
+    $(side).innerHTML = `<span class="av ${f[0]}" aria-hidden="true">${f[1]}</span><div><div class="sub">${side === 'from' ? 'From' : 'To'}</div><div class="name">${esc(nameOf(id))}</div></div><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 7l6 6 6-6"/></svg>`;
   }
-  if (focus) [...$(focus[0]).children][ids.indexOf(focus[1])].focus({ focusVisible: false });
   const F = nameOf(from), T = nameOf(to), rows = [];
   for (const r of data.rows) {
     const sf = r.status[from], s = r.status[to];
     if (!sf || ['missing', 'gone', 'deleted'].includes(sf) || !['missing', 'behind', 'split'].includes(s)) continue;
     if (s === 'behind' && sf === 'behind') { const a = r.reach[from], b = r.reach[to]; if (a && b && (a.leaf === b.leaf || a.progress <= b.progress)) continue; }
-    rows.push({ key: r.key, title: r.title, progress: r.progress, on: true, detail: { missing: `Not in ${T} yet`, behind: `Out of date in ${T}`, split: 'Continued separately in both; copying joins them' }[s] });
+    rows.push({ key: r.key, title: r.title, end: `<span class="sub">${when(r.progress)}</span>`, on: true, detail: { missing: `Not in ${T} yet`, behind: `Has newer messages than in ${T}`, split: 'Continued separately in both; copying joins them' }[s] });
   }
-  $('copyText').hidden = !rows.length;
-  $('copyText').textContent = rows.length ? `${chats(rows.length)} from ${F} ${rows.length === 1 ? 'is' : 'are'} missing or out of date in ${T}. Only ${T} changes.` : '';
-  ticks($('copyList'), rows, $('copyAllTick'), $('copyGo'), 'Copy', `${T} already has every chat from ${F}, up to date.`);
+  $('copyNone').children[1].textContent = `${T} is up to date`; $('copyNone').children[2].textContent = `It already has every chat from ${F}.`;
+  ticks('copy', rows, 'Copy', () => `Only ${T} changes, and you can undo it.`);
   $('copyGo').onclick = () => { const k = rows.filter((r) => r.on).map((r) => r.key); sync({ From: from, To: to, Keys: k }, { title: `Copy ${chats(k.length)} to ${T}`, yes: 'Copy' }); };
 }
 function drawDeleted() {
-  const box = $('deletedList'), rows = data.rows.filter(isDeleted);
-  box.innerHTML = rows.length ? '' : `<div class="none">${svg('done')}Nothing left to decide.</div>`;
-  for (const r of rows) {
-    const inn = Object.keys(r.deletedAt).sort((a, b) => nameOf(a).localeCompare(nameOf(b))), still = who(r, 'ok', 'behind', 'split', 'stuck');
-    const parts = inn.map((id) => `Deleted in ${nameOf(id)} on ${new Date(r.deletedAt[id]).toLocaleDateString([], { day: 'numeric', month: 'short' })}`);
-    const where = parts.join('  \u00b7  ') + (still.length ? `\nStill in ${join(still)}` : '');
+  const rows = data.rows.filter(isDeleted);
+  $('deletedList').hidden = !rows.length; $('deletedNone').hidden = !!rows.length;
+  // Once every chat is decided, the picture's missing chat is there too.
+  document.querySelector('#deleted .b').innerHTML = rows.length ? NO_CHAT : CHAT;
+  $('deletedList').firstElementChild.replaceChildren(...rows.map((r) => {
+    const inn = Object.keys(r.deletedAt).map(nameOf).sort((a, b) => a.localeCompare(b)), still = who(r, 'ok', 'behind', 'split', 'stuck'), end = avatars(r, ['gone', 'stuck']);
+    const last = Math.max(0, ...Object.values(r.deletedAt).map((t) => +new Date(t) || 0));
+    const where = [`Deleted in ${join(inn)}`, last && new Date(last).toLocaleDateString([], { day: 'numeric', month: 'short' }), !end && still.length && `Still in ${join(still)}`].filter(Boolean).join('  \u00b7  ');
     const d = document.createElement('div'); d.className = 'item del';
-    d.innerHTML = `<div><div class="name" title="${esc(r.title)}">${esc(r.title)}</div><div class="sub">${esc(where)}</div></div><button class="link">Delete everywhere</button><button class="btn">Bring back</button>`;
-    const t = r.title.length > 48 ? r.title.slice(0, 46) + '...' : r.title, [x, b] = d.querySelectorAll('button');
-    b.onclick = () => sync({ Keys: [r.key], Decide: { [r.key]: 'restore' } }, { title: `Bring back "${t}"?`, text: `It goes back into ${join(inn.map(nameOf))}, with every message, and into any other account that doesn't have it.`, yes: 'Bring back' }, 'deleted');
+    d.innerHTML = `<div><div class="name" title="${esc(r.title)}">${esc(r.title)}</div><div class="sub" title="${esc(where)}">${esc(where)}</div></div>${end}<span class="split"><button class="btn">Bring back</button><button class="btn more" title="Delete everywhere" aria-label="Delete everywhere">${svg('trash')}</button></span>`;
+    const t = r.title.length > 48 ? r.title.slice(0, 46) + '...' : r.title, [b, x] = d.querySelectorAll('button');
+    // Pointing at a button shows where the chat would be then.
+    for (const [el, c] of [[b, 'all'], [x, 'gone']]) { el.onmouseenter = el.onfocus = () => d.classList.add(c); el.onmouseleave = el.onblur = () => d.classList.remove(c); }
+    b.onclick = () => sync({ Keys: [r.key], Decide: { [r.key]: 'restore' } }, { title: `Bring back "${t}"?`, text: `It goes back into ${join(inn)}, with every message, and into any other account that doesn't have it.`, yes: 'Bring back' }, 'deleted');
     x.onclick = () => sync({ Keys: [r.key], Decide: { [r.key]: 'delete' } }, { title: `Delete "${t}" everywhere?`, text: `It comes off the chat list in ${join(still)} too, the same as deleting it in Claude. Its conversation file stays on this Mac, and Undo last sync can bring it back.`, yes: 'Delete everywhere', danger: true, keepOpen: !r.inOpen }, 'deleted');
-    box.append(d);
-  }
+    return d;
+  }));
 }
-
+// The pictures on the other pages' covers, drawn from the same parts as Home's.
+const BUBBLE = 'M-13-11h26a6 6 0 0 1 6 6v9a6 6 0 0 1-6 6h-16l-8 7v-7h-2a6 6 0 0 1-6-6v-9a6 6 0 0 1 6-6z';
+const CHAT = `<path class="w" d="${BUBBLE}"/><rect x="-11" y="-5.500" width="22" height="3.600" rx="1.800" fill="#f2b08f"/><rect x="-11" y="1" width="14" height="3.600" rx="1.800" fill="#f2b08f"/>`;
+const NO_CHAT = `<path class="dashed" d="${BUBBLE}"/>`;
+for (const c of document.querySelectorAll('[data-picture]')) {
+  const what = c.dataset.picture, copy = what === 'copy', at = (x, y, inner) => `<g transform="translate(${x} ${y})">${inner}</g>`, layer = (inner) => `<svg viewBox="0 0 200 128" aria-hidden="true">${inner}</svg>`;
+  const [, hill, , front] = $('cover').querySelectorAll(':scope>svg');
+  const card = '<g transform="scale(.8)"><rect class="w" width="54" height="110" rx="9"/><path class="o" d="M21.500 14a5.500 5.500 0 1 1 11 0a5.500 5.500 0 1 1-11 0zM17 31a10 8.500 0 0 1 20 0q0 2-2 2h-16q-2 0-2-2z"/><rect class="p" x="10" y="42" width="34" height="5" rx="2.500"/></g>';
+  const cards = copy ? layer(at(4, 56, card) + at(153, 50, card) + '<path class="dots" d="M30 46C54 16 146 12 172 40"/>') : '';
+  const chat = copy ? at(100, 22, `<g class="hop">${CHAT}</g>`) : at(28, 54, `<g class="a">${CHAT}</g>`) + at(100, 28, `<g class="b">${CHAT}</g>`) + at(172, 50, `<g class="c">${CHAT}</g>`);
+  c.insertAdjacentHTML('afterbegin', layer(at(100, copy ? 112 : 114, `<g class="sun"><path class="o" transform="scale(${copy ? .62 : .8})" d="${$('sun').getAttribute('d')}"/></g>`)) + hill.outerHTML + cards + front.outerHTML + layer(chat));
+}
 // ---- Start ----
 const events = new EventSource('events');
 events.onmessage = async (m) => {

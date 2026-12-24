@@ -144,7 +144,7 @@ function Get-SplashData {
     }
     $shapes = [ordered]@{
         logo   = 'x:Name="LogoMark"[^>]*Data="([^"]+)"'
-        sun    = 'Data="([^"]+)">\s*<Path\.RenderTransform>\s*<TransformGroup><RotateTransform x:Name="SunTurn"'
+        sun    = '<Geometry x:Key="Sunrise">([^<]+)</Geometry>'
         hill   = '<Path Fill="\{DynamicResource Hill\}" Stretch="Fill"[^>]*Data="([^"]+)"'
         front  = '<Path Fill="\{DynamicResource Bg\}" Stretch="Fill"[^>]*Data="([^"]+)"'
         person = 'x:Name="LeftMove"[\s\S]*?Data="([^"]+)"'

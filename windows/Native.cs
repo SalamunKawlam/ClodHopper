@@ -30,6 +30,20 @@ public class AccountRow : INotifyPropertyChanged {
     public string GoVis { get { return (string)Get("GoVis"); } set { Set("GoVis", value); } }
     public string Sort { get { return (string)Get("Sort"); } set { Set("Sort", value); } }
 }
+// One chat in the lists on the other pages. Setting Ticked updates its box.
+public sealed class ChatRow : INotifyPropertyChanged {
+    public event PropertyChangedEventHandler PropertyChanged;
+    bool ticked;
+    public bool Ticked { get { return ticked; } set { if (ticked == value) return; ticked = value; var p = PropertyChanged; if (p != null) p(this, new PropertyChangedEventArgs("Ticked")); } }
+    public string Key { get; set; }
+    public string Title { get; set; }
+    public string Detail { get; set; }
+    public string Tip { get; set; }
+    public string When { get; set; }
+    public object Who { get; set; }
+    public object Row { get; set; }
+    public bool First { get; set; }
+}
 // Tells Windows where the top bar's own Maximize button is, so pointing at it
 // still offers Windows 11's snap layouts. Windows then handles the mouse there,
 // so this also reports when the button is pointed at (1), pressed (2) or neither (0).
