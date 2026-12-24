@@ -166,6 +166,16 @@ footer span{flex:1}
 .dashed{fill:none;stroke:#e08a63;stroke-width:1.5;stroke-dasharray:3.9 3.3}
 .dots{fill:none;stroke:#e08a63;stroke-width:1.5;stroke-dasharray:.1 5.1;stroke-linecap:round}
 .rest{flex:1 0 auto;display:flex;flex-direction:column;height:0;min-height:220px;padding:8px 0 16px}
+/* Above the chats to sync: a search, and the account whose chats are shown */
+#sync .rest{min-height:260px}
+.tools{display:flex;gap:8px;flex:none;margin-bottom:8px}
+.find{position:relative;flex:1;min-width:0}
+.find>svg{position:absolute;left:12px;top:8px;width:16px;height:16px;color:var(--dim);pointer-events:none}
+.find input{width:100%;height:32px;padding:0 34px 0 38px;border:1px solid var(--line);border-radius:7px;background:var(--field);-webkit-user-select:text;user-select:text}
+.find input::placeholder{color:var(--dim);opacity:1}
+.find input:focus{outline:2px solid var(--accent);outline-offset:-1px}
+.find .icon{position:absolute;right:4px;top:4px;width:24px;height:24px;border-radius:5px}.find .icon svg{width:14px;height:14px}
+#syncWho{width:178px;padding:0 12px}#syncWho .name{flex:1;text-align:left}
 .list{flex:0 1 auto;display:flex;flex-direction:column;min-height:112px;overflow:hidden;background:var(--card);border:1px solid var(--line);border-radius:8px}
 .rows{overflow-y:auto;padding:4px}
 .head{flex:none;border-bottom:1px solid var(--line);padding:10px 16px!important;border-radius:0!important}
@@ -173,6 +183,7 @@ footer span{flex:1}
 .none i{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:var(--good-bg);color:var(--ok)}
 .none svg{width:24px;height:24px;stroke-width:2}
 .none b{margin:16px 0 4px;font-size:16px;font-weight:600;color:var(--text)}
+.none .btn{margin-top:16px;color:var(--text)}
 .item{display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:6px;transition:background .1s}
 label.item:hover{background:rgba(var(--tint),.04)}
 label.item:active{background:rgba(var(--tint),.07)}
@@ -277,7 +288,9 @@ dialog::backdrop{background:rgba(0,0,0,.38);animation:fade .15s}
 <div class="page sheet" id="sync">
   <div class="cover small" data-picture="sync"><button class="icon back" aria-label="Back"><svg viewBox="0 0 20 20"><path d="M9 4l-6 6 6 6M3.500 10H17"/></svg></button><h1>Sync specific chats</h1><p>Tick a chat, and every account gets it with every message.</p></div>
   <div class="rest">
+    <div class="tools" id="syncTools"><div class="find"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.500" cy="8.500" r="5.500"/><path d="M12.700 12.700L17 17"/></svg><input type="text" id="syncFind" placeholder="Search chats" aria-label="Search chats" maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="icon" id="syncClear" title="Clear" aria-label="Clear the search" hidden><svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div><button class="btn pick" id="syncWho" title="Show the chats of one account" aria-haspopup="menu"><span class="name"></span><svg viewBox="0 0 20 20" stroke-width="2.400"><path d="M4 7l6 6 6-6"/></svg></button></div>
     <div class="list" id="syncList"><label class="item head"><input type="checkbox" class="tick"><div>Select all</div><span class="sub"></span></label><div class="rows"></div></div>
+    <div class="none" id="syncNot" hidden><b>No chats found</b><span></span><button class="btn">Show all chats</button></div>
     <div class="none" id="syncNone"><i><svg viewBox="0 0 20 20"><path d="M4 10.500l4 4 8-9"/></svg></i><b>Nothing to sync</b>Every account already has the same chats.</div>
   </div>
   <div class="end"><span id="syncNote"></span><button class="btn main" id="syncGo">Sync</button></div>
@@ -317,6 +330,7 @@ const I = {
   warn: '<path d="M10 3L2.500 16.500h15zM10 8v4M10 14.300v.1"/>', x: '<path d="M5 5l10 10M15 5L5 15"/>',
   trash: '<path d="M3.500 5.500h13M8 5V3h4v2M5 5.500l.800 11.500h8.400L15 5.500M8.300 8.500v5.500M11.700 8.500v5.500"/>',
   more: '<g fill="currentColor" stroke="none"><circle cx="4" cy="10" r="1.500"/><circle cx="10" cy="10" r="1.500"/><circle cx="16" cy="10" r="1.500"/></g>',
+  people: '<circle cx="7.500" cy="7" r="3"/><path d="M1.800 16.500c0-3.100 2.600-4.700 5.700-4.700s5.700 1.600 5.700 4.700M12.800 4.200a3 3 0 0 1 0 5.600M15.200 12.400c1.800.7 3 2.100 3 4.100"/>',
   work: '<path d="M4.5 6.5h11a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2V8.500a2 2 0 0 1 2-2zM7 6.500V5a1.500 1.500 0 0 1 1.500-1.500h3A1.500 1.500 0 0 1 13 5v1.500M2.500 11.200h15"/>',
   home: '<path d="M3 9.500L10 3l7 6.500V16a1 1 0 0 1-1 1h-3.500v-5h-5v5H4a1 1 0 0 1-1-1z"/>',
   school: '<path d="M10 4L1.500 8 10 12l8.500-4zM5 10v4c1.300 1.200 3 1.800 5 1.800s3.700-.6 5-1.800v-4"/>',
@@ -512,7 +526,12 @@ function show(page) {
   setTimeout(() => $('home').classList.remove('back'), 300);   // so nothing on Home slides in again later
 }
 for (const b of document.querySelectorAll('.back')) if (b.tagName === 'BUTTON') b.onclick = () => show('home');
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { if (menuEl) closeMenu(); else show('home'); } });
+addEventListener('keydown', (e) => {
+  if (document.querySelector('dialog[open]')) return;
+  const find = $('syncFind');
+  if (e.key === 'Escape') { if (menuEl) closeMenu(); else if (e.target === find && find.value) { find.value = ''; find.oninput(); } else show('home'); }
+  else if (e.key === 'f' && (e.metaKey || e.ctrlKey) && find.offsetParent) { e.preventDefault(); closeMenu(); find.focus(); find.select(); }
+});
 
 // ---- Menus ----
 let menuEl = null, menuBtn = null;
@@ -823,32 +842,50 @@ function avatars(r, keep = []) {
   }).join('')}</span>`;
 }
 // A list of chats to tick, its "Select all" and its button. Empty: a line instead of the list.
+// Returns a function that shows only some of them; a tick stays while its chat isn't shown.
 function ticks(page, rows, verb, note) {
+  let shown = rows;
   const list = $(page + 'List'), all = list.querySelector('.tick'), n0 = list.querySelector('.head .sub'), box = list.querySelector('.rows'), go = $(page + 'Go');
   list.hidden = go.parentNode.hidden = !rows.length; $(page + 'None').hidden = !!rows.length;
   const upd = () => {
-    const n = rows.filter((r) => r.on).length;
+    const n = rows.filter((r) => r.on).length, here = shown.filter((r) => r.on).length;
     go.textContent = n ? `${verb} ${chats(n)}` : verb; go.disabled = !n;
-    all.checked = n > 0 && n === rows.length; all.indeterminate = n > 0 && n < rows.length;
-    n0.textContent = n ? `${n} of ${rows.length} selected` : chats(rows.length);
-    $(page + 'Note').textContent = note(n);
+    all.checked = here > 0 && here === shown.length; all.indeterminate = here > 0 && here < shown.length;
+    n0.textContent = n ? `${n} of ${rows.length} selected` : shown.length < rows.length ? `${shown.length} of ${rows.length} chats` : chats(rows.length);
+    $(page + 'Note').textContent = note(n, n - here);
   };
-  box.replaceChildren(...rows.map((r) => {
+  for (const r of rows) {
     const l = document.createElement('label'); l.className = 'item';
     l.innerHTML = `<input type="checkbox" class="tick"><div><div class="name" title="${esc(r.title)}">${esc(r.title)}</div><div class="sub" title="${esc(r.tip || r.detail)}">${esc(r.detail)}</div></div>${r.end}`;
     r.box = l.firstChild; r.box.checked = r.on; r.box.onchange = () => { r.on = r.box.checked; upd(); };
-    return l;
-  }));
-  box.scrollTop = 0;
-  all.onchange = () => { const v = rows.some((r) => !r.on); for (const r of rows) r.on = r.box.checked = v; upd(); };
-  upd();
+    r.line = l;
+  }
+  all.onchange = () => { const v = shown.some((r) => !r.on); for (const r of shown) r.on = r.box.checked = v; upd(); };
+  const only = (is) => { shown = rows.filter(is); box.replaceChildren(...shown.map((r) => r.line)); box.scrollTop = 0; upd(); return shown.length; };
+  only(() => true);
+  return only;
 }
 function openSync() {
   const rows = data.rows.filter(differs).map((r) => {
     const end = avatars(r, ['gone', 'stuck', 'deleted']), tip = detail(r);   // a chat stays out of the account it was deleted in
-    return { key: r.key, title: r.title, tip, detail: [when(r.progress), end ? detail(r, true) : tip].filter(Boolean).join('  \u00b7  '), end, on: false };
+    return { key: r.key, title: r.title, status: r.status, tip, detail: [when(r.progress), end ? detail(r, true) : tip].filter(Boolean).join('  \u00b7  '), end, on: false };
   });
-  ticks('sync', rows, 'Sync', (n) => n ? 'Nothing is deleted, and you can undo it.' : 'Tick the chats to sync.');
+  const only = ticks('sync', rows, 'Sync', (n, hidden) => hidden ? `Includes ${chats(hidden)} not shown right now. You can undo it.` : n ? 'Nothing is deleted, and you can undo it.' : 'Tick the chats to sync.');
+  // Shows the chats that have every word of the search in their title, and that the picked account has.
+  let acc = '';
+  const find = $('syncFind'), pick = $('syncWho');
+  const sift = () => {
+    const words = find.value.toLowerCase().split(/\s+/).filter(Boolean), name = acc ? nameOf(acc) : 'All accounts';
+    const n = only((r) => (!acc || ['ok', 'behind', 'split', 'stuck'].includes(r.status[acc])) && words.every((w) => r.title.toLowerCase().includes(w)));
+    pick.firstElementChild.textContent = name; pick.setAttribute('aria-label', `Show chats of: ${name}`);
+    $('syncClear').hidden = !find.value;
+    $('syncTools').hidden = !rows.length; $('syncList').hidden = !n; $('syncNot').hidden = !rows.length || n > 0;
+    $('syncNot').children[1].textContent = !words.length ? `${name} has none of the chats that can be synced.` : acc ? `${name} has no chat with that in its title.` : 'No chat has that in its title.';
+  };
+  find.value = ''; find.oninput = sift; sift();
+  $('syncClear').onclick = () => { find.value = ''; sift(); find.focus(); };
+  $('syncNot').lastChild.onclick = () => { acc = ''; find.value = ''; sift(); find.focus(); };
+  pick.onclick = () => menu(pick, ['', ...order()].map((id) => ({ text: id ? nameOf(id) : 'All accounts', face: id ? ['s ' + faceOf(id)[0], faceOf(id)[1]] : ['s gray', svg('people')], on: id === acc, go: () => { acc = id; sift(); } })));
   $('syncGo').onclick = () => { const k = rows.filter((r) => r.on).map((r) => r.key); sync({ Keys: k }, { title: `Sync ${chats(k.length)}`, yes: 'Sync' }); };
   show('sync');
 }

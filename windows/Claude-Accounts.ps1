@@ -876,6 +876,8 @@ $Dot = [string][char]0x00B7
       </Setter>
     </Style>
 
+    <!-- A field with something at its sides overrides this to leave room for it. -->
+    <Thickness x:Key="FieldPad">10,0</Thickness>
     <Style x:Key="Field" TargetType="TextBox">
       <Setter Property="Foreground" Value="{DynamicResource Text}"/>
       <Setter Property="Height" Value="32"/>
@@ -892,7 +894,7 @@ $Dot = [string][char]0x00B7
               <Border x:Name="line" Height="2" Background="{DynamicResource Accent}" CornerRadius="1" VerticalAlignment="Bottom" Margin="1,0" RenderTransformOrigin="0.5,0.5" Opacity="0">
                 <Border.RenderTransform><ScaleTransform x:Name="grow" ScaleX="0.6"/></Border.RenderTransform>
               </Border>
-              <ScrollViewer x:Name="PART_ContentHost" Margin="10,0" VerticalAlignment="Center"/>
+              <ScrollViewer x:Name="PART_ContentHost" Margin="{DynamicResource FieldPad}" VerticalAlignment="Center"/>
             </Grid>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="bg" Property="Background" Value="{DynamicResource FieldHover}"/></Trigger>
@@ -1571,7 +1573,33 @@ $Dot = [string][char]0x00B7
         </StackPanel>
       </Grid>
       <Grid x:Name="SyncBody" Grid.Row="1" Margin="36,8,36,16">
-        <Border x:Name="SyncListCard" Style="{StaticResource Card}" Padding="0" Margin="0" VerticalAlignment="Top">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <Grid x:Name="SyncTools" Margin="0,0,0,8">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+          </Grid.ColumnDefinitions>
+          <TextBox x:Name="SyncFind" Style="{StaticResource Field}" MaxLength="100" AutomationProperties.Name="Search chats">
+            <TextBox.Resources><Thickness x:Key="FieldPad">38,0,34,0</Thickness></TextBox.Resources>
+          </TextBox>
+          <TextBlock Style="{StaticResource Glyph}" Text="&#xE721;" FontSize="14" Foreground="{DynamicResource Dim}" Margin="13,0,0,0" HorizontalAlignment="Left" IsHitTestVisible="False"/>
+          <TextBlock x:Name="SyncFindHint" Text="Search chats" Foreground="{DynamicResource Dim}" Margin="40,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+          <Button x:Name="SyncFindClear" Style="{StaticResource IconBtn}" Width="24" Height="24" Margin="0,0,4,0" HorizontalAlignment="Right" ToolTip="Clear" AutomationProperties.Name="Clear the search" Visibility="Collapsed">
+            <TextBlock Style="{StaticResource Glyph}" Text="&#xE711;" FontSize="11"/>
+          </Button>
+          <!-- As wide for every name, so the search box stays where it is -->
+          <Button x:Name="SyncWho" Grid.Column="1" Style="{StaticResource Btn}" Padding="12,0" Margin="8,0,0,0" ToolTip="Show the chats of one account">
+            <Grid Width="152">
+              <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+              <TextBlock x:Name="SyncWhoName" Text="All accounts" TextTrimming="CharacterEllipsis"/>
+              <Path x:Name="SyncWhoArrow" Grid.Column="1" Style="{StaticResource Arrow}" Data="M0,0 L4,4 L8,0" Margin="12,2,0,0"/>
+            </Grid>
+          </Button>
+        </Grid>
+        <Border x:Name="SyncListCard" Grid.Row="1" Style="{StaticResource Card}" Padding="0" Margin="0" VerticalAlignment="Top">
           <Grid>
             <Grid.RowDefinitions>
               <RowDefinition Height="Auto"/>
@@ -1586,7 +1614,12 @@ $Dot = [string][char]0x00B7
             <ItemsControl x:Name="SyncList" Grid.Row="1" Style="{StaticResource LongList}" Padding="0,4"/>
           </Grid>
         </Border>
-        <StackPanel x:Name="SyncEmpty" VerticalAlignment="Center" Margin="24,0,24,40" Visibility="Collapsed">
+        <StackPanel x:Name="SyncNone" Grid.Row="1" VerticalAlignment="Center" Margin="24,0,24,40" Visibility="Collapsed">
+          <TextBlock FontSize="16" FontWeight="SemiBold" TextAlignment="Center" Margin="0,0,0,4" Text="No chats found"/>
+          <TextBlock x:Name="SyncNoneText" Foreground="{DynamicResource Dim}" TextAlignment="Center" TextWrapping="Wrap"/>
+          <Button x:Name="SyncShowAll" Style="{StaticResource Btn}" Content="Show all chats" HorizontalAlignment="Center" Margin="0,16,0,0"/>
+        </StackPanel>
+        <StackPanel x:Name="SyncEmpty" Grid.Row="1" VerticalAlignment="Center" Margin="24,0,24,40" Visibility="Collapsed">
           <Border Width="56" Height="56" CornerRadius="28" Background="{DynamicResource GoodBg}" HorizontalAlignment="Center">
             <TextBlock Style="{StaticResource Glyph}" Text="&#xE73E;" FontSize="22" Foreground="{DynamicResource Good}" HorizontalAlignment="Center"/>
           </Border>
@@ -1872,7 +1905,7 @@ foreach ($n in 'RootGrid','TopBar','MenuBtn','MenuLines','BackArrow','BackMove',
                'SyncIcon','SyncTitle','SyncText','SyncWas','WasTitle','WasText','SyncProgress','SyncAllBtn','CheckBtn','SyncSplit', 'SyncMoreBtn','OpenCopyPage','UndoCard','UndoBtn',
                'DeletedCard','DeletedTitle','DeletedBtn','DeletedPage','DeletedBody','DeletedList','DeletedCardBox','DeletedEmpty','DeletedSun','DeletedA','DeletedB','DeletedC','HomeBody',
                'ClaudeDot','ClaudeState','ClaudeBtn',
-               'SyncPage','SyncBody','SyncList','SyncListCard','SyncEmpty','SyncSelectAll','SyncCount','SyncNote','SyncBar','SyncGo','SyncSun','SyncA','SyncB','SyncC',
+               'SyncPage','SyncBody','SyncList','SyncListCard','SyncEmpty','SyncSelectAll','SyncCount','SyncNote','SyncBar','SyncGo','SyncTools','SyncFind','SyncFindHint','SyncFindClear','SyncWho','SyncWhoName','SyncWhoArrow','SyncNone','SyncNoneText','SyncShowAll','SyncSun','SyncA','SyncB','SyncC',
                'CopyPage','CopyBody','FromBtn','ToBtn','FromFace','ToFace','FromArrow','ToArrow','SwapBtn','SwapTurn','CopySummary','CopyList','CopyListCard','CopyEmpty','CopyEmptyTitle','CopyEmptyText','CopySelectAll','CopyCount','CopyBar','CopyGo','CopySun','CopyBubble',
                'Busy','BusyTitle','BusyText','DialogLayer','DlgTitle','DlgText','DlgInput','DlgAvatar','DlgLetter','DlgGlyph','DlgLook','DlgColors','DlgIcons','DlgButtons','DlgPrimary','DlgSecondary') {
     $ui[$n] = $script:Win.FindName($n)
@@ -1963,6 +1996,8 @@ $script:AddingFrom = $null      # after Add account, until someone signs in: the
 $script:LastRunning = $null
 $script:ConfigChanged = $null
 $script:SyncRows = @()
+$script:SyncShown = @()         # those of them the search and the account leave
+$script:SyncAccount = ''        # only the chats this account has; '' for all
 $script:CopyRows = @()
 $script:CopyFrom = $null
 $script:CopyTo = $null
@@ -2227,6 +2262,7 @@ $IconShapes = @{
     school = 'M10,4 L1.5,8 L10,12 L18.5,8 Z M5,10 V14 C6.3,15.2 8,15.8 10,15.8 C12,15.8 13.7,15.2 15,14 V10'
     code   = 'M7,5.5 L2.5,10 L7,14.5 M13,5.5 L17.5,10 L13,14.5'
     star   = 'M10,2.8 L12.2,7.3 L17.2,8 L13.6,11.5 L14.45,16.5 L10,14.2 L5.55,16.5 L6.4,11.5 L2.8,8 L7.8,7.3 Z'
+    people = 'M7.5,4 A3,3 0 1 1 7.49,4 Z M1.8,16.5 C1.8,13.4 4.4,11.8 7.5,11.8 C10.6,11.8 13.2,13.4 13.2,16.5 M12.8,4.2 A3,3 0 0 1 12.8,9.8 M15.2,12.4 C17,13.1 18.2,14.5 18.2,16.5'
     heart  = 'M10,16.5 C10,16.5 3,12.5 3,7.8 A3.8,3.8 0 0 1 10,5.7 A3.8,3.8 0 0 1 17,7.8 C17,12.5 10,16.5 10,16.5 Z'
 }
 # What an avatar shows: a letter, or an icon. Without a name there's no letter: a person then.
@@ -2318,6 +2354,10 @@ $script:Win.Add_PreviewKeyDown({
         }
     } elseif ($script:BusyOn) {
         if ($e.Key -ne 'System') { $e.Handled = $true }   # nothing behind the overlay reacts to keys (Alt+F4 still works)
+    } elseif ($e.Key -eq 'Escape' -and $ui.SyncFind.IsKeyboardFocused -and $ui.SyncFind.Text) {
+        $ui.SyncFind.Text = ''; $e.Handled = $true      # the first Esc ends the search, the next one goes back
+    } elseif ($e.Key -eq 'F' -and [System.Windows.Input.Keyboard]::Modifiers -eq 'Control' -and $ui.SyncFind.IsVisible) {
+        [void]$ui.SyncFind.Focus(); $ui.SyncFind.SelectAll(); $e.Handled = $true
     } elseif ($e.Key -eq 'Escape' -and $ui.HomePage.Visibility -ne 'Visible') {
         Show-Page 'home'; $e.Handled = $true
     }
@@ -2845,14 +2885,42 @@ function Update-SyncPage {
             $how = $same[$k] = @{ Who = $who; Tip = $tip; Text = $(if ($who) { Get-ChatDetail $r -Short } else { $tip }) }
         }
         $when = Format-When $r.Progress
-        [pscustomobject]@{ Key = $r.Key; Ticked = $false; Title = $r.Title; Detail = $(if ($when) { "$when  $Dot  $($how.Text)" } else { $how.Text }); Tip = $how.Tip; When = ''; Who = $how.Who; First = $false; Row = $null }
+        [pscustomobject]@{ Key = $r.Key; Ticked = $false; Title = $r.Title; Detail = $(if ($when) { "$when  $Dot  $($how.Text)" } else { $how.Text }); Tip = $how.Tip; When = ''; Who = $how.Who; First = $false; Row = $r }
     })
     $script:SyncRows = ConvertTo-ChatRows $rows
-    $ui.SyncList.ItemsSource = $script:SyncRows
     $ui.SyncEmpty.Visibility = $(if ($rows.Count -eq 0) { 'Visible' } else { 'Collapsed' })
-    foreach ($el in $ui.SyncListCard, $ui.SyncBar) { $el.Visibility = $(if ($rows.Count) { 'Visible' } else { 'Collapsed' }) }
+    foreach ($el in $ui.SyncTools, $ui.SyncBar) { $el.Visibility = $(if ($rows.Count) { 'Visible' } else { 'Collapsed' }) }
+    Clear-SyncFilter
+}
+
+# Shows the chats that have every word of the search in their title, and that the picked
+# account has. A tick stays while its chat isn't shown, so several can be looked up in turn.
+function Update-SyncFilter {
+    $id = $script:SyncAccount
+    $words = @($ui.SyncFind.Text -split '\s+' | Where-Object { $_ })
+    $shown = @(foreach ($r in $script:SyncRows) {
+        if ($id -and $r.Row.Status[$id] -notin 'ok', 'behind', 'split', 'stuck') { continue }
+        $has = $true
+        foreach ($w in $words) { if (([string]$r.Title).IndexOf($w, [StringComparison]::OrdinalIgnoreCase) -lt 0) { $has = $false; break } }
+        if ($has) { $r }
+    })
+    if ($ChatRow) { $shown = $shown -as $ChatRow.MakeArrayType() }
+    $script:SyncShown = $shown
+    $ui.SyncList.ItemsSource = $shown
+    if ([System.Windows.Media.VisualTreeHelper]::GetChildrenCount($ui.SyncList)) { [System.Windows.Media.VisualTreeHelper]::GetChild($ui.SyncList, 0).ScrollToTop() }
+    $name = $(if ($id) { Get-ShortName $id } else { 'All accounts' })
+    $ui.SyncWhoName.Text = $name
+    [System.Windows.Automation.AutomationProperties]::SetName($ui.SyncWho, "Show chats of: $name")
+    $typed = [bool]$ui.SyncFind.Text
+    $ui.SyncFindHint.Visibility = $(if ($typed) { 'Collapsed' } else { 'Visible' })
+    $ui.SyncFindClear.Visibility = $(if ($typed) { 'Visible' } else { 'Collapsed' })
+    $ui.SyncListCard.Visibility = $(if ($shown.Count) { 'Visible' } else { 'Collapsed' })
+    $ui.SyncNone.Visibility = $(if ($script:SyncRows.Count -and -not $shown.Count) { 'Visible' } else { 'Collapsed' })
+    $ui.SyncNoneText.Text = $(if (-not $words) { "$name has none of the chats that can be synced." } elseif ($id) { "$name has no chat with that in its title." } else { 'No chat has that in its title.' })
     Update-SyncButtons
 }
+function Clear-SyncFilter { $script:SyncAccount = ''; $ui.SyncFind.Text = ''; Update-SyncFilter }
+function Set-SyncAccount([string]$Id) { $script:SyncAccount = $Id; Update-SyncFilter }
 
 # The box above a list: ticked for all, a dash for some.
 function Update-Selected($Rows, $Box, $Count) {
@@ -2863,10 +2931,13 @@ function Update-Selected($Rows, $Box, $Count) {
 }
 
 function Update-SyncButtons {
-    $n = Update-Selected $script:SyncRows $ui.SyncSelectAll $ui.SyncCount
+    $hidden = -(Update-Selected $script:SyncShown $ui.SyncSelectAll $ui.SyncCount)
+    $n = @($script:SyncRows | Where-Object { $_.Ticked }).Count; $hidden += $n
+    $all = $script:SyncRows.Count
+    if ($n) { $ui.SyncCount.Text = "$n of $all selected" } elseif ($script:SyncShown.Count -ne $all) { $ui.SyncCount.Text = "$($script:SyncShown.Count) of $all chats" }
     $ui.SyncGo.Content = $(if ($n -gt 0) { "Sync $(Format-Count $n 'chat' 'chats')" } else { 'Sync' })
     $ui.SyncGo.IsEnabled = ($n -gt 0)
-    $ui.SyncNote.Text = $(if ($n -gt 0) { 'Nothing is deleted, and you can undo it.' } else { 'Tick the chats to sync.' })
+    $ui.SyncNote.Text = $(if ($hidden) { "Includes $(Format-Count $hidden 'chat' 'chats') not shown right now. You can undo it." } elseif ($n -gt 0) { 'Nothing is deleted, and you can undo it.' } else { 'Tick the chats to sync.' })
 }
 
 # --- Deleted-in-some-accounts page ---
@@ -2932,21 +3003,26 @@ $ui.ToFace.Content = [Windows.Markup.XamlReader]::Parse($SideFace)
 
 function Select-CopyFrom([string]$Id) { Set-CopyPick 'from' $Id }
 function Select-CopyTo([string]$Id) { Set-CopyPick 'to' $Id }
-# The accounts to choose from, under one half of the card.
-function New-SideMenu([string]$Side) {
+# The accounts to choose from, with $Now ticked. -All: "All accounts" comes first, as ''.
+function New-PickMenu([string]$Action, [string]$Now, [switch]$All) {
     $menu = New-Menu
     foreach ($n in 'Avatar', 'Letter', 'LookIcon') { $menu.Resources[$n] = $script:Win.FindResource($n) }
-    $now = $(if ($Side -eq 'from') { $script:CopyFrom } else { $script:CopyTo })
-    foreach ($id in (Get-AccountOrder)) {
-        $face = Get-Face $id
-        $mi = New-MenuEntry $face.Name $(if ($Side -eq 'from') { 'Select-CopyFrom' } else { 'Select-CopyTo' }) $id
+    foreach ($id in @($(if ($All) { '' })) + (Get-AccountOrder)) {
+        $face = $(if ($id) { Get-Face $id } else { [pscustomobject]@{ Name = 'All accounts'; Color = 'gray'; Letter = ''; Glyph = $IconShapes.people } })
+        $mi = New-MenuEntry $face.Name $Action $id
         $mi.Style = $script:Win.FindResource('PickEntry')
         $mi.Header = [Windows.Markup.XamlReader]::Parse($PickFace); $mi.Header.DataContext = $face
         [System.Windows.Automation.AutomationProperties]::SetName($mi, $face.Name)
-        $mi.IsChecked = ($id -eq $now)
+        $mi.IsChecked = ($id -eq $Now)
         [void]$menu.Items.Add($mi)
     }
     return $menu
+}
+# For one half of the copy page's card, and for the filter above the chats to sync.
+function New-SideMenu([string]$Side) {
+    if ($Side -eq 'filter') { return (New-PickMenu 'Set-SyncAccount' $script:SyncAccount -All) }
+    if ($Side -eq 'from') { return (New-PickMenu 'Select-CopyFrom' $script:CopyFrom) }
+    return (New-PickMenu 'Select-CopyTo' $script:CopyTo)
 }
 function Show-SideMenu($Btn, [string]$Side) {
     if (Test-MenuJustClosed $Btn) { return }
@@ -3269,7 +3345,11 @@ $ui.SyncMoreBtn.Add_Click({
     [void]$menu.Items.Add((New-MenuEntry 'Sync specific chats' 'Open-SyncPage' $null -Icon ([string][char]0xE762)))
     Open-Menu $menu $ui.SyncMoreBtn $ui.SyncSplit
 })
-$ui.SyncSelectAll.Add_Click({ Set-AllTicked $script:SyncRows $ui.SyncList; Update-SyncButtons })
+$ui.SyncSelectAll.Add_Click({ Set-AllTicked $script:SyncShown $ui.SyncList; Update-SyncButtons })
+$ui.SyncFind.Add_TextChanged({ Update-SyncFilter })
+$ui.SyncFindClear.Add_Click({ $ui.SyncFind.Text = ''; [void]$ui.SyncFind.Focus() })
+$ui.SyncWho.Add_Click({ Show-SideMenu $ui.SyncWho 'filter' })
+$ui.SyncShowAll.Add_Click({ Clear-SyncFilter; [void]$ui.SyncFind.Focus() })
 $ui.SyncList.AddHandler([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent, [System.Windows.RoutedEventHandler]{ Update-SyncButtons })
 $ui.SyncGo.Add_Click({
     $keys = @($script:SyncRows | Where-Object { $_.Ticked } | ForEach-Object { $_.Key })
@@ -3740,7 +3820,7 @@ function New-MenuEntry([string]$Header, [string]$Action, $Item, [switch]$Danger,
 
 # Turns a menu button's arrow over while its menu is open.
 function Set-ArrowTurn($Btn, [double]$To) {
-    $arrow = $(if ($Btn -eq $ui.FromBtn) { $ui.FromArrow } elseif ($Btn -eq $ui.ToBtn) { $ui.ToArrow } elseif ($Btn -eq $ui.ModeBtn) { $ui.ModeArrow } elseif ($Btn -eq $ui.ThemeBtn) { $ui.ThemeArrow } elseif ($Btn -eq $ui.SyncMoreBtn) { $ui.SyncArrow })
+    $arrow = $(if ($Btn -eq $ui.FromBtn) { $ui.FromArrow } elseif ($Btn -eq $ui.ToBtn) { $ui.ToArrow } elseif ($Btn -eq $ui.ModeBtn) { $ui.ModeArrow } elseif ($Btn -eq $ui.ThemeBtn) { $ui.ThemeArrow } elseif ($Btn -eq $ui.SyncMoreBtn) { $ui.SyncArrow } elseif ($Btn -eq $ui.SyncWho) { $ui.SyncWhoArrow })
     if (-not $arrow -or -not $script:Motion) { return }
     if ($arrow.RenderTransform -isnot [System.Windows.Media.RotateTransform]) { $arrow.RenderTransform = New-Object System.Windows.Media.RotateTransform }
     $arrow.RenderTransform.BeginAnimation([System.Windows.Media.RotateTransform]::AngleProperty, (New-Anim $To 200))
