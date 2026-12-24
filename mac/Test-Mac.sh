@@ -132,9 +132,24 @@ updating() {
   ditto -c -k --norsrc --noextattr --keepParent "$work/next/ClodHopper for Mac" "$file"
   at=http://127.0.0.1:8765
   printf '{"assets":[{"name":"ClodHopper.for.Mac.zip","digest":"sha256:%s","browser_download_url":"%s"}]}' "$(shasum -a 256 "$file" | cut -d ' ' -f 1)" "$at/releases/download/v9.9.9/ClodHopper.for.Mac.zip" > "$hub/info/v9.9.9"
-  (cd "$hub" && exec python3 -m http.server 8765 --bind 127.0.0.1) > "$work/hub.txt" 2>&1 &
+  cat > "$work/hub.go" <<'END'
+package main
+
+import (
+	"fmt"
+	"net/http"
+	"os"
+)
+
+func main() {
+	fmt.Println(http.ListenAndServe("127.0.0.1:8765", http.FileServer(http.Dir(os.Args[1]))))
+}
+END
+  go build -o "$work/hub-server" "$work/hub.go"
+  "$work/hub-server" "$hub" > "$work/hub.txt" 2>&1 &
   server=$!
-  sleep 2
+  for _ in $(seq 1 60); do if curl -fs -m 2 -o /dev/null "$at/info/v9.9.9"; then break; fi; sleep 0.5; done
+  curl -fsS -m 5 -o /dev/null "$at/info/v9.9.9" || bad "the pretend GitHub doesn't answer: $(cat "$work/hub.txt")"
   # The version is already known, so only the download is asked for.
   printf '{"Newest":"9.9.9","Asked":%s}' "$(date +%s)" > "$support/ClaudeAccountSwitcher/update.json"
   : > "$log"
