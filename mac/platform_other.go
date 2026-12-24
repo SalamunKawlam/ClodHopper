@@ -70,9 +70,6 @@ func unpack(from, to string) error {
 	return os.CopyFS(to, z)
 }
 func reopen(app, tmp string) error {
-	if os.Getenv("CA_FAKE_NO_OPEN") != "" {
-		return errors.New("can't open it")
-	}
 	note("reopen")
 	return os.RemoveAll(tmp)
 }

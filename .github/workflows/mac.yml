@@ -28,7 +28,11 @@ jobs:
           cache: false
       - name: Test the code
         working-directory: mac
-        run: go vet . && go test .
+        run: |
+          go vet .
+          # What failed can be read on the run's page without signing in to GitHub.
+          go test . > "$RUNNER_TEMP/test.txt" 2>&1 || { cat "$RUNNER_TEMP/test.txt"; echo "::error title=The code's tests::$(head -c 3000 "$RUNNER_TEMP/test.txt" | tr '\r\n' '  ')"; exit 1; }
+          cat "$RUNNER_TEMP/test.txt"
       - uses: actions/download-artifact@v8
         with:
           name: built

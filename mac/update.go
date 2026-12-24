@@ -23,6 +23,9 @@ var (
 	releaseInfo = "https://api.github.com/repos/SalamunKawlam/ClodHopper/releases/tags/v"
 )
 
+// Tests put a pretend app here.
+var installed, openAgain = bundle, reopen
+
 const (
 	updateFile = "ClodHopper.for.Mac.zip"
 	appInZip   = "ClodHopper for Mac/ClodHopper.app"
@@ -209,7 +212,7 @@ func (s *server) install() (err error) {
 	if v == "" {
 		return errors.New("There is no newer version.")
 	}
-	app, err := bundle()
+	app, err := installed()
 	if err != nil {
 		return err
 	}
@@ -258,7 +261,7 @@ func (s *server) install() (err error) {
 	if err = writeJSON(s.notePath(), n); err != nil {
 		return err
 	}
-	if err = reopen(app, tmp); err != nil {
+	if err = openAgain(app, tmp); err != nil {
 		n.Installing = ""
 		writeJSON(s.notePath(), n)
 		return err

@@ -60,8 +60,8 @@ const plist = `<?xml version="1.0" encoding="UTF-8"?>
 	<key>CFBundleExecutable</key><string>clodhopper</string>
 	<key>CFBundleIconFile</key><string>AppIcon</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
-	<key>CFBundleShortVersionString</key><string>1.6.0</string>
-	<key>CFBundleVersion</key><string>10</string>
+	<key>CFBundleShortVersionString</key><string>1.6.1</string>
+	<key>CFBundleVersion</key><string>11</string>
 	<key>LSMinimumSystemVersion</key><string>12.0</string>
 	<key>LSUIElement</key><true/>
 	<key>NSHighResolutionCapable</key><true/>

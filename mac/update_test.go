@@ -5,12 +5,14 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -18,13 +20,13 @@ import (
 type pretendGitHub struct {
 	newest, sum, from string
 	file              []byte
-	asked             int
+	asked             atomic.Int32
 }
 
 func (g *pretendGitHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch p := r.URL.Path; {
 	case p == "/releases/latest":
-		g.asked++
+		g.asked.Add(1)
 		w.Header().Set("Location", "https://github.com/SalamunKawlam/ClodHopper/releases/tag/v"+g.newest)
 		w.WriteHeader(http.StatusFound)
 	case strings.HasPrefix(p, "/info/v"):
@@ -40,7 +42,9 @@ func appZip(t *testing.T, v string) []byte {
 	var b bytes.Buffer
 	z := zip.NewWriter(&b)
 	for name, text := range map[string]string{"Contents/Info.plist": "<string>" + v + "</string>", "Contents/MacOS/clodhopper": "new"} {
-		w, err := z.Create(appInZip + "/" + name)
+		h := &zip.FileHeader{Name: appInZip + "/" + name, Method: zip.Deflate, Modified: time.Now()}
+		h.SetMode(0o755)
+		w, err := z.CreateHeader(h)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -52,12 +56,13 @@ func appZip(t *testing.T, v string) []byte {
 	return b.Bytes()
 }
 
+var wasReleases, wasInfo = releases, releaseInfo
+
 // A server with a pretend GitHub, and an installed app that says "old".
 func updateWorld(t *testing.T) (*server, *pretendGitHub, string) {
 	store, apps := t.TempDir(), t.TempDir()
 	t.Setenv("CA_STORE", store)
 	app := filepath.Join(apps, "ClodHopper.app")
-	t.Setenv("CA_APP", app)
 	program := filepath.Join(app, "Contents", "MacOS", "clodhopper")
 	if err := os.MkdirAll(filepath.Dir(program), 0o700); err != nil {
 		t.Fatal(err)
@@ -67,9 +72,13 @@ func updateWorld(t *testing.T) (*server, *pretendGitHub, string) {
 	}
 	g := &pretendGitHub{newest: "9.9.9", file: appZip(t, "9.9.9")}
 	web := httptest.NewServer(g)
-	was, wasInfo := releases, releaseInfo
 	releases, releaseInfo = web.URL+"/releases", web.URL+"/info/v"
-	t.Cleanup(func() { web.Close(); releases, releaseInfo = was, wasInfo })
+	installed = func() (string, error) { return app, nil }
+	openAgain = func(_, tmp string) error { return os.RemoveAll(tmp) }
+	t.Cleanup(func() {
+		web.Close()
+		releases, releaseInfo, installed, openAgain = wasReleases, wasInfo, bundle, reopen
+	})
 	sum := sha256.Sum256(g.file)
 	g.sum, g.from = "sha256:"+hex.EncodeToString(sum[:]), releases+"/download/v9.9.9/"+updateFile
 	return &server{c: &Core{Store: store}, clients: map[chan event]bool{}, leave: make(chan bool, 1)}, g, program
@@ -107,14 +116,20 @@ func TestLookingQuietly(t *testing.T) {
 		t.Error("asked again while the app stayed open")
 	}
 	s.looked = false // opened again
-	if s.lookQuietly(now.Add(time.Hour)) || g.asked != 1 {
-		t.Error("asked twice in a day:", g.asked)
+	if s.lookQuietly(now.Add(time.Hour)) || g.asked.Load() != 1 {
+		t.Error("asked twice in a day:", g.asked.Load())
 	}
 	s.looked = false
 	if !s.lookQuietly(now.Add(48 * time.Hour)) {
 		t.Error("didn't ask another day")
 	}
-	<-time.After(200 * time.Millisecond) // let it finish
+	for i := 0; g.asked.Load() < 2 && i < 50; i++ {
+		time.Sleep(100 * time.Millisecond)
+	}
+	time.Sleep(200 * time.Millisecond) // let it finish
+	if g.asked.Load() != 2 {
+		t.Error("asked", g.asked.Load())
+	}
 }
 
 func TestInstallingAnUpdate(t *testing.T) {
@@ -135,7 +150,9 @@ func TestInstallingAnUpdate(t *testing.T) {
 			sum := sha256.Sum256(g.file)
 			g.sum = "sha256:" + hex.EncodeToString(sum[:])
 		}, "different version"},
-		{"won't open", func(t *testing.T, _ *server, _ *pretendGitHub) { t.Setenv("CA_FAKE_NO_OPEN", "1") }, "can't open"},
+		{"won't open", func(*testing.T, *server, *pretendGitHub) {
+			openAgain = func(string, string) error { return errors.New("can't open it") }
+		}, "can't open"},
 		{"nothing newer", func(_ *testing.T, s *server, _ *pretendGitHub) { os.Remove(s.notePath()) }, "no newer version"},
 	} {
 		t.Run(x.name, func(t *testing.T) {
