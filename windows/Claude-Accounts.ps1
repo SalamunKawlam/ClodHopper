@@ -15,7 +15,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$script:Version = '1.6.3'      # Build-Exe.ps1 reads it here
+$script:Version = '1.6.4'      # Build-Exe.ps1 reads it here
 
 # Started from PowerShell 7, this would use that one's modules, which Windows PowerShell can't load.
 if ($env:PSModulePath -notlike "$PSHOME\Modules;*") { $env:PSModulePath = "$PSHOME\Modules;$env:PSModulePath" }
@@ -105,6 +105,11 @@ $Dot = [string][char]0x00B7
       <Setter Property="FontSize" Value="14"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="Margin" Value="0,28,0,8"/>
+    </Style>
+    <Style x:Key="PageTitle" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="24"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
     <!-- Where a part moves or grows, each state lists its own animations with
          this easing: WPF's automatic transitions skip moves and jump to the end. -->
@@ -589,6 +594,9 @@ $Dot = [string][char]0x00B7
     <Style x:Key="Chip" TargetType="RadioButton">
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="Margin" Value="0,0,8,8"/>
+      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+      <Setter Property="Padding" Value="16,4"/>
+      <Setter Property="MinHeight" Value="32"/>
       <Setter Property="FocusVisualStyle">
         <Setter.Value>
           <Style>
@@ -629,13 +637,13 @@ $Dot = [string][char]0x00B7
                 </VisualStateGroup>
               </VisualStateManager.VisualStateGroups>
               <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource BtnLine}" BorderThickness="1" CornerRadius="16"/>
-              <Border x:Name="fill" Background="{DynamicResource Accent}" CornerRadius="16" Opacity="0"/>
+              <Grid x:Name="fill" Opacity="0">
+                <Border Background="{DynamicResource Accent}" CornerRadius="16" Opacity="0.12"/>
+                <Border BorderBrush="{DynamicResource Accent}" BorderThickness="2" CornerRadius="16"/>
+              </Grid>
               <Border x:Name="ov" Background="{DynamicResource Tint}" CornerRadius="16" Opacity="0"/>
-              <ContentPresenter x:Name="cp" Margin="15,7" TextElement.Foreground="{DynamicResource Text}"/>
+              <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
             </Grid>
-            <ControlTemplate.Triggers>
-              <Trigger Property="IsChecked" Value="True"><Setter TargetName="cp" Property="TextElement.Foreground" Value="{DynamicResource OnAccent}"/></Trigger>
-            </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
@@ -970,15 +978,21 @@ $Dot = [string][char]0x00B7
       <RowDefinition Height="*"/>
     </Grid.RowDefinitions>
 
-    <!-- ============ Top bar: the menu, and the window's buttons ============ -->
+    <!-- ============ Top bar: the menu (or Back), and the window's buttons ============ -->
     <Border x:Name="TopBar">
       <!-- In the corner, and the same size as the window's buttons -->
       <Button x:Name="MenuBtn" Style="{StaticResource BarBtn}" Focusable="True" FocusVisualStyle="{StaticResource FocusRingInside}" HorizontalAlignment="Left" AutomationProperties.Name="Menu">
         <!-- Drawn, because the font's icon blurs at this size -->
         <Grid Width="14" Height="11">
-          <Rectangle Height="1" Fill="{DynamicResource Text}" VerticalAlignment="Top"/>
-          <Rectangle Height="1" Fill="{DynamicResource Text}" Margin="0,5,0,0" VerticalAlignment="Top"/>
-          <Rectangle Height="1" Fill="{DynamicResource Text}" Margin="0,10,0,0" VerticalAlignment="Top"/>
+          <Grid x:Name="MenuLines">
+            <Rectangle Height="1" Fill="{DynamicResource Text}" VerticalAlignment="Top"/>
+            <Rectangle Height="1" Fill="{DynamicResource Text}" Margin="0,5,0,0" VerticalAlignment="Top"/>
+            <Rectangle Height="1" Fill="{DynamicResource Text}" Margin="0,10,0,0" VerticalAlignment="Top"/>
+          </Grid>
+          <!-- On every other page the button goes back -->
+          <Path x:Name="BackArrow" Data="M13.5,5.5 H0.8 M5.5,0.8 L0.8,5.5 L5.5,10.2" Stroke="{DynamicResource Text}" StrokeThickness="1" Opacity="0" SnapsToDevicePixels="False">
+            <Path.RenderTransform><TranslateTransform x:Name="BackMove"/></Path.RenderTransform>
+          </Path>
           <!-- An update is out -->
           <Ellipse x:Name="MenuDot" Width="6" Height="6" Margin="0,-3,-8,0" HorizontalAlignment="Right" VerticalAlignment="Top" Fill="#D9623B" Visibility="Collapsed"/>
         </Grid>
@@ -1410,102 +1424,118 @@ $Dot = [string][char]0x00B7
     </Grid>
 
     <!-- ============ Sync specific chats ============ -->
-    <Grid x:Name="SyncPage" Grid.Row="1" Visibility="Collapsed" Margin="36,16,36,20">
+    <!-- On these pages the card is as tall as its list, and the buttons are in a bar like Home's. -->
+    <Grid x:Name="SyncPage" Grid.Row="1" Visibility="Collapsed">
       <Grid.RowDefinitions>
-        <RowDefinition Height="Auto"/>
-        <RowDefinition Height="Auto"/>
         <RowDefinition Height="*"/>
         <RowDefinition Height="Auto"/>
       </Grid.RowDefinitions>
-      <StackPanel Orientation="Horizontal">
-        <Button x:Name="SyncBack" Style="{StaticResource IconBtn}" Margin="-8,0,8,0" ToolTip="Back" AutomationProperties.Name="Back">
-          <TextBlock Style="{StaticResource Glyph}" Text="&#xE72B;" FontSize="14"/>
-        </Button>
-        <TextBlock Text="Sync specific chats" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center"/>
-      </StackPanel>
-      <TextBlock Grid.Row="1" Style="{StaticResource Caption}" FontSize="14" Margin="0,8,0,16"
-                 Text="These chats are different between accounts. Tick the ones to sync; each ends up in every account, with every message."/>
-      <Border Grid.Row="2" Style="{StaticResource Card}" Padding="0" Margin="0">
+      <Grid Margin="36,16,36,24">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <StackPanel Margin="0,0,0,16">
+          <TextBlock Style="{StaticResource PageTitle}" Text="Sync specific chats"/>
+          <TextBlock Style="{StaticResource Caption}" FontSize="14" Margin="0,4,0,0"
+                     Text="These chats are different between accounts. Tick the ones to sync; each ends up in every account, with every message."/>
+        </StackPanel>
+        <Border Grid.Row="1" Style="{StaticResource Card}" Padding="0" Margin="0" VerticalAlignment="Top">
+          <Grid>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,4">
+              <ItemsControl x:Name="SyncList" RenderOptions.ClearTypeHint="Enabled" Focusable="False"/>
+            </ScrollViewer>
+            <StackPanel x:Name="SyncEmpty" Margin="24,40" Visibility="Collapsed">
+              <TextBlock Style="{StaticResource Glyph}" Text="&#xE930;" FontSize="24" Foreground="{DynamicResource Good}" HorizontalAlignment="Center" Margin="0,0,0,12"/>
+              <TextBlock Style="{StaticResource Caption}" FontSize="14" TextAlignment="Center" Text="Every chat is already the same in every account."/>
+            </StackPanel>
+          </Grid>
+        </Border>
+      </Grid>
+      <Border Grid.Row="1" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="36,12">
         <Grid>
-          <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,4">
-            <ItemsControl x:Name="SyncList" RenderOptions.ClearTypeHint="Enabled" Focusable="False"/>
-          </ScrollViewer>
-          <TextBlock x:Name="SyncEmpty" Style="{StaticResource Caption}" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"
-                     Text="Every chat is already the same in every account." Visibility="Collapsed"/>
+          <Button x:Name="SyncSelectAll" Style="{StaticResource LinkBtn}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-8,0,0,0" Content="Select all"/>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button x:Name="SyncCancel" Style="{StaticResource Btn}" Content="Cancel" Margin="0,0,8,0"/>
+            <Button x:Name="SyncGo" Style="{StaticResource AccentBtn}" Content="Sync"/>
+          </StackPanel>
         </Grid>
       </Border>
-      <Grid Grid.Row="3" Margin="0,16,0,0">
-        <Button x:Name="SyncSelectAll" Style="{StaticResource LinkBtn}" HorizontalAlignment="Left" Margin="-8,0,0,0" Content="Select all"/>
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-          <Button x:Name="SyncCancel" Style="{StaticResource Btn}" Content="Cancel" Margin="0,0,8,0"/>
-          <Button x:Name="SyncGo" Style="{StaticResource AccentBtn}" Content="Sync"/>
-        </StackPanel>
-      </Grid>
     </Grid>
 
     <!-- ============ Copy chats ============ -->
-    <Grid x:Name="CopyPage" Grid.Row="1" Visibility="Collapsed" Margin="36,16,36,20">
+    <Grid x:Name="CopyPage" Grid.Row="1" Visibility="Collapsed">
       <Grid.RowDefinitions>
-        <RowDefinition Height="Auto"/>
-        <RowDefinition Height="Auto"/>
-        <RowDefinition Height="Auto"/>
         <RowDefinition Height="*"/>
         <RowDefinition Height="Auto"/>
       </Grid.RowDefinitions>
-      <StackPanel Orientation="Horizontal">
-        <Button x:Name="CopyBack" Style="{StaticResource IconBtn}" Margin="-8,0,8,0" ToolTip="Back" AutomationProperties.Name="Back">
-          <TextBlock Style="{StaticResource Glyph}" Text="&#xE72B;" FontSize="14"/>
-        </Button>
-        <TextBlock Text="Copy chats to another account" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center"/>
-      </StackPanel>
-      <StackPanel Grid.Row="1" Margin="0,16,0,0">
-        <TextBlock Text="Copy from" FontWeight="SemiBold" Margin="0,0,0,8"/>
-        <WrapPanel x:Name="FromChips"/>
-        <TextBlock Text="To" FontWeight="SemiBold" Margin="0,8,0,8"/>
-        <WrapPanel x:Name="ToChips"/>
-      </StackPanel>
-      <TextBlock x:Name="CopySummary" Grid.Row="2" Style="{StaticResource Caption}" FontSize="14" Margin="0,8,0,12"/>
-      <Border Grid.Row="3" Style="{StaticResource Card}" Padding="0" Margin="0">
+      <Grid Margin="36,16,36,24">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <StackPanel>
+          <TextBlock Style="{StaticResource PageTitle}" Text="Copy chats to another account" Margin="0,0,0,16"/>
+          <Border Style="{StaticResource Card}" Padding="0" Margin="0,0,0,16">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="64"/>
+                <ColumnDefinition Width="*"/>
+              </Grid.ColumnDefinitions>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+              </Grid.RowDefinitions>
+              <TextBlock Text="From" Foreground="{DynamicResource Dim}" Margin="16,19,0,0"/>
+              <WrapPanel x:Name="FromChips" Grid.Column="1" Margin="0,12,8,4"/>
+              <Border Grid.Row="1" Grid.ColumnSpan="2" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0"/>
+              <TextBlock Grid.Row="1" Text="To" Foreground="{DynamicResource Dim}" Margin="16,20,0,0"/>
+              <WrapPanel x:Name="ToChips" Grid.Row="1" Grid.Column="1" Margin="0,13,8,4"/>
+            </Grid>
+          </Border>
+          <TextBlock x:Name="CopySummary" Style="{StaticResource Caption}" FontSize="14" Margin="0,0,0,8"/>
+        </StackPanel>
+        <Border Grid.Row="1" Style="{StaticResource Card}" Padding="0" Margin="0" VerticalAlignment="Top">
+          <Grid>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,4">
+              <ItemsControl x:Name="CopyList" RenderOptions.ClearTypeHint="Enabled" Focusable="False"/>
+            </ScrollViewer>
+            <StackPanel x:Name="CopyEmpty" Margin="24,40" Visibility="Collapsed">
+              <TextBlock Style="{StaticResource Glyph}" Text="&#xE930;" FontSize="24" Foreground="{DynamicResource Good}" HorizontalAlignment="Center" Margin="0,0,0,12"/>
+              <TextBlock x:Name="CopyEmptyText" Style="{StaticResource Caption}" FontSize="14" TextAlignment="Center"/>
+            </StackPanel>
+          </Grid>
+        </Border>
+      </Grid>
+      <Border Grid.Row="1" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="36,12">
         <Grid>
-          <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,4">
-            <ItemsControl x:Name="CopyList" RenderOptions.ClearTypeHint="Enabled" Focusable="False"/>
-          </ScrollViewer>
-          <TextBlock x:Name="CopyEmpty" Style="{StaticResource Caption}" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"
-                     TextAlignment="Center" Margin="24" Visibility="Collapsed"/>
+          <Button x:Name="CopySelectAll" Style="{StaticResource LinkBtn}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-8,0,0,0" Content="Select all"/>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button x:Name="CopyCancel" Style="{StaticResource Btn}" Content="Cancel" Margin="0,0,8,0"/>
+            <Button x:Name="CopyGo" Style="{StaticResource AccentBtn}" Content="Copy"/>
+          </StackPanel>
         </Grid>
       </Border>
-      <Grid Grid.Row="4" Margin="0,16,0,0">
-        <Button x:Name="CopySelectAll" Style="{StaticResource LinkBtn}" HorizontalAlignment="Left" Margin="-8,0,0,0" Content="Select all"/>
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-          <Button x:Name="CopyCancel" Style="{StaticResource Btn}" Content="Cancel" Margin="0,0,8,0"/>
-          <Button x:Name="CopyGo" Style="{StaticResource AccentBtn}" Content="Copy"/>
-        </StackPanel>
-      </Grid>
     </Grid>
 
     <!-- ============ Chats deleted in some accounts ============ -->
-    <Grid x:Name="DeletedPage" Grid.Row="1" Visibility="Collapsed" Margin="36,16,36,20">
+    <Grid x:Name="DeletedPage" Grid.Row="1" Visibility="Collapsed" Margin="36,16,36,24">
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto"/>
-        <RowDefinition Height="Auto"/>
         <RowDefinition Height="*"/>
-        <RowDefinition Height="Auto"/>
       </Grid.RowDefinitions>
-      <StackPanel Orientation="Horizontal">
-        <Button x:Name="DeletedBack" Style="{StaticResource IconBtn}" Margin="-8,0,8,0" ToolTip="Back" AutomationProperties.Name="Back">
-          <TextBlock Style="{StaticResource Glyph}" Text="&#xE72B;" FontSize="14"/>
-        </Button>
-        <TextBlock Text="Deleted in some accounts" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center"/>
+      <StackPanel Margin="0,0,0,16">
+        <TextBlock Style="{StaticResource PageTitle}" Text="Deleted in some accounts"/>
+        <TextBlock Style="{StaticResource Caption}" FontSize="14" Margin="0,4,0,0"
+                   Text="Each of these chats was deleted in one account but is still in another. Bring it back to put it in every account again, or delete it everywhere."/>
       </StackPanel>
-      <TextBlock Grid.Row="1" Style="{StaticResource Caption}" FontSize="14" Margin="0,8,0,16"
-                 Text="Each of these chats was deleted in one account but is still in another. Bring it back to put it in every account again, or delete it everywhere."/>
-      <Border Grid.Row="2" Style="{StaticResource Card}" Padding="0" Margin="0">
+      <Border Grid.Row="1" Style="{StaticResource Card}" Padding="0" Margin="0" VerticalAlignment="Top">
         <Grid>
           <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
             <ItemsControl x:Name="DeletedList" RenderOptions.ClearTypeHint="Enabled" Focusable="False">
               <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                  <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="16,12">
+                  <Border x:Name="Line" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="16,12">
                     <Grid>
                       <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
@@ -1515,23 +1545,26 @@ $Dot = [string][char]0x00B7
                         <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}"/>
                         <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" Margin="0,1,0,0"/>
                       </StackPanel>
-                      <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
-                        <Button Tag="restore" Style="{StaticResource Btn}" Content="Bring back" Margin="0,0,8,0"/>
-                        <Button Tag="delete" Style="{StaticResource Btn}" Content="Delete everywhere" Foreground="{DynamicResource Danger}"/>
+                      <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                        <Button Tag="delete" Style="{StaticResource LinkBtn}" Content="Delete everywhere" Foreground="{DynamicResource Danger}" Height="32" Margin="0,0,8,0"/>
+                        <Button Tag="restore" Style="{StaticResource Btn}" Content="Bring back"/>
                       </StackPanel>
                     </Grid>
                   </Border>
+                  <DataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding RelativeSource={RelativeSource PreviousData}}" Value="{x:Null}"><Setter TargetName="Line" Property="BorderThickness" Value="0"/></DataTrigger>
+                  </DataTemplate.Triggers>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </ScrollViewer>
-          <TextBlock x:Name="DeletedEmpty" Style="{StaticResource Caption}" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"
-                     Text="Nothing left to decide." Visibility="Collapsed"/>
+          <StackPanel x:Name="DeletedEmpty" Margin="24,40" Visibility="Collapsed">
+            <TextBlock Style="{StaticResource Glyph}" Text="&#xE930;" FontSize="24" Foreground="{DynamicResource Good}" HorizontalAlignment="Center" Margin="0,0,0,12"/>
+            <TextBlock Style="{StaticResource Caption}" FontSize="14" TextAlignment="Center" Text="Nothing left to decide."/>
+          </StackPanel>
         </Grid>
       </Border>
-      <Button x:Name="DeletedDone" Grid.Row="3" Style="{StaticResource Btn}" Content="Done" HorizontalAlignment="Right" Margin="0,16,0,0"/>
     </Grid>
-
     <!-- ============ Working ============ -->
     <Grid x:Name="Busy" Grid.RowSpan="2" Background="#66000000" Visibility="Collapsed">
       <Border x:Name="BusyCard" Width="400" Background="{DynamicResource CardBg}" CornerRadius="8" Padding="24" HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -1616,12 +1649,12 @@ if (Test-Path -LiteralPath $iconPath) {
     try { $script:Win.Icon = [System.Windows.Media.Imaging.BitmapFrame]::Create([Uri]$iconPath) } catch { }
 }
 $ui = @{}
-foreach ($n in 'RootGrid','TopBar','MenuBtn','MenuDot','BarMin','BarMax','BarClose','HomePage','HomeScroll','Cover','SunTurn','SunMove','LeftMove','RightMove','BubbleA','ModeArrow','SyncArrow','ModeText','ModeBtn','ModeName','ThemeArrow','ThemeText','ThemeBtn','ThemeName','BusyCard','DialogCard','DlgSwitch','DlgSwitchText','DlgNote','InfoBar','InfoIcon','InfoText','InfoClose','AccountList','AddBtn',
+foreach ($n in 'RootGrid','TopBar','MenuBtn','MenuLines','BackArrow','BackMove','MenuDot','BarMin','BarMax','BarClose','HomePage','HomeScroll','Cover','SunTurn','SunMove','LeftMove','RightMove','BubbleA','ModeArrow','SyncArrow','ModeText','ModeBtn','ModeName','ThemeArrow','ThemeText','ThemeBtn','ThemeName','BusyCard','DialogCard','DlgSwitch','DlgSwitchText','DlgNote','InfoBar','InfoIcon','InfoText','InfoClose','AccountList','AddBtn',
                'SyncIcon','SyncTitle','SyncText','SyncWas','WasTitle','WasText','SyncProgress','SyncAllBtn','CheckBtn','SyncSplit', 'SyncMoreBtn','OpenCopyPage','UndoCard','UndoBtn',
-               'DeletedCard','DeletedTitle','DeletedBtn','DeletedPage','DeletedBack','DeletedList','DeletedEmpty','DeletedDone',
+               'DeletedCard','DeletedTitle','DeletedBtn','DeletedPage','DeletedList','DeletedEmpty',
                'ClaudeDot','ClaudeState','ClaudeBtn',
-               'SyncPage','SyncBack','SyncList','SyncEmpty','SyncSelectAll','SyncCancel','SyncGo',
-               'CopyPage','CopyBack','FromChips','ToChips','CopySummary','CopyList','CopyEmpty','CopySelectAll','CopyCancel','CopyGo',
+               'SyncPage','SyncList','SyncEmpty','SyncSelectAll','SyncCancel','SyncGo',
+               'CopyPage','FromChips','ToChips','CopySummary','CopyList','CopyEmpty','CopyEmptyText','CopySelectAll','CopyCancel','CopyGo',
                'Busy','BusyTitle','BusyText','DialogLayer','DlgTitle','DlgText','DlgInput','DlgAvatar','DlgLetter','DlgGlyph','DlgLook','DlgColors','DlgIcons','DlgButtons','DlgPrimary','DlgSecondary') {
     $ui[$n] = $script:Win.FindName($n)
 }
@@ -1658,7 +1691,7 @@ function Set-Paint($El, [string]$Part, [string]$Name) {
 # Row template for the chat lists: a whole row is one check box.
 $ChatRowTemplate = [Windows.Markup.XamlReader]::Parse(@'
 <DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
-  <CheckBox IsChecked="{Binding Ticked, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Padding="16,10">
+  <CheckBox IsChecked="{Binding Ticked, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Padding="16,8">
     <Grid>
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="*"/>
@@ -2056,6 +2089,7 @@ function Show-Page([string]$Name) {
     $ui.CopyPage.Visibility = $(if ($Name -eq 'copy') { 'Visible' } else { 'Collapsed' })
     $ui.DeletedPage.Visibility = $(if ($Name -eq 'deleted') { 'Visible' } else { 'Collapsed' })
     Update-TitleBar
+    Update-MenuButton
 }
 
 # ---------------------------------------------------------------------------
@@ -2437,8 +2471,9 @@ function Get-DeletedDetail($Row) {
         $parts += "Deleted in $(Get-ShortName $id) on $($t.ToString('d MMM'))"
     }
     $still = @($Row.Status.Keys | Where-Object { $Row.Status[$_] -in 'ok', 'behind', 'split', 'stuck' } | ForEach-Object { Get-ShortName $_ } | Sort-Object)
-    if ($still.Count) { $parts += "Still in $(Join-Names $still)" }
-    return ($parts -join "  $Dot  ")
+    $text = $parts -join "  $Dot  "
+    if ($still.Count) { $text += "`nStill in $(Join-Names $still)" }
+    return $text
 }
 
 # One line saying how a chat differs between accounts.
@@ -2542,6 +2577,18 @@ function Invoke-DeletedChoice($Item, [string]$Choice) {
 }
 
 # --- Copy page ---
+# What a chip shows: the account's avatar, smaller, and its name.
+$ChipFace = @"
+<StackPanel xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Orientation="Horizontal">
+  <Border Style="{DynamicResource Avatar}" Tag="{Binding Color}" Width="24" Height="24" CornerRadius="12">
+    <Grid>
+      <TextBlock Style="{DynamicResource Letter}" FontSize="12" Text="{Binding Letter}"/>
+      <Path Style="{DynamicResource LookIcon}" Data="{Binding Glyph}"><Path.LayoutTransform><ScaleTransform ScaleX="0.7" ScaleY="0.7"/></Path.LayoutTransform></Path>
+    </Grid>
+  </Border>
+  <TextBlock Text="{Binding Name}" Margin="8,0,0,0" VerticalAlignment="Center" MaxWidth="200" TextTrimming="CharacterEllipsis"/>
+</StackPanel>
+"@
 function New-Chips($Panel, [string]$Group, [string]$Selected) {
     $Panel.Children.Clear()
     $chipStyle = $script:Win.FindResource('Chip')
@@ -2550,7 +2597,11 @@ function New-Chips($Panel, [string]$Group, [string]$Selected) {
         $rb = New-Object System.Windows.Controls.RadioButton
         $rb.Style = $chipStyle
         $rb.GroupName = $Group
-        $rb.Content = Get-ShortName $id
+        $name = Get-ShortName $id; $look = Get-Look $id; $mark = Get-Mark (Get-Name $id) $look.Icon
+        $rb.Content = [Windows.Markup.XamlReader]::Parse($ChipFace)
+        $rb.Content.DataContext = [pscustomobject]@{ Name = $name; Color = [string]$look.Color; Letter = $mark.Letter; Glyph = $mark.Glyph }
+        $rb.Padding = '4,4,12,4'     # the avatar sits as far from the left as from the top
+        [System.Windows.Automation.AutomationProperties]::SetName($rb, $name)
         $rb.Tag = $id
         if ($id -eq $Selected) { $rb.IsChecked = $true }
         $rb.Add_Checked({ param($s, $e) Set-CopyPick $s.GroupName $s.Tag })
@@ -2613,11 +2664,11 @@ function Update-CopyList {
     $ui.CopyList.ItemsSource = $rows
     $fromName = Get-ShortName $from; $toName = Get-ShortName $to
     if ($rows.Count -eq 0) {
-        $ui.CopyEmpty.Text = "$toName already has every chat from $fromName, up to date."
+        $ui.CopyEmptyText.Text = "$toName already has every chat from $fromName, up to date."
         $ui.CopyEmpty.Visibility = 'Visible'
-        $ui.CopySummary.Text = ''
+        $ui.CopySummary.Text = ''; $ui.CopySummary.Visibility = 'Collapsed'
     } else {
-        $ui.CopyEmpty.Visibility = 'Collapsed'
+        $ui.CopyEmpty.Visibility = 'Collapsed'; $ui.CopySummary.Visibility = 'Visible'
         $verb = $(if ($rows.Count -eq 1) { 'is' } else { 'are' })
         $ui.CopySummary.Text = "$(Format-Count $rows.Count 'chat' 'chats') from $fromName $verb missing or out of date in $toName. Only $toName changes."
     }
@@ -2846,8 +2897,6 @@ function Start-Sync($From, $To, $Keys, [string]$Title, [string]$Text, [string]$P
 }
 
 $ui.DeletedBtn.Add_Click({ if ($script:State) { Update-DeletedPage; Show-Page 'deleted' } })
-$ui.DeletedBack.Add_Click({ Show-Page 'home' })
-$ui.DeletedDone.Add_Click({ Show-Page 'home' })
 $ui.DeletedList.AddHandler([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent, [System.Windows.RoutedEventHandler]{
     param($s, $e)
     $btn = $e.OriginalSource
@@ -2867,7 +2916,6 @@ $ui.SyncMoreBtn.Add_Click({
     [void]$menu.Items.Add((New-MenuEntry 'Sync specific chats' 'Open-SyncPage' $null -Icon ([string][char]0xE762)))
     Open-Menu $menu $ui.SyncMoreBtn $ui.SyncSplit
 })
-$ui.SyncBack.Add_Click({ Show-Page 'home' })
 $ui.SyncCancel.Add_Click({ Show-Page 'home' })
 $ui.SyncSelectAll.Add_Click({ Set-AllTicked $script:SyncRows $ui.SyncList; Update-SyncButtons })
 $ui.SyncList.AddHandler([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent, [System.Windows.RoutedEventHandler]{ Update-SyncButtons })
@@ -2879,7 +2927,6 @@ $ui.SyncGo.Add_Click({
 
 # Clicked before the chats are known: it opens once they are.
 $ui.OpenCopyPage.Add_Click({ if ($script:State) { Open-CopyPage } else { $script:CopyNext = $true; if (-not $script:Job) { Invoke-Refresh } } })
-$ui.CopyBack.Add_Click({ Show-Page 'home' })
 $ui.CopyCancel.Add_Click({ Show-Page 'home' })
 $ui.CopySelectAll.Add_Click({ Set-AllTicked $script:CopyRows $ui.CopyList; Update-CopyButtons })
 $ui.CopyList.AddHandler([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent, [System.Windows.RoutedEventHandler]{ Update-CopyButtons })
@@ -3069,16 +3116,25 @@ function Get-NewestVersion {      # $null if GitHub can't be asked
 function Get-Update {
     if ($script:Settings.Newest -and [version]$script:Settings.Newest -gt [version]$script:Version) { return [version]$script:Settings.Newest }
 }
-function Update-MenuDot {
-    $new = Get-Update
-    $ui.MenuDot.Visibility = $(if ($new) { 'Visible' } else { 'Collapsed' })
-    [System.Windows.Automation.AutomationProperties]::SetName($ui.MenuBtn, $(if ($new) { 'Menu, an update is available' } else { 'Menu' }))
+# The button in the corner: the menu on the home page, Back on the others.
+$script:BackShown = $false
+function Update-MenuButton {
+    $back = $ui.HomePage.Visibility -ne 'Visible'; $new = Get-Update
+    $ui.MenuDot.Visibility = $(if ($new -and -not $back) { 'Visible' } else { 'Collapsed' })
+    [System.Windows.Automation.AutomationProperties]::SetName($ui.MenuBtn, $(if ($back) { 'Back' } elseif ($new) { 'Menu, an update is available' } else { 'Menu' }))
+    $ui.MenuBtn.ToolTip = $(if ($back) { 'Back' })
+    if ($back -eq $script:BackShown) { return }
+    $script:BackShown = $back
+    $ms = $(if ($script:Motion) { 160 } else { 0 })
+    $ui.MenuLines.BeginAnimation($OpacityProp, (New-Anim ([int](-not $back)) $ms))
+    $ui.BackArrow.BeginAnimation($OpacityProp, (New-Anim ([int]$back) $ms))
+    $ui.BackMove.BeginAnimation([System.Windows.Media.TranslateTransform]::XProperty, (New-Anim $(if ($back) { 0 } else { 6 }) $ms $(if ($back) { 6 })))
 }
 function Get-UnixTime { return [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() }
 function Save-Newest([version]$Newest) {
     $script:Settings.Newest = "$Newest"; $script:Settings.AskedAt = Get-UnixTime
     try { Save-AppSettings $script:Settings } catch { }
-    Update-MenuDot
+    Update-MenuButton
 }
 # Is there an update? Asked at most once each time the app is opened, and once a day: a moment
 # after everything has loaded, when nothing else is going on. Without an answer, it's left
@@ -3158,6 +3214,7 @@ function Remove-UpdateLeftovers {
 }
 function Close-App { $script:Win.Close() }
 $ui.MenuBtn.Add_Click({
+    if ($ui.HomePage.Visibility -ne 'Visible') { Show-Page 'home'; return }
     if (Test-MenuJustClosed $ui.MenuBtn) { return }
     $menu = New-Menu
     $new = Get-Update
@@ -3502,7 +3559,7 @@ Update-ThemeCard
 Update-ClaudeState -Force
 Update-Accounts
 Update-Home
-Update-MenuDot
+Update-MenuButton
 $said = $env:CLODHOPPER_UPDATE; $env:CLODHOPPER_UPDATE = $null      # from ClaudeAccountsUpdate.ps1
 if ($said -eq 'done') { Show-Info "Updated to ClodHopper $($script:Version)." }
 elseif ($said -eq 'failed') { Show-Info "The update couldn't be installed, so this is still ClodHopper $($script:Version)." 'warn' }

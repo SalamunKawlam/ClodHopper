@@ -17,6 +17,12 @@ Ok ((Get-Spot 23 16) -eq 1 -and (Get-Spot 115 16) -eq 1) 'Close and Minimize are
 Ok ((Get-Spot ($script:Win.ActualWidth - 44) 16) -eq 1 -and (Get-Spot ($script:Win.ActualWidth - 10) 16) -eq 1) 'and so is the menu, up to the window''s edge'
 $at = { param($b) $p = $b.TranslatePoint((New-Object System.Windows.Point 0, 0), $ui.RootGrid); "$($p.X),$($p.Y) $($b.ActualWidth)x$($b.ActualHeight)" }
 Ok ((& $at $ui.MenuBtn) -eq '0,0 46x32' -and (& $at $ui.BarClose) -eq "$($ui.RootGrid.ActualWidth - 46),0 46x32") 'the menu and Close fill the two corners, and are the same size'
+# On every other page the menu is the way back.
+$corner = { Pump 400; "$([System.Windows.Automation.AutomationProperties]::GetName($ui.MenuBtn))|$($ui.MenuBtn.ToolTip)|$($ui.MenuLines.Opacity)|$($ui.BackArrow.Opacity)|$($ui.BackMove.X)" }
+foreach ($p in 'sync', 'copy', 'deleted') {
+    Show-Page $p; Ok ((& $corner) -eq 'Back|Back|0|1|0') "$($p): the menu turned into Back"
+    Click $ui.MenuBtn; Ok ($ui.HomePage.Visibility -eq 'Visible' -and (& $corner) -like 'Menu||1|0|*') 'which leads home, and is the menu again'
+}
 Ok ((Get-Spot 300 16) -eq 2 -and (Get-Spot ($script:Win.ActualWidth - 100) 16) -eq 2) 'the rest of the bar drags the window'
 Ok ((Get-Spot 300 34) -eq 1 -and (Get-Spot 300 200) -eq 1) 'the page below does not'
 Ok (-not $script:Said) 'no error left of and above the main screen'

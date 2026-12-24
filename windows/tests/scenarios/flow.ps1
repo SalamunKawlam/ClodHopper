@@ -40,7 +40,7 @@ Click $ui.SyncGo; Wait-J
 # 4. Sync all
 Click $ui.SyncAllBtn; Wait-J
 "4. Sync all: thread $(Thread); 'Only in C' in $(Where-Chat local_s3)"; Home
-Open-SyncPage; "   sync page now empty message shown: $($ui.SyncEmpty.Visibility -eq 'Visible')"; Click $ui.SyncBack
+Open-SyncPage; "   sync page now empty message shown: $($ui.SyncEmpty.Visibility -eq 'Visible')"; Click $ui.MenuBtn
 
 # 5. Undo
 Click $ui.UndoBtn; Wait-J

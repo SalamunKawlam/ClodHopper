@@ -31,7 +31,7 @@ Ok '   home shows 1 chat to review' ($ui.DeletedCard.Visibility -eq 'Visible' -a
 
 Open-SyncPage
 Ok '   Sync specific chats does not list it' (-not (@($script:SyncRows | ? { $_.Key -eq 'local_s2' }).Count))
-Click $ui.SyncBack
+Click $ui.MenuBtn; Ok '   the corner button goes back' ($ui.HomePage.Visibility -eq 'Visible')
 
 # 2. Sync all leaves it alone
 Click $ui.SyncAllBtn; Wait-J
