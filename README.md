@@ -52,7 +52,7 @@ Open Claude Desktop and sign in at least once before you start.
 
 - Let any running Claude chat finish first. Claude has to close for a moment while ClodHopper switches or syncs.
 - Saved sign-ins stay on your computer, in `%LOCALAPPDATA%\ClaudeAccountSwitcher` on Windows and `~/Library/Application Support/ClaudeAccountSwitcher` on a Mac. Anyone who gets that folder may be able to use your accounts, so never share it.
-- To remove ClodHopper, delete the app and that folder. If you installed it with one line on Windows, the app is `%LOCALAPPDATA%\Programs\ClodHopper` and the ClodHopper entry in the Start menu. Its chat backups, account names and undo files are in Claude's own data folder (`%APPDATA%\Claude` or a folder in `%LOCALAPPDATA%\Claude-Data` on Windows, `~/Library/Application Support/Claude` on a Mac). Delete everything there whose name starts with `claude-code-sessions_`, with the underscore. Keep `claude-code-sessions` itself: that is Claude's own list of your chats.
+- To remove ClodHopper, delete the app and that folder. If you installed it with one line on Windows, the app is `%LOCALAPPDATA%\Programs\ClodHopper` and the ClodHopper entry in the Start menu. If your Windows username has letters from another language, there can also be a folder in `C:\ProgramData` whose name starts with `ClodHopper-`. Its chat backups, account names and undo files are in Claude's own data folder (`%APPDATA%\Claude` or a folder in `%LOCALAPPDATA%\Claude-Data` on Windows, `~/Library/Application Support/Claude` on a Mac). Delete everything there whose name starts with `claude-code-sessions_`, with the underscore. Keep `claude-code-sessions` itself: that is Claude's own list of your chats.
 
 ## Folders
 

@@ -74,6 +74,13 @@ if ($Name -eq 'names') {
     New-Item -ItemType Directory $H, "$H\temp" | Out-Null
     foreach ($d in 'appdata', 'local', 'home') { [IO.Directory]::Move("$W\$d", "$H\$d") }
     $env:TEMP = "$H\temp"; $env:TMP = "$H\temp"
+    # Folders have no short names on some PCs, GitHub's among them. Here they never do.
+    $env:ProgramData = "$W\programdata"; New-Item -ItemType Directory $env:ProgramData | Out-Null
+    foreach ($f in 'Claude-Accounts.ps1', 'ClaudeAccountsCore.ps1') {
+        $src = [IO.File]::ReadAllText("$W\$f")
+        if (-not $src.Contains('.ShortPath')) { throw "not in the app any more: .ShortPath in $f" }
+        [IO.File]::WriteAllText("$W\$f", $src.Replace('.ShortPath', '.Path'), (New-Object Text.UTF8Encoding $true))
+    }
     foreach ($m in 'Microsoft.PowerShell.Management', 'Microsoft.PowerShell.Utility') {
         $dir = "$W\ps7\$m"; New-Item -ItemType Directory $dir | Out-Null
         [IO.File]::WriteAllText("$dir\$m.psd1", "@{ ModuleVersion = '7.0.0.0'; GUID = '$([guid]::NewGuid())'; PowerShellVersion = '7.0'; CompatiblePSEditions = @('Core'); CmdletsToExport = @('*') }")

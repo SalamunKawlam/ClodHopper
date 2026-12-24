@@ -8,6 +8,11 @@ function Click($b) { $b.RaiseEvent((New-Object System.Windows.RoutedEventArgs ([
 $script:TestAnswer = { param($t, $x, $in) [pscustomobject]@{ Ok = $true; Text = $in } }
 Ok ($env:LOCALAPPDATA -match '[^\x00-\xFF]') 'the user folder has such a name'
 if ($script:Splash) { Ok ([ClaudeAccounts.ThreadScanner].Assembly.Location -like '*\ClaudeAccountsCore.dll') 'the ready-made code is used; nothing is compiled' }
+else {
+    $rules = @([IO.Directory]::GetAccessControl($env:TEMP).GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]))
+    Ok ($env:TEMP -like "$env:ProgramData\ClodHopper-S-1-*" -and $rules.Count -eq 1 -and $rules[0].IdentityReference -eq [Security.Principal.WindowsIdentity]::GetCurrent().User) 'compiled in a folder that only this user can open'
+    Ok ([bool]('ClaudeAccounts.Dpi' -as [type])) "Windows' own functions are there too"
+}
 Invoke-Refresh -Quiet; Wait-J
 Ok (@($ui.AccountList.ItemsSource).Count -eq 3 -and $ui.SyncTitle.Text -notmatch "Couldn't") "chats checked: '$($ui.SyncTitle.Text)'"
 Click $ui.SyncAllBtn; Wait-J; Wait-J

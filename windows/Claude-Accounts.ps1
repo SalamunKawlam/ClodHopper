@@ -22,6 +22,20 @@ if ($env:PSModulePath -notlike "$PSHOME\Modules;*") { $env:PSModulePath = "$PSHO
 # Windows' compiler can't write to a folder with letters from outside this PC's own
 # language (from the user's name, say). Its short name has none.
 if ($env:TEMP -match '[^\x00-\x7F]') { try { $env:TEMP = $env:TMP = (New-Object -ComObject Scripting.FileSystemObject).GetFolder($env:TEMP).ShortPath } catch { } }
+# On some PCs folders have no short names. Then a folder that only this user can open does.
+# Not for the exe, which has everything compiled already. The same is in docs\install.ps1.
+if ($env:TEMP -match '[^\x00-\x7F]' -and -not ('ClaudeAccounts.Dpi' -as [type])) {
+    try {
+        $me = [Security.Principal.WindowsIdentity]::GetCurrent().User
+        $only = New-Object Security.AccessControl.DirectorySecurity
+        $only.SetOwner($me); $only.SetAccessRuleProtection($true, $false)
+        $only.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule $me, 'FullControl', 'ContainerInherit, ObjectInherit', 'None', 'Allow'))
+        $plain = Join-Path $env:ProgramData "ClodHopper-$me"
+        [void][IO.Directory]::CreateDirectory($plain, $only)
+        # One that someone else made first isn't safe to use.
+        if ([IO.Directory]::GetAccessControl($plain).GetOwner([Security.Principal.SecurityIdentifier]) -eq $me) { $env:TEMP = $env:TMP = $plain }
+    } catch { }
+}
 
 # Sharp text and icons at any display scaling: tell Windows this window draws
 # itself at the monitor's real scale (otherwise Windows stretches a 100% image,
@@ -29,7 +43,7 @@ if ($env:TEMP -match '[^\x00-\x7F]') { try { $env:TEMP = $env:TMP = (New-Object 
 try {
     [AppContext]::SetSwitch('Switch.System.Windows.DoNotScaleForDpiChanges', $false)
     if (-not ('ClaudeAccounts.Dpi' -as [type])) {
-        Add-Type -Path "$PSScriptRoot\Native.cs"
+        Add-Type -TypeDefinition ([IO.File]::ReadAllText("$PSScriptRoot\Native.cs"))
     }
     [void][ClaudeAccounts.Dpi]::SetProcessDpiAwarenessContext([IntPtr](-4))   # per monitor, v2
 } catch { }
