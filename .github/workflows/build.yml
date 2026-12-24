@@ -1,5 +1,5 @@
 # Builds both apps, signs the Mac one, and tries everything out on GitHub's own computers.
-# For a tag such as v1.5.0 it also prepares a release with all the files. That release is
+# For a tag such as v1.5.1 it also prepares a release with all the files. That release is
 # a draft: nobody sees it until you publish it.
 name: Build
 
@@ -36,52 +36,22 @@ jobs:
           path: dist
           if-no-files-found: error
 
+  # This one signs the app for both kinds of Mac, and has to pass before a release.
   mac:
-    name: Mac, ${{ matrix.chip }}
+    name: Mac, Intel
     needs: build
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: macos-15
-            chip: Apple silicon
-          - os: macos-15-intel
-            chip: Intel
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        with:
-          go-version: '1.26'
-          cache: false
-      - name: Test the code
-        working-directory: mac
-        run: go vet . && go test .
-      - uses: actions/download-artifact@v8
-        with:
-          name: built
-          path: dist
-      - name: Sign the app
-        run: |
-          cp "dist/ClodHopper for Mac.zip" unsigned.zip
-          bash mac/Sign-Mac.sh "dist/ClodHopper for Mac.zip"
-      - name: Try the app
-        run: bash mac/Test-Mac.sh "dist/ClodHopper for Mac.zip" unsigned.zip
-      - name: Keep the pictures
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: pictures-${{ matrix.os }}
-          path: pictures
-          if-no-files-found: ignore
-      - name: Keep the signed app
-        if: matrix.os == 'macos-15'
-        uses: actions/upload-artifact@v7
-        with:
-          name: mac-signed
-          path: dist/ClodHopper for Mac.zip
-          if-no-files-found: error
+    uses: ./.github/workflows/mac.yml
+    with:
+      os: macos-15-intel
+
+  # GitHub often has no Apple silicon Mac free, so nothing waits for this one.
+  mac-silicon:
+    name: Mac, Apple silicon
+    needs: build
+    uses: ./.github/workflows/mac.yml
+    with:
+      os: macos-15
+      optional: true
 
   windows:
     name: Windows, ${{ matrix.what }}

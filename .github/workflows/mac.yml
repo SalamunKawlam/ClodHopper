@@ -1,0 +1,55 @@
+# Signs the Mac app on one of GitHub's Macs, and tries it out there. Used by build.yml.
+name: Mac
+
+on:
+  workflow_call:
+    inputs:
+      os:
+        type: string
+        required: true
+      optional:      # its result doesn't count, and its signed app isn't kept
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    name: Sign and try
+    runs-on: ${{ inputs.os }}
+    timeout-minutes: 20
+    continue-on-error: ${{ inputs.optional }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.26'
+          cache: false
+      - name: Test the code
+        working-directory: mac
+        run: go vet . && go test .
+      - uses: actions/download-artifact@v8
+        with:
+          name: built
+          path: dist
+      - name: Sign the app
+        run: |
+          cp "dist/ClodHopper for Mac.zip" unsigned.zip
+          bash mac/Sign-Mac.sh "dist/ClodHopper for Mac.zip"
+      - name: Try the app
+        run: bash mac/Test-Mac.sh "dist/ClodHopper for Mac.zip" unsigned.zip
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pictures-${{ inputs.os }}
+          path: pictures
+          if-no-files-found: ignore
+      - name: Keep the signed app
+        if: ${{ !inputs.optional }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: mac-signed
+          path: dist/ClodHopper for Mac.zip
+          if-no-files-found: error

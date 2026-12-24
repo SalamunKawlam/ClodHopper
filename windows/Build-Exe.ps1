@@ -35,8 +35,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("ClodHopper")]
 [assembly: AssemblyProduct("ClodHopper")]
 [assembly: AssemblyDescription("Switch Claude Desktop between accounts and keep Code-tab chats in sync")]
-[assembly: AssemblyVersion("1.5.0.0")]
-[assembly: AssemblyFileVersion("1.5.0.0")]
+[assembly: AssemblyVersion("1.5.1.0")]
+[assembly: AssemblyFileVersion("1.5.1.0")]
 
 static class Program {
     static readonly string[] Files = { "Claude-Accounts.ps1", "ClaudeAccountsCore.ps1", "ClaudeAccountsCore.dll", "ClaudeAccountsWorker.ps1", "ClaudeAccounts.ico", @"fonts\HankenGrotesk-Regular.ttf", @"fonts\HankenGrotesk-SemiBold.ttf", @"fonts\OFL.txt" };

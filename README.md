@@ -88,7 +88,7 @@ Add `-Scripts` to test the version that the one-line install uses.
 
 For the Mac code, run `go test .` inside `mac`.
 
-GitHub does all of this for every push, on Windows and on Macs. For a new version, push a tag such as `v1.5.0`. GitHub then prepares a draft release with all the files, and you publish it.
+GitHub does all of this for every push, on Windows and on Macs. For a new version, push a tag such as `v1.5.1`. GitHub then prepares a draft release with all the files, and you publish it.
 
 Both apps use the font [Hanken Grotesk](https://github.com/marcologous/hanken-grotesk) under the SIL Open Font License. The license text is next to the font files.
 
