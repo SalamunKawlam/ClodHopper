@@ -35,8 +35,10 @@ Ok ($ico[4] -eq 10 -and "$pngs" -eq '0') 'only the icon''s largest size is a PNG
 [void][T.Win]::SendMessage($h, 0xA2, [IntPtr]9, [IntPtr]::Zero); Pump 300
 Ok ($script:Win.WindowState -eq 'Maximized') 'a click on it maximizes'
 Ok ($ui.RootGrid.Margin.Left -gt 0 -and [System.Windows.Automation.AutomationProperties]::GetName($ui.BarMax) -eq 'Restore') 'nothing is cut off at the edges'
+Ok ($ui.RestoreIcon.IsVisible -and -not $ui.MaxIcon.IsVisible) 'the button shows that it restores'
 Click $ui.BarMax; Pump 300
 Ok ($script:Win.WindowState -eq 'Normal' -and $ui.RootGrid.Margin.Left -eq 0) 'and back again'
+Ok ($ui.MaxIcon.IsVisible -and -not $ui.RestoreIcon.IsVisible) 'with the square on the button'
 Click $ui.BarMin; Pump 300; Ok ($script:Win.WindowState -eq 'Minimized') 'Minimize works'
 $script:Win.WindowState = 'Normal'; Pump 200
 Set-Busy 'x' 'y'; Click $ui.BarClose; Pump 100; Ok (-not $script:Closed) 'Close waits while something is being changed'

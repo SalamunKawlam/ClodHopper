@@ -103,7 +103,11 @@ jobs:
       - name: Make the draft
         env:
           GH_TOKEN: ${{ github.token }}
-        run: >
-          gh release create "$GITHUB_REF_NAME" --draft --verify-tag
-          --title "ClodHopper $GITHUB_REF_NAME" --notes-file .github/release-notes.md
-          dist/ClodHopper.exe dist/ClodHopper.scripts.zip "signed/ClodHopper for Mac.zip"
+        run: |
+          mkdir release
+          cp dist/ClodHopper.exe dist/ClodHopper.scripts.zip release/
+          cp "signed/ClodHopper for Mac.zip" release/ClodHopper.for.Mac.zip
+          # The app checks its updates against this, so every release needs it.
+          (cd release && sha256sum ClodHopper.* > checksums.txt && cat checksums.txt)
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
+            --title "ClodHopper $GITHUB_REF_NAME" --notes-file .github/release-notes.md release/*

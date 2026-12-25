@@ -5,7 +5,6 @@ package main
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -18,10 +17,7 @@ import (
 )
 
 // Tests put a pretend GitHub here.
-var (
-	releases    = "https://github.com/SalamunKawlam/ClodHopper/releases"
-	releaseInfo = "https://api.github.com/repos/SalamunKawlam/ClodHopper/releases/tags/v"
-)
+var releases = "https://github.com/SalamunKawlam/ClodHopper/releases"
 
 // Tests put a pretend app here.
 var installed, openAgain = bundle, reopen
@@ -150,60 +146,60 @@ func open(link string) (*http.Response, error) {
 	c := http.Client{Timeout: 5 * time.Minute}
 	r, err := c.Do(q)
 	if err != nil {
-		return nil, err
+		logf("downloading: %v", err)
+		return nil, errors.New("GitHub can't be reached. Check your internet connection.")
 	}
 	if r.StatusCode != http.StatusOK {
 		r.Body.Close()
-		return nil, fmt.Errorf("GitHub answered %s.", r.Status)
+		return nil, fmt.Errorf("GitHub can't send the file right now (error %d).", r.StatusCode)
 	}
 	return r, nil
 }
 
-// Downloads a version, and checks that it's exactly the file GitHub lists.
+// The checksum of the file in a version's checksums.txt.
+func checksum(v string) (string, error) {
+	r, err := open(releases + "/download/v" + v + "/checksums.txt")
+	if err != nil {
+		return "", err
+	}
+	defer r.Body.Close()
+	text, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+	if err != nil {
+		return "", err
+	}
+	for line := range strings.Lines(string(text)) {
+		if f := strings.Fields(line); len(f) == 2 && strings.TrimPrefix(f[1], "*") == updateFile && len(f[0]) == 2*sha256.Size {
+			return f[0], nil
+		}
+	}
+	return "", errors.New("The checksum of this version's file is missing.")
+}
+
+// Downloads a version, and checks it against the release's checksums.txt. (GitHub's API knows the
+// checksums too, but it answers only 60 times an hour for everyone on the same internet connection.)
 func download(v, to string) error {
-	r, err := open(releaseInfo + v)
+	sum, err := checksum(v)
 	if err != nil {
 		return err
 	}
-	var about struct {
-		Assets []struct {
-			Name, Digest string
-			Link         string `json:"browser_download_url"`
-		}
-	}
-	err = json.NewDecoder(io.LimitReader(r.Body, 4<<20)).Decode(&about)
-	r.Body.Close()
+	r, err := open(releases + "/download/v" + v + "/" + updateFile)
 	if err != nil {
 		return err
 	}
-	for _, a := range about.Assets {
-		sum, listed := strings.CutPrefix(a.Digest, "sha256:")
-		if a.Name != updateFile || !listed {
-			continue
-		}
-		if !strings.HasPrefix(a.Link, releases+"/download/v"+v+"/") {
-			return errors.New("GitHub gave an unexpected address.")
-		}
-		r, err := open(a.Link)
-		if err != nil {
-			return err
-		}
-		defer r.Body.Close()
-		f, err := os.OpenFile(to, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
-		if err != nil {
-			return err
-		}
-		is := sha256.New()
-		_, err = io.Copy(io.MultiWriter(f, is), io.LimitReader(r.Body, 256<<20))
-		if e := f.Close(); err == nil {
-			err = e
-		}
-		if err == nil && !strings.EqualFold(hex.EncodeToString(is.Sum(nil)), sum) {
-			err = errors.New("The download is damaged.")
-		}
+	defer r.Body.Close()
+	f, err := os.OpenFile(to, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
 		return err
 	}
-	return errors.New("GitHub doesn't list this version's file.")
+	is := sha256.New()
+	_, err = io.Copy(io.MultiWriter(f, is), io.LimitReader(r.Body, 256<<20))
+	if e := f.Close(); err == nil {
+		err = e
+	}
+	if err == nil && !strings.EqualFold(hex.EncodeToString(is.Sum(nil)), sum) {
+		err = errors.New("The download is damaged.")
+	}
+	return err
 }
 
 // Puts the update in the app's place. It opens once this copy has closed.

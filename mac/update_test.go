@@ -18,9 +18,10 @@ import (
 )
 
 type pretendGitHub struct {
-	newest, sum, from string
-	file              []byte
-	asked             atomic.Int32
+	newest, sum string
+	file        []byte
+	down        bool
+	asked       atomic.Int32
 }
 
 func (g *pretendGitHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -29,9 +30,12 @@ func (g *pretendGitHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		g.asked.Add(1)
 		w.Header().Set("Location", "https://github.com/SalamunKawlam/ClodHopper/releases/tag/v"+g.newest)
 		w.WriteHeader(http.StatusFound)
-	case strings.HasPrefix(p, "/info/v"):
-		fmt.Fprintf(w, `{"assets":[{"name":"other.zip","digest":"sha256:00"},{"name":%q,"digest":%q,"browser_download_url":%q}]}`, updateFile, g.sum, g.from)
-	case strings.HasPrefix(p, "/releases/download/"):
+	case g.down:
+		w.WriteHeader(http.StatusForbidden)
+	case p == "/releases/download/v9.9.9/checksums.txt":
+		none := strings.Repeat("0", 64)
+		fmt.Fprintf(w, "%s  x%s\n%s  %s\n%s  other.zip\n", none, updateFile, g.sum, updateFile, none)
+	case p == "/releases/download/v9.9.9/"+updateFile:
 		w.Write(g.file)
 	default:
 		http.NotFound(w, r)
@@ -56,7 +60,7 @@ func appZip(t *testing.T, v string) []byte {
 	return b.Bytes()
 }
 
-var wasReleases, wasInfo = releases, releaseInfo
+var wasReleases = releases
 
 // A server with a pretend GitHub, and an installed app that says "old".
 func updateWorld(t *testing.T) (*server, *pretendGitHub, string) {
@@ -72,15 +76,15 @@ func updateWorld(t *testing.T) (*server, *pretendGitHub, string) {
 	}
 	g := &pretendGitHub{newest: "9.9.9", file: appZip(t, "9.9.9")}
 	web := httptest.NewServer(g)
-	releases, releaseInfo = web.URL+"/releases", web.URL+"/info/v"
+	releases = web.URL + "/releases"
 	installed = func() (string, error) { return app, nil }
 	openAgain = func(_, tmp string) error { return os.RemoveAll(tmp) }
 	t.Cleanup(func() {
 		web.Close()
-		releases, releaseInfo, installed, openAgain = wasReleases, wasInfo, bundle, reopen
+		releases, installed, openAgain = wasReleases, bundle, reopen
 	})
 	sum := sha256.Sum256(g.file)
-	g.sum, g.from = "sha256:"+hex.EncodeToString(sum[:]), releases+"/download/v9.9.9/"+updateFile
+	g.sum = hex.EncodeToString(sum[:])
 	return &server{c: &Core{Store: store}, clients: map[chan event]bool{}, leave: make(chan bool, 1)}, g, program
 }
 
@@ -141,14 +145,13 @@ func TestInstallingAnUpdate(t *testing.T) {
 	}{
 		{"works", func(*testing.T, *server, *pretendGitHub) {}, ""},
 		{"damaged", func(_ *testing.T, _ *server, g *pretendGitHub) { g.file = append(g.file, 0) }, "damaged"},
-		{"no checksum", func(_ *testing.T, _ *server, g *pretendGitHub) { g.sum = "" }, "doesn't list"},
-		{"elsewhere", func(_ *testing.T, _ *server, g *pretendGitHub) {
-			g.from = strings.Replace(g.from, "/releases/", "/other/", 1)
-		}, "unexpected address"},
+		{"no checksum", func(_ *testing.T, _ *server, g *pretendGitHub) { g.sum = "" }, "checksum of this version's file is missing"},
+		{"an error", func(_ *testing.T, _ *server, g *pretendGitHub) { g.down = true }, "right now (error 403)"},
+		{"no internet", func(*testing.T, *server, *pretendGitHub) { releases = "http://127.0.0.1:1" }, "Check your internet connection"},
 		{"another version", func(t *testing.T, _ *server, g *pretendGitHub) {
 			g.file = appZip(t, "9.9.8")
 			sum := sha256.Sum256(g.file)
-			g.sum = "sha256:" + hex.EncodeToString(sum[:])
+			g.sum = hex.EncodeToString(sum[:])
 		}, "different version"},
 		{"won't open", func(*testing.T, *server, *pretendGitHub) {
 			openAgain = func(string, string) error { return errors.New("can't open it") }

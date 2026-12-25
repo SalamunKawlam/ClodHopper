@@ -36,7 +36,6 @@ foreach ($f in 'ClaudeAccountsCore.ps1','Claude-Accounts.ps1','ClaudeAccountsWor
   if ($f -eq 'Claude-Accounts.ps1') {
     $src = Swap $src '    if ($RenderTo) { [Console]::Error' '    if ($true) { [Console]::Error'    # an error mustn't wait for a click
     $src = Swap $src "'https://github.com/SalamunKawlam/ClodHopper/releases'" "'http://127.0.0.1:1'"      # a test never goes online
-    $src = Swap $src "'https://api.github.com/" "'http://127.0.0.1:1/"
     if ($Still) { $src = Swap $src '[bool]([System.Windows.SystemParameters]::ClientAreaAnimation)' '$false' }
     $src = Swap $src 'if (-not $RenderTo) {' 'if ($false) {'                               # several windows at once are fine
     $src = Swap $src "if (`$RenderTo) {`n    `$script:Win.ShowInTaskbar" ". `"`$PSScriptRoot\..\..\..\..\actions.ps1`"; Stop-App; return`nif (`$RenderTo) {`n    `$script:Win.ShowInTaskbar"

@@ -1,9 +1,11 @@
 <!-- Write a new list for every version. -->
 ## What's new
 
-- Copying chats is easier: search, filter and sort them
-- Those chats are grouped by folder, and one tick selects a whole folder
-- Nothing is ticked at first, so you only copy what you pick
+- Updating no longer stops with a "403 Forbidden" error
+- If an update can't be downloaded, the message says why in plain words
+- On Windows, the window buttons are thinner and sharper
+
+See that error in the version you have? Try again in an hour, or download the new version below.
 
 ## Download
 

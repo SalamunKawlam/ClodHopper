@@ -15,7 +15,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$script:Version = '1.6.6'      # Build-Exe.ps1 reads it here
+$script:Version = '1.6.7'      # Build-Exe.ps1 reads it here
 
 # Started from PowerShell 7, this would use that one's modules, which Windows PowerShell can't load.
 if ($env:PSModulePath -notlike "$PSHOME\Modules;*") { $env:PSModulePath = "$PSHOME\Modules;$env:PSModulePath" }
@@ -339,7 +339,8 @@ $Dot = [string][char]0x00B7
       <Setter Property="Height" Value="32"/>
       <Setter Property="Padding" Value="0"/>
     </Style>
-    <!-- The buttons in the top bar: the menu, and the window's own. Tag: the Maximize button's state, see MaxButton -->
+    <!-- The buttons in the top bar: the menu, and the window's own. Tag: the Maximize button's state, see MaxButton.
+         Their icons are drawn, with lines as thin as Windows' own: the font's ones get thick and blurry at this size. -->
     <Style x:Key="BarBtn" TargetType="Button">
       <Setter Property="Foreground" Value="{DynamicResource Text}"/>
       <Setter Property="Background" Value="Transparent"/>
@@ -351,13 +352,14 @@ $Dot = [string][char]0x00B7
           <ControlTemplate TargetType="Button">
             <Grid Background="{TemplateBinding Background}">
               <Border x:Name="ov" Background="{DynamicResource Tint}" Opacity="0"/>
-              <ContentPresenter x:Name="icon" TextElement.FontFamily="{StaticResource Icons}" TextElement.FontSize="10" TextOptions.TextHintingMode="Animated" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              <ContentPresenter x:Name="icon" HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Grid>
             <ControlTemplate.Triggers>
               <DataTrigger Binding="{Binding IsActive, RelativeSource={RelativeSource AncestorType=Window}}" Value="False"><Setter TargetName="icon" Property="Opacity" Value="0.5"/></DataTrigger>
               <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ov" Property="Opacity" Value="0.07"/><Setter TargetName="icon" Property="Opacity" Value="1"/></Trigger>
               <Trigger Property="Tag" Value="1"><Setter TargetName="ov" Property="Opacity" Value="0.07"/><Setter TargetName="icon" Property="Opacity" Value="1"/></Trigger>
               <Trigger Property="Tag" Value="2"><Setter TargetName="ov" Property="Opacity" Value="0.04"/></Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="ov" Property="Opacity" Value="0.04"/></Trigger>
               <MultiTrigger>
                 <MultiTrigger.Conditions><Condition Property="IsMouseOver" Value="True"/><Condition Property="Tag" Value="close"/></MultiTrigger.Conditions>
                 <Setter TargetName="ov" Property="Background" Value="#C42B1C"/><Setter TargetName="ov" Property="Opacity" Value="1"/><Setter Property="Foreground" Value="#FFFFFF"/>
@@ -1112,7 +1114,6 @@ $Dot = [string][char]0x00B7
     <Border x:Name="TopBar">
       <!-- In the corner, and the same size as the window's buttons -->
       <Button x:Name="MenuBtn" Style="{StaticResource BarBtn}" Focusable="True" FocusVisualStyle="{StaticResource FocusRingInside}" HorizontalAlignment="Left" AutomationProperties.Name="Menu">
-        <!-- Drawn, because the font's icon blurs at this size -->
         <Grid Width="14" Height="11">
           <Grid x:Name="MenuLines">
             <Rectangle Height="1" Fill="{DynamicResource Text}" VerticalAlignment="Top"/>
@@ -1129,9 +1130,21 @@ $Dot = [string][char]0x00B7
       </Button>
     </Border>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Panel.ZIndex="1">
-      <Button x:Name="BarMin" Style="{StaticResource BarBtn}" Content="&#xE921;" AutomationProperties.Name="Minimize"/>
-      <Button x:Name="BarMax" Style="{StaticResource BarBtn}" Content="&#xE922;" AutomationProperties.Name="Maximize"/>
-      <Button x:Name="BarClose" Style="{StaticResource BarBtn}" Content="&#xE8BB;" Tag="close" AutomationProperties.Name="Close"/>
+      <Button x:Name="BarMin" Style="{StaticResource BarBtn}" AutomationProperties.Name="Minimize">
+        <Rectangle Width="10" Height="1" Fill="{DynamicResource Text}"/>
+      </Button>
+      <Button x:Name="BarMax" Style="{StaticResource BarBtn}" AutomationProperties.Name="Maximize">
+        <Grid Width="10" Height="10">
+          <Border x:Name="MaxIcon" BorderBrush="{DynamicResource Text}" BorderThickness="1" CornerRadius="1.5"/>
+          <Grid x:Name="RestoreIcon" Visibility="Collapsed">
+            <Border Margin="2,0,0,2" BorderBrush="{DynamicResource Text}" BorderThickness="0,1,1,0" CornerRadius="0,2.5,0,0"/>
+            <Border Margin="0,2,2,0" BorderBrush="{DynamicResource Text}" BorderThickness="1" CornerRadius="1.5"/>
+          </Grid>
+        </Grid>
+      </Button>
+      <Button x:Name="BarClose" Style="{StaticResource BarBtn}" Tag="close" AutomationProperties.Name="Close">
+        <Path Width="10" Height="10" Data="M0,0 L10,10 M10,0 L0,10" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1" SnapsToDevicePixels="False"/>
+      </Button>
     </StackPanel>
 
     <!-- ============ Home ============ -->
@@ -1943,7 +1956,7 @@ if (Test-Path -LiteralPath $iconPath) {
     try { $script:Win.Icon = [System.Windows.Media.Imaging.BitmapFrame]::Create([Uri]$iconPath) } catch { }
 }
 $ui = @{}
-foreach ($n in 'RootGrid','TopBar','MenuBtn','MenuLines','BackArrow','BackMove','MenuDot','BarMin','BarMax','BarClose','HomePage','HomeScroll','Cover','SunTurn','SunMove','LeftMove','RightMove','BubbleA','ModeArrow','SyncArrow','ModeText','ModeBtn','ModeName','ThemeArrow','ThemeText','ThemeBtn','ThemeName','BusyCard','DialogCard','DlgSwitch','DlgSwitchText','DlgNote','InfoBar','InfoIcon','InfoText','InfoClose','AccountList','AddBtn',
+foreach ($n in 'RootGrid','TopBar','MenuBtn','MenuLines','BackArrow','BackMove','MenuDot','BarMin','BarMax','MaxIcon','RestoreIcon','BarClose','HomePage','HomeScroll','Cover','SunTurn','SunMove','LeftMove','RightMove','BubbleA','ModeArrow','SyncArrow','ModeText','ModeBtn','ModeName','ThemeArrow','ThemeText','ThemeBtn','ThemeName','BusyCard','DialogCard','DlgSwitch','DlgSwitchText','DlgNote','InfoBar','InfoIcon','InfoText','InfoClose','AccountList','AddBtn',
                'SyncIcon','SyncTitle','SyncText','SyncWas','WasTitle','WasText','SyncProgress','SyncAllBtn','CheckBtn','SyncSplit', 'SyncMoreBtn','OpenCopyPage','UndoCard','UndoBtn',
                'DeletedCard','DeletedTitle','DeletedBtn','DeletedPage','DeletedBody','DeletedList','DeletedCardBox','DeletedEmpty','DeletedSun','DeletedA','DeletedB','DeletedC','HomeBody',
                'ClaudeDot','ClaudeState','ClaudeBtn',
@@ -2150,7 +2163,8 @@ function Update-Maximized {
     $edge = $(if (-not $big) { 0 } elseif ($script:MaxButton) { $script:MaxButton::Overhang() } else { 8 })
     $ui.RootGrid.Margin = $edge
     if ($script:MaxButton) { $script:MaxButton::Inset = $edge }
-    $ui.BarMax.Content = [string][char]$(if ($big) { 0xE923 } else { 0xE922 })
+    $ui.MaxIcon.Visibility = $(if ($big) { 'Collapsed' } else { 'Visible' })
+    $ui.RestoreIcon.Visibility = $(if ($big) { 'Visible' } else { 'Collapsed' })
     [System.Windows.Automation.AutomationProperties]::SetName($ui.BarMax, $(if ($big) { 'Restore' } else { 'Maximize' }))
 }
 $script:Win.Add_StateChanged({ Update-Maximized })
@@ -3634,7 +3648,6 @@ $ui.ModeBtn.Add_Click({
 $Site = 'https://clodhopper.pages.dev/'
 $Releases = 'https://github.com/SalamunKawlam/ClodHopper/releases'
 $Latest = "$Releases/latest"      # leads to the newest version's page, whose address ends in its number
-$ReleaseInfo = 'https://api.github.com/repos/SalamunKawlam/ClodHopper/releases/tags/v'
 function Open-Site {
     try { Start-Process $Site } catch { Show-Error "Couldn't open the website" "Go to $Site in your browser." }
 }
@@ -3653,28 +3666,30 @@ $AskNewest = {
     $q.Method = 'HEAD'; $q.AllowAutoRedirect = $false; $q.UserAgent = 'ClodHopper'; $q.Timeout = 10000
     $r = $q.GetResponse(); $r.Headers['Location']; $r.Close()
 }
-# Downloads $File of version $Version next to $To, as "<To>.<id>.new", and checks that it's
-# exactly the file GitHub lists.
+# Downloads $File of version $Version next to $To, as "<To>.<id>.new", and checks it against the
+# release's checksums.txt. (GitHub's API knows the checksums too, but it answers only 60 times an
+# hour for everyone on the same internet connection.)
 $GetUpdate = {
-    param($Info, $Releases, $Version, $File, $To, $Id)
+    param($Releases, $Version, $File, $To, $Id)
     $ErrorActionPreference = 'Stop'
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     function Open-Link([string]$Link) {
         $q = [Net.WebRequest]::Create($Link); $q.UserAgent = 'ClodHopper'; $q.Timeout = 20000; $q.ReadWriteTimeout = 30000
-        return $q.GetResponse()
+        try { return $q.GetResponse() } catch {
+            $r = $_.Exception.GetBaseException().Response
+            throw $(if ($r) { "GitHub can't send the file right now (error $([int]$r.StatusCode))." } else { "GitHub can't be reached. Check your internet connection." })
+        }
     }
     $new = "$To.$Id.new"; $zip = "$To.$Id.zip"
     $got = $(if ($File -like '*.zip') { $zip } else { $new })
     $ok = $false; $out = $null
     try {
         $out = [IO.File]::Create($got)      # first, because it tells whether this folder can be written to
-        $r = Open-Link "$Info$Version"
-        try { $about = (New-Object IO.StreamReader ($r.GetResponseStream(), [Text.Encoding]::UTF8)).ReadToEnd() | ConvertFrom-Json } finally { $r.Close() }
-        $asset = @($about.assets | Where-Object { $_.name -eq $File })[0]
-        if (-not $asset -or [string]$asset.digest -notmatch '^sha256:([0-9a-fA-F]{64})$') { throw "GitHub doesn't list this version's file." }
-        $sum = $Matches[1]; $link = [string]$asset.browser_download_url
-        if (-not $link.StartsWith("$Releases/download/v$Version/")) { throw 'GitHub gave an unexpected address.' }
-        $r = Open-Link $link
+        $r = Open-Link "$Releases/download/v$Version/checksums.txt"
+        try { $sums = (New-Object IO.StreamReader ($r.GetResponseStream(), [Text.Encoding]::UTF8)).ReadToEnd() } finally { $r.Close() }
+        if ($sums -notmatch "(?m)^([0-9a-fA-F]{64}) [ *]$([regex]::Escape($File))\r?`$") { throw "The checksum of this version's file is missing." }
+        $sum = $Matches[1]
+        $r = Open-Link "$Releases/download/v$Version/$File"
         try { $r.GetResponseStream().CopyTo($out) } finally { $r.Close() }
         $out.Position = 0
         $is = [BitConverter]::ToString((New-Object Security.Cryptography.SHA256CryptoServiceProvider).ComputeHash($out)).Replace('-', '')
@@ -3792,7 +3807,7 @@ function Install-Update([version]$New, $At) {
     Set-Busy "Updating to ClodHopper $New" 'Downloading...'
     $id = [guid]::NewGuid().ToString('N')
     try {
-        [void](Invoke-Aside $GetUpdate @($ReleaseInfo, $Releases, "$New", $At.File, $At.To, $id) 300)
+        [void](Invoke-Aside $GetUpdate @($Releases, "$New", $At.File, $At.To, $id) 300)
         $si = New-Object System.Diagnostics.ProcessStartInfo
         $si.FileName = Get-PowerShellPath
         $si.Arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{0}" -Wait {1} -New "{2}" -To "{3}"' -f (Join-Path $PSScriptRoot 'ClaudeAccountsUpdate.ps1'), $PID, "$($At.To).$id.new", $At.To

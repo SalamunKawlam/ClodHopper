@@ -25,7 +25,7 @@ import (
 	"time"
 )
 
-const version = "1.6.6"
+const version = "1.6.7"
 
 //go:embed ui.html
 var page []byte
@@ -673,7 +673,7 @@ func main() {
 		c.repairLogins()
 	}
 	if g := os.Getenv("CA_GITHUB"); g != "" {
-		releases, releaseInfo = g+"/releases", g+"/info/v"
+		releases = g + "/releases"
 	}
 	if len(os.Args) > 1 {
 		os.Exit(command(c, os.Args[1:]))

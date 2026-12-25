@@ -143,7 +143,7 @@ updating() {
   pkill -f ClaudeAccountSwitcher/window.js || true
   pkill -f "$program" || true
   sleep 2
-  hub="$work/hub"; mkdir -p "$hub/releases/download/v9.9.9" "$hub/info"
+  hub="$work/hub"; mkdir -p "$hub/releases/download/v9.9.9"
   ditto -x -k "$signed" "$work/next"
   plist="$work/next/ClodHopper for Mac/ClodHopper.app/Contents/Info.plist"
   plutil -replace CFBundleShortVersionString -string 9.9.9 "$plist"
@@ -151,7 +151,8 @@ updating() {
   file="$hub/releases/download/v9.9.9/ClodHopper.for.Mac.zip"
   ditto -c -k --norsrc --noextattr --keepParent "$work/next/ClodHopper for Mac" "$file"
   at=http://127.0.0.1:8765
-  printf '{"assets":[{"name":"ClodHopper.for.Mac.zip","digest":"sha256:%s","browser_download_url":"%s"}]}' "$(shasum -a 256 "$file" | cut -d ' ' -f 1)" "$at/releases/download/v9.9.9/ClodHopper.for.Mac.zip" > "$hub/info/v9.9.9"
+  sums="$at/releases/download/v9.9.9/checksums.txt"
+  (cd "$hub/releases/download/v9.9.9" && shasum -a 256 ClodHopper.for.Mac.zip > checksums.txt)
   cat > "$work/hub.go" <<'END'
 package main
 
@@ -168,8 +169,8 @@ END
   go build -o "$work/hub-server" "$work/hub.go"
   "$work/hub-server" "$hub" > "$work/hub.txt" 2>&1 &
   server=$!
-  for _ in $(seq 1 60); do if curl -fs -m 2 -o /dev/null "$at/info/v9.9.9"; then break; fi; sleep 0.5; done
-  curl -fsS -m 5 -o /dev/null "$at/info/v9.9.9" || bad "the pretend GitHub doesn't answer: $(cat "$work/hub.txt")"
+  for _ in $(seq 1 60); do if curl -fs -m 2 -o /dev/null "$sums"; then break; fi; sleep 0.5; done
+  curl -fsS -m 5 -o /dev/null "$sums" || bad "the pretend GitHub doesn't answer: $(cat "$work/hub.txt")"
   # The version is already known, so only the download is asked for.
   printf '{"Newest":"9.9.9","Asked":%s}' "$(date +%s)" > "$support/ClaudeAccountSwitcher/update.json"
   : > "$log"

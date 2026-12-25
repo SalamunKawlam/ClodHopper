@@ -30,8 +30,8 @@ $sum = [BitConverter]::ToString((New-Object Security.Cryptography.SHA256CryptoSe
 # A pretend GitHub on this PC
 $l = New-Object System.Net.Sockets.TcpListener ([System.Net.IPAddress]::Loopback), 0; $l.Start()
 $me = "http://127.0.0.1:$($l.LocalEndpoint.Port)"
-$script:Releases = "$me/releases"; $script:Latest = "$me/releases/latest"; $script:ReleaseInfo = "$me/info/v"
-$hub = [hashtable]::Synchronized(@{ Newest = '9.9.9'; File = $bytes; Sum = $sum; From = "$me/releases/download/v9.9.9/$asset"; Asset = $asset; Asked = 0 })
+$script:Releases = "$me/releases"; $script:Latest = "$me/releases/latest"
+$hub = [hashtable]::Synchronized(@{ Newest = '9.9.9'; File = $bytes; Sum = $sum; Asset = $asset; Asked = 0; Down = $false })
 $server = [powershell]::Create().AddScript({
     param($l, $hub)
     while ($true) {
@@ -39,8 +39,9 @@ $server = [powershell]::Create().AddScript({
         $path = ([Text.Encoding]::ASCII.GetString($b, 0, $n) -split ' ')[1]
         $body = New-Object byte[] 0; $head = 'HTTP/1.1 200 OK'
         if ($path -eq '/releases/latest') { $hub.Asked++; $head = "HTTP/1.1 302 Found`r`nLocation: https://github.com/SalamunKawlam/ClodHopper/releases/tag/v$($hub.Newest)" }
-        elseif ($path -like '/info/v*') { $body = [Text.Encoding]::UTF8.GetBytes('{"assets":[{"name":"other.zip","digest":"sha256:00"},{"name":"' + $hub.Asset + '","digest":"sha256:' + $hub.Sum + '","browser_download_url":"' + $hub.From + '"}]}') }
-        elseif ($path -like '/releases/download/*') { $body = $hub.File }
+        elseif ($hub.Down) { $head = 'HTTP/1.1 403 Forbidden' }
+        elseif ($path -like '/releases/download/v*/checksums.txt') { $body = [Text.Encoding]::UTF8.GetBytes("$('0' * 64)  x$($hub.Asset)`n$($hub.Sum)  $($hub.Asset)`n$('0' * 64)  other.zip`n") }
+        elseif ($path -like "/releases/download/v*/$($hub.Asset)") { $body = $hub.File }
         else { $head = 'HTTP/1.1 404 Not Found' }
         $h = [Text.Encoding]::ASCII.GetBytes("$head`r`nContent-Length: $($body.Length)`r`nConnection: close`r`n`r`n")
         try { $s.Write($h, 0, $h.Length); if ($body.Length) { $s.Write($body, 0, $body.Length) }; $s.Flush() } catch { }
@@ -98,11 +99,11 @@ function Get-Left([string]$To = $at.To) { @(Get-ChildItem -LiteralPath (Split-Pa
 $helpers = 0; $real = (Get-Command Get-PowerShellPath).ScriptBlock; function Get-PowerShellPath { $script:helpers++; throw 'the helper must not start' }
 function Test-Refused($What, $Why) { $script:Said = ''; Install-Update '9.9.9' $at; Ok ($script:Said -like "Couldn't get the update *$Why*Nothing was changed*" -and -not $script:Closed -and -not $script:BusyOn -and $script:helpers -eq 0 -and (Get-Left) -eq 0) "$What is refused ($($script:Said -replace '\s+', ' '))" }
 $hub.Sum = '0' * 64; Test-Refused 'a damaged file' 'damaged'
-$hub.Sum = ''; Test-Refused 'a file without a checksum' "doesn't list"; $hub.Sum = $sum
-$hub.From = "$me/elsewhere/$asset"; Test-Refused 'a file from another address' 'unexpected address'; $hub.From = "$me/releases/download/v9.9.9/$asset"
-$script:Said = ''; $hub.From = "$me/releases/download/v9.9.8/$asset"; Install-Update '9.9.8' $at
-Ok ($script:Said -like '*different version*' -and (Get-Left) -eq 0) 'and so is a file that turns out to be another version'; $hub.From = "$me/releases/download/v9.9.9/$asset"
-$script:ReleaseInfo = 'http://127.0.0.1:1/'; Test-Refused 'no internet' ''; $script:ReleaseInfo = "$me/info/v"
+$hub.Sum = ''; Test-Refused 'a file without a checksum' 'checksum*missing'; $hub.Sum = $sum
+$hub.Down = $true; Test-Refused 'an answer that is an error' "can't send the file right now (error 403)"; $hub.Down = $false
+$script:Said = ''; Install-Update '9.9.8' $at
+Ok ($script:Said -like '*different version*' -and (Get-Left) -eq 0) 'and so is a file that turns out to be another version'
+$script:Releases = 'http://127.0.0.1:1'; Test-Refused 'no internet' 'Check your internet connection'; $script:Releases = "$me/releases"
 $before = $at; $at = @{ File = $asset; To = "$env:USERPROFILE\not there\ClodHopper.exe" }; $script:Said = ''; Install-Update '9.9.9' $at; Ok ($script:Said -like "Couldn't get the update*") 'a folder that cannot be written to: it says so'; $at = $before
 
 # --- The helper: in place, or back ---
