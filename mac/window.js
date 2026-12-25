@@ -41,7 +41,7 @@ function run(argv) {
   const win = $.NSWindow.alloc.initWithContentRectStyleMaskBackingDefer(frame, style, $.NSBackingStoreBuffered, false);
   win.title = 'ClodHopper';
   win.releasedWhenClosed = false;
-  win.minSize = $.NSMakeSize(580, 520);
+  win.minSize = $.NSMakeSize(580, 600);
   // See-through title bar: the page reaches the top edge and leaves room for the
   // window's buttons (#window tells it to). Without this the bar is just grey.
   let page = url;

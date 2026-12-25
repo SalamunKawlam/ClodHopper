@@ -1302,8 +1302,14 @@ func (c *Core) rename(id, name string) error {
 // An account's avatar: a colour, and an icon ("" for the first letter of its name).
 type look struct{ Color, Icon string }
 
-var lookColors = []string{"orange", "blue", "green", "purple", "pink", "gray"}
-var lookIcons = []string{"", "person", "work", "home", "school", "code", "star", "heart"}
+var lookColors = []string{"red", "orange", "amber", "yellow", "lime", "green", "teal", "cyan",
+	"blue", "indigo", "purple", "magenta", "pink", "brown", "slate", "gray"}
+var lookIcons = []string{"", "person", "work", "home", "school", "code", "star", "heart",
+	"shop", "chart", "book", "flask", "bulb", "bolt", "coffee", "music",
+	"game", "camera", "globe", "plane", "leaf", "sun", "moon", "crown"}
+
+// The colours that are easiest to tell apart: new accounts get these first.
+var firstColors = []string{"orange", "blue", "green", "purple", "pink"}
 
 func oneOf(s string, all []string) bool {
 	for _, x := range all {
@@ -1345,9 +1351,14 @@ func (c *Core) looks(ids []string) map[string]look {
 		for _, l := range m {
 			used[l.Color] = true
 		}
-		for _, x := range all {
-			if !used[x] {
-				free = append(free, x)
+		for _, some := range [][]string{firstColors, all} {
+			for _, x := range some {
+				if !used[x] {
+					free = append(free, x)
+				}
+			}
+			if len(free) > 0 {
+				break
 			}
 		}
 		if len(free) == 0 {

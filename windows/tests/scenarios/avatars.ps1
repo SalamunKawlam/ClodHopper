@@ -55,6 +55,20 @@ Test-That ((Row $id).Color -eq 'gray' -and (Saved).$id.Icon -eq 'star') 'Cancel 
 Use-Dialog $id { Pick $ui.DlgIcons ''; $ui.DlgInput.Text = 'zed' } $ui.DlgPrimary
 Test-That ((Row $id).Letter -ceq 'Z' -and -not (Row $id).Glyph) 'back to a letter, of the new name'
 
+# Every color and icon there is to pick
+Test-That (-not @($LookColors | ? { -not $Palette.Contains("${_}Bg") -or -not $Palette.Contains("${_}Ink") }).Count -and -not @($LookIcons | ? { -not $IconShapes[$_] }).Count) 'every color and icon can be drawn'
+$script:Wrong = @()
+Use-Dialog $id {
+    foreach ($c in $LookColors) { Pick $ui.DlgColors $c; if ($ui.DlgAvatar.Background.Color -ne [System.Windows.Media.ColorConverter]::ConvertFromString($Palette["${c}Bg"][0])) { $script:Wrong += $c } }
+    foreach ($i in $LookIcons) { Pick $ui.DlgIcons $i; $b = $ui.DlgGlyph.Data.Bounds; if ($b.Left -lt 1 -or $b.Top -lt 1 -or $b.Right -gt 19 -or $b.Bottom -gt 19 -or $b.Width -lt 9) { $script:Wrong += "$i $b" } }
+    $script:Win.Height = $script:Win.MinHeight; $script:Win.UpdateLayout(); $script:Spare = $ui.DialogLayer.ActualHeight - $ui.DialogCard.ActualHeight
+    $script:PerRow = @($ui.DlgColors, $ui.DlgIcons | % { $p = $_; @($p.Children | % { $_.TranslatePoint((New-Object System.Windows.Point), $p).Y } | Group-Object | % { $_.Count }) -join ' ' }) -join ', '
+} $ui.DlgSecondary
+Test-That (-not $script:Wrong.Count) "each is shown when picked $($script:Wrong -join '; ')"
+Test-That ($script:PerRow -eq '8 8, 8 8 8') "they fill whole rows ($($script:PerRow))"
+Test-That ($script:Spare -ge 0) "the box fits the smallest window ($($script:Spare) left)"
+Test-That ((Get-FreeColor 'orange', 'blue', 'green', 'purple', 'pink') -notin 'orange', 'blue', 'green', 'purple', 'pink', 'gray') 'a sixth account gets another color'
+
 $gone = @($ui.AccountList.ItemsSource | ? { -not $_.Here })[0].Id
 $script:TestAnswer = { [pscustomobject]@{ Ok = $true; Text = ''; Switch = $false } }
 Invoke-DeleteAccount (Row $gone); Wait-J

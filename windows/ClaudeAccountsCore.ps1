@@ -464,8 +464,11 @@ function Save-AppSettings($Settings) {
 
 # ---- Avatars ----
 # Per account: a colour, and an icon ('' for the first letter of its name).
-$LookColors = 'orange', 'blue', 'green', 'purple', 'pink', 'gray'
-$LookIcons = 'person', 'work', 'home', 'school', 'code', 'star', 'heart'
+$LookColors = 'red', 'orange', 'amber', 'yellow', 'lime', 'green', 'teal', 'cyan',
+    'blue', 'indigo', 'purple', 'magenta', 'pink', 'brown', 'slate', 'gray'
+$LookIcons = 'person', 'work', 'home', 'school', 'code', 'star', 'heart',
+    'shop', 'chart', 'book', 'flask', 'bulb', 'bolt', 'coffee', 'music',
+    'game', 'camera', 'globe', 'plane', 'leaf', 'sun', 'moon', 'crown'
 function Read-AccountLooks {
     $looks = @{}
     if (Test-Path -LiteralPath $script:LooksPath) {
@@ -489,8 +492,10 @@ function Save-AccountLooks([hashtable]$Looks) {
 }
 
 # A colour for an account that has none: any that no other account has, while there are some.
+# The five that are easiest to tell apart go first.
 function Get-FreeColor([string[]]$Used) {
-    $free = @($LookColors | Where-Object { $_ -ne 'gray' -and $Used -notcontains $_ })
+    $free = @('orange', 'blue', 'green', 'purple', 'pink' | Where-Object { $Used -notcontains $_ })
+    if (-not $free.Count) { $free = @($LookColors | Where-Object { $_ -ne 'gray' -and $Used -notcontains $_ }) }
     if (-not $free.Count) { $free = @($LookColors | Where-Object { $_ -ne 'gray' }) }
     return (Get-Random -InputObject $free)
 }

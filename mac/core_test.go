@@ -400,13 +400,23 @@ func TestAvatars(t *testing.T) {
 	if again := c.looks(ids); again[idA] != first[idA] || again[idB] != first[idB] {
 		t.Fatal("the colors changed by themselves")
 	}
-	if len(c.looks(append(ids, "ffffffff-0000-0000-0000-000000000006"))) != 6 {
-		t.Fatal("a sixth account got no color")
+	if l := c.looks(append(ids, "ffffffff-0000-0000-0000-000000000006"))["ffffffff-0000-0000-0000-000000000006"]; !oneOf(l.Color, lookColors) || l.Color == "gray" || seen[l.Color] {
+		t.Fatal("a sixth account should get another color:", l)
+	}
+	for _, x := range lookColors {
+		if !strings.Contains(string(page), "\n."+x+"{--soft:") {
+			t.Fatal("the page can't show", x)
+		}
+	}
+	for _, x := range lookIcons[1:] {
+		if !strings.Contains(string(page), " "+x+": '<") {
+			t.Fatal("the page can't draw", x)
+		}
 	}
 	if err := c.setLook(idB, look{"gray", "star"}); err != nil || c.looks(ids)[idB] != (look{"gray", "star"}) || c.looks(ids)[idA] != first[idA] {
 		t.Fatal(err, c.looks(ids))
 	}
-	for _, l := range []look{{"red", ""}, {"blue", "<b>"}} {
+	for _, l := range []look{{"beige", ""}, {"blue", "<b>"}} {
 		if c.setLook(idB, l) == nil {
 			t.Fatal("accepted", l)
 		}

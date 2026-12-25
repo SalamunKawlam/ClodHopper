@@ -696,6 +696,16 @@ $Dot = [string][char]0x00B7
         <Trigger Property="Tag" Value="green"><Setter Property="Background" Value="{DynamicResource GreenBg}"/><Setter Property="TextElement.Foreground" Value="{DynamicResource GreenInk}"/></Trigger>
         <Trigger Property="Tag" Value="purple"><Setter Property="Background" Value="{DynamicResource PurpleBg}"/><Setter Property="TextElement.Foreground" Value="{DynamicResource PurpleInk}"/></Trigger>
         <Trigger Property="Tag" Value="pink"><Setter Property="Background" Value="{DynamicResource PinkBg}"/><Setter Property="TextElement.Foreground" Value="{DynamicResource PinkInk}"/></Trigger>
+        <Trigger Property="Tag" Value="red"><Setter Property="Background" Value="{DynamicResource RedBg}"/><Setter Property="TextElement.Foreground" Value="{DynamicResource RedInk}"/></Trigger>
+        <Trigger Property="Tag" Value="amber"><Setter Property="Background" Value="{DynamicResource AmberBg}"/><Setter Property="TextElement.Foreground" Value="{DynamicResource AmberInk}"/></Trigger>
+        <Trigger Property="Tag" Value="yellow"><Setter Property="Background" Value="{DynamicResource YellowBg}"/><Setter Property="TextElement.Foreground" Value="{DynamicResource YellowInk}"/></Trigger>
+        <Trigger Property="Tag" Value="lime"><Setter Property="Background" Value="{DynamicResource LimeBg}"/><Setter Property="TextElement.Foreground" Value="{DynamicResource LimeInk}"/></Trigger>
+        <Trigger Property="Tag" Value="teal"><Setter Property="Background" Value="{DynamicResource TealBg}"/><Setter Property="TextElement.Foreground" Value="{DynamicResource TealInk}"/></Trigger>
+        <Trigger Property="Tag" Value="cyan"><Setter Property="Background" Value="{DynamicResource CyanBg}"/><Setter Property="TextElement.Foreground" Value="{DynamicResource CyanInk}"/></Trigger>
+        <Trigger Property="Tag" Value="indigo"><Setter Property="Background" Value="{DynamicResource IndigoBg}"/><Setter Property="TextElement.Foreground" Value="{DynamicResource IndigoInk}"/></Trigger>
+        <Trigger Property="Tag" Value="magenta"><Setter Property="Background" Value="{DynamicResource MagentaBg}"/><Setter Property="TextElement.Foreground" Value="{DynamicResource MagentaInk}"/></Trigger>
+        <Trigger Property="Tag" Value="brown"><Setter Property="Background" Value="{DynamicResource BrownBg}"/><Setter Property="TextElement.Foreground" Value="{DynamicResource BrownInk}"/></Trigger>
+        <Trigger Property="Tag" Value="slate"><Setter Property="Background" Value="{DynamicResource SlateBg}"/><Setter Property="TextElement.Foreground" Value="{DynamicResource SlateInk}"/></Trigger>
       </Style.Triggers>
     </Style>
     <Style x:Key="Letter" TargetType="TextBlock">
@@ -809,7 +819,7 @@ $Dot = [string][char]0x00B7
     <!-- Choices for an avatar: colours (Swatch), and a letter or icon (Mark). -->
     <Style x:Key="Swatch" TargetType="RadioButton">
       <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="Margin" Value="0,0,8,0"/>
+      <Setter Property="Margin" Value="0,0,14,4"/>
       <Setter Property="FocusVisualStyle" Value="{StaticResource AvatarFocus}"/>
       <Setter Property="Template">
         <Setter.Value>
@@ -1880,9 +1890,9 @@ $Dot = [string][char]0x00B7
             </Grid>
             <StackPanel x:Name="DlgLook" Visibility="Collapsed">
               <TextBlock Style="{StaticResource Caption}" Text="Color" Margin="0,20,0,4"/>
-              <StackPanel x:Name="DlgColors" Orientation="Horizontal" Margin="-4,0,0,0"/>
+              <WrapPanel x:Name="DlgColors" Width="400" HorizontalAlignment="Left" Margin="-4,0,-4,0"/>
               <TextBlock Style="{StaticResource Caption}" Text="Letter or icon" Margin="0,12,0,4"/>
-              <StackPanel x:Name="DlgIcons" Orientation="Horizontal" Margin="-4,0,0,0"/>
+              <WrapPanel x:Name="DlgIcons" Width="400" HorizontalAlignment="Left" Margin="-4,0,-4,-4"/>
             </StackPanel>
           </StackPanel>
           <Border Background="{DynamicResource Bg}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" CornerRadius="0,0,8,8" Padding="24">
@@ -1935,6 +1945,11 @@ $Palette = [ordered]@{
     OrangeBg = '#FFE1D2', '#573222';  OrangeInk = '#A8401C', '#FFB797'; BlueBg   = '#DAE8FB', '#223B5A'; BlueInk   = '#1F5A9E', '#A3CBF7'
     GreenBg  = '#D9EFDD', '#24442E';  GreenInk  = '#22683A', '#98D9A9'; PurpleBg = '#E8E1FA', '#3D3260'; PurpleInk = '#6244AE', '#CBBCFA'
     PinkBg   = '#FBDFE9', '#562C3F';  PinkInk   = '#A1305C', '#F6AECA'; GrayBg   = '#E6E6E6', '#464646'; GrayInk   = '#4F4F4F', '#DCDCDC'
+    RedBg = '#FBCDC9', '#642422'; RedInk = '#9E2320', '#FFB0AA'; AmberBg = '#FFE9BF', '#503A17'; AmberInk = '#875300', '#F7CB7C'
+    YellowBg = '#F8F0B4', '#474012'; YellowInk = '#6B5900', '#EADB78'; LimeBg = '#E6F2C4', '#37431A'; LimeInk = '#4B6410', '#C5DD87'
+    TealBg = '#CDEEE8', '#1B4641'; TealInk = '#0F6459', '#86DACD'; CyanBg = '#D0EEF8', '#1B4253'; CyanInk = '#0E6080', '#8FD7F2'
+    IndigoBg = '#CDD3FB', '#2B3378'; IndigoInk = '#37419F', '#B4BEFF'; MagentaBg = '#F3CFF5', '#54285A'; MagentaInk = '#842A8D', '#EAB1EF'
+    BrownBg = '#E6D2BF', '#463629'; BrownInk = '#664326', '#DEC0A4'; SlateBg = '#C8D4DF', '#30414F'; SlateInk = '#3A4E61', '#BBCBDA'
 }
 # Gives part of an element (Background, Fill...) a colour from $Palette. It
 # follows the theme from then on.
@@ -2303,6 +2318,22 @@ $IconShapes = @{
     star   = 'M10,2.8 L12.2,7.3 L17.2,8 L13.6,11.5 L14.45,16.5 L10,14.2 L5.55,16.5 L6.4,11.5 L2.8,8 L7.8,7.3 Z'
     people = 'M7.5,4 A3,3 0 1 1 7.49,4 Z M1.8,16.5 C1.8,13.4 4.4,11.8 7.5,11.8 C10.6,11.8 13.2,13.4 13.2,16.5 M12.8,4.2 A3,3 0 0 1 12.8,9.8 M15.2,12.4 C17,13.1 18.2,14.5 18.2,16.5'
     heart  = 'M10,16.5 C10,16.5 3,12.5 3,7.8 A3.8,3.8 0 0 1 10,5.7 A3.8,3.8 0 0 1 17,7.8 C17,12.5 10,16.5 10,16.5 Z'
+    shop   = 'M4.5,7 H15.5 L16.3,17 H3.7 Z M7,9.5 V6 A3,3 0 0 1 13,6 V9.5'
+    chart  = 'M3,17 H17 M5.5,13 V10.5 M10,13 V4 M14.5,13 V7.5'
+    book   = 'M10,5.5 C8.3,4.3 5.8,3.8 2.5,4 V15.5 C5.8,15.3 8.3,15.8 10,17 C11.7,15.8 14.2,15.3 17.5,15.5 V4 C14.2,3.8 11.7,4.3 10,5.5 Z M10,5.5 V17'
+    flask  = 'M7,3 H13 M8.2,3 V8 L3.8,15.2 A1.3,1.3 0 0 0 4.9,17.2 H15.1 A1.3,1.3 0 0 0 16.2,15.2 L11.8,8 V3 M6.5,12.5 H13.5'
+    bulb   = 'M7.5,14 C7.5,12.3 4.8,11.1 4.8,8 A5.2,5.2 0 0 1 15.2,8 C15.2,11.1 12.5,12.3 12.5,14 Z M8.5,17.5 H11.5'
+    bolt   = 'M11.5,2.5 L4,11.5 H9.5 L8.5,17.5 L16,8.5 H10.5 Z'
+    coffee = 'M3,7.5 H14 V12.5 A4,4 0 0 1 10,16.5 H7 A4,4 0 0 1 3,12.5 Z M14,9 H15 A2.25,2.25 0 0 1 15,13.5 H14 M6.5,3 V4.3 M10.5,3 V4.3'
+    music  = 'M7.5,15 V5 L16,3 V13 M7.5,15 A2.3,2.3 0 1 1 2.9,15 A2.3,2.3 0 0 1 7.5,15 Z M16,13 A2.3,2.3 0 1 1 11.4,13 A2.3,2.3 0 0 1 16,13 Z'
+    game   = 'M6.5,5 H13.5 A4.5,4.5 0 0 1 17.9,8.6 L18.7,12.6 A2.3,2.3 0 0 1 14.6,14.4 L13,12.8 H7 L5.4,14.4 A2.3,2.3 0 0 1 1.3,12.6 L2.1,8.6 A4.5,4.5 0 0 1 6.5,5 Z M5.8,8.9 H8.2 M13.2,8.9 H13.3'
+    camera = 'M4,6 H6.5 L8,3.8 H12 L13.5,6 H16 A1.5,1.5 0 0 1 17.5,7.5 V14.5 A1.5,1.5 0 0 1 16,16 H4 A1.5,1.5 0 0 1 2.5,14.5 V7.5 A1.5,1.5 0 0 1 4,6 Z M12.6,10.8 A2.6,2.6 0 1 1 7.4,10.8 A2.6,2.6 0 0 1 12.6,10.8 Z'
+    globe  = 'M17.5,10 A7.5,7.5 0 1 1 2.5,10 A7.5,7.5 0 0 1 17.5,10 Z M2.5,10 H17.5 M10,2.5 C14,7 14,13 10,17.5 C6,13 6,7 10,2.5 Z'
+    plane  = 'M17.5,2.5 L2.5,8 L8.7,11.3 L12,17.5 Z M8.7,11.3 L17.5,2.5'
+    leaf   = 'M5.5,14.5 C2.5,8.5 8,3.5 16.5,3.5 C16.5,12 11.5,17.5 5.5,14.5 Z M3,17 L11,9'
+    sun    = 'M13.3,10 A3.3,3.3 0 1 1 6.7,10 A3.3,3.3 0 0 1 13.3,10 Z M10,2 V3 M10,17 V18 M2,10 H3 M17,10 H18 M4.3,4.3 L5,5 M15,15 L15.7,15.7 M4.3,15.7 L5,15 M15,5 L15.7,4.3'
+    moon   = 'M16.8,11.8 A7,7 0 1 1 8.2,3.2 A5.6,5.6 0 0 0 16.8,11.8 Z'
+    crown  = 'M3.5,16 L2.5,6 L6.7,9.5 L10,4 L13.3,9.5 L17.5,6 L16.5,16 Z'
 }
 # What an avatar shows: a letter, or an icon. Without a name there's no letter: a person then.
 function Get-Mark([string]$Name, [string]$Icon) {

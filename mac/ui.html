@@ -65,12 +65,22 @@ button.av:hover{filter:brightness(.96)}button.av:active{filter:brightness(.91)}
 .green{--soft:#d9efdd;--deep:#22683a}.dark .green{--soft:#24442e;--deep:#98d9a9}
 .purple{--soft:#e8e1fa;--deep:#6244ae}.dark .purple{--soft:#3d3260;--deep:#cbbcfa}
 .pink{--soft:#fbdfe9;--deep:#a1305c}.dark .pink{--soft:#562c3f;--deep:#f6aeca}
+.red{--soft:#fbcdc9;--deep:#9e2320}.dark .red{--soft:#642422;--deep:#ffb0aa}
+.amber{--soft:#ffe9bf;--deep:#875300}.dark .amber{--soft:#503a17;--deep:#f7cb7c}
+.yellow{--soft:#f8f0b4;--deep:#6b5900}.dark .yellow{--soft:#474012;--deep:#eadb78}
+.lime{--soft:#e6f2c4;--deep:#4b6410}.dark .lime{--soft:#37431a;--deep:#c5dd87}
+.teal{--soft:#cdeee8;--deep:#0f6459}.dark .teal{--soft:#1b4641;--deep:#86dacd}
+.cyan{--soft:#d0eef8;--deep:#0e6080}.dark .cyan{--soft:#1b4253;--deep:#8fd7f2}
+.indigo{--soft:#cdd3fb;--deep:#37419f}.dark .indigo{--soft:#2b3378;--deep:#b4beff}
+.magenta{--soft:#f3cff5;--deep:#842a8d}.dark .magenta{--soft:#54285a;--deep:#eab1ef}
+.brown{--soft:#e6d2bf;--deep:#664326}.dark .brown{--soft:#463629;--deep:#dec0a4}
+.slate{--soft:#c8d4df;--deep:#3a4e61}.dark .slate{--soft:#30414f;--deep:#bbcbda}
 .gray{--soft:#e6e6e6;--deep:#4f4f4f}.dark .gray{--soft:#464646;--deep:#dcdcdc}
 .who{display:flex;align-items:center;gap:16px;margin-top:16px}
 .who .av{width:48px;height:48px;font-size:22px}
 .who .av svg{width:26px;height:26px}
 .body .who input[type=text]{margin:0;flex:1;min-width:0}
-.choices{display:flex;gap:12px;margin:8px 0 0}
+.choices{display:flex;flex-wrap:wrap;gap:4px 12px;margin:8px 0 0}
 .choices label{position:relative;width:34px;height:34px;display:grid;place-items:center}
 .choices input{position:absolute;inset:0;width:34px;height:34px;margin:0;opacity:0}
 .choices .av{pointer-events:none}
@@ -121,7 +131,7 @@ button.av:hover{filter:brightness(.96)}button.av:active{filter:brightness(.91)}
 .split .btn:not(.main)+.btn{border-left-color:var(--line)}
 .btn.more{min-width:0;width:32px;padding:0;display:grid;place-items:center}
 .btn.more svg{width:16px;height:16px;transform:none}
-.btn.red,.red{color:var(--danger)}
+.btn.red,.red:not(.av){color:var(--danger)}
 .icon,.link{border-radius:7px;transition:background .12s}
 .icon{width:30px;height:30px;display:grid;place-items:center;flex:none}
 .icon svg{width:16px;height:16px}
@@ -349,6 +359,22 @@ const I = {
   code: '<path d="M7 5.500L2.500 10 7 14.500M13 5.500l4.500 4.500-4.500 4.500"/>',
   star: '<path d="M10 2.800l2.200 4.500 5 .7-3.600 3.500.85 5L10 14.200l-4.450 2.300.85-5L2.800 8l5-.7z"/>',
   heart: '<path d="M10 16.500S3 12.500 3 7.800A3.800 3.800 0 0 1 10 5.700 3.800 3.800 0 0 1 17 7.800C17 12.500 10 16.500 10 16.500z"/>',
+  shop: '<path d="M4.5,7 H15.5 L16.3,17 H3.7 Z M7,9.5 V6 A3,3 0 0 1 13,6 V9.5"/>',
+  chart: '<path d="M3,17 H17 M5.5,13 V10.5 M10,13 V4 M14.5,13 V7.5"/>',
+  book: '<path d="M10,5.5 C8.3,4.3 5.8,3.8 2.5,4 V15.5 C5.8,15.3 8.3,15.8 10,17 C11.7,15.8 14.2,15.3 17.5,15.5 V4 C14.2,3.8 11.7,4.3 10,5.5 Z M10,5.5 V17"/>',
+  flask: '<path d="M7,3 H13 M8.2,3 V8 L3.8,15.2 A1.3,1.3 0 0 0 4.9,17.2 H15.1 A1.3,1.3 0 0 0 16.2,15.2 L11.8,8 V3 M6.5,12.5 H13.5"/>',
+  bulb: '<path d="M7.5,14 C7.5,12.3 4.8,11.1 4.8,8 A5.2,5.2 0 0 1 15.2,8 C15.2,11.1 12.5,12.3 12.5,14 Z M8.5,17.5 H11.5"/>',
+  bolt: '<path d="M11.5,2.5 L4,11.5 H9.5 L8.5,17.5 L16,8.5 H10.5 Z"/>',
+  coffee: '<path d="M3,7.5 H14 V12.5 A4,4 0 0 1 10,16.5 H7 A4,4 0 0 1 3,12.5 Z M14,9 H15 A2.25,2.25 0 0 1 15,13.5 H14 M6.5,3 V4.3 M10.5,3 V4.3"/>',
+  music: '<path d="M7.5,15 V5 L16,3 V13 M7.5,15 A2.3,2.3 0 1 1 2.9,15 A2.3,2.3 0 0 1 7.5,15 Z M16,13 A2.3,2.3 0 1 1 11.4,13 A2.3,2.3 0 0 1 16,13 Z"/>',
+  game: '<path d="M6.5,5 H13.5 A4.5,4.5 0 0 1 17.9,8.6 L18.7,12.6 A2.3,2.3 0 0 1 14.6,14.4 L13,12.8 H7 L5.4,14.4 A2.3,2.3 0 0 1 1.3,12.6 L2.1,8.6 A4.5,4.5 0 0 1 6.5,5 Z M5.8,8.9 H8.2 M13.2,8.9 H13.3"/>',
+  camera: '<path d="M4,6 H6.5 L8,3.8 H12 L13.5,6 H16 A1.5,1.5 0 0 1 17.5,7.5 V14.5 A1.5,1.5 0 0 1 16,16 H4 A1.5,1.5 0 0 1 2.5,14.5 V7.5 A1.5,1.5 0 0 1 4,6 Z M12.6,10.8 A2.6,2.6 0 1 1 7.4,10.8 A2.6,2.6 0 0 1 12.6,10.8 Z"/>',
+  globe: '<path d="M17.5,10 A7.5,7.5 0 1 1 2.5,10 A7.5,7.5 0 0 1 17.5,10 Z M2.5,10 H17.5 M10,2.5 C14,7 14,13 10,17.5 C6,13 6,7 10,2.5 Z"/>',
+  plane: '<path d="M17.5,2.5 L2.5,8 L8.7,11.3 L12,17.5 Z M8.7,11.3 L17.5,2.5"/>',
+  leaf: '<path d="M5.5,14.5 C2.5,8.5 8,3.5 16.5,3.5 C16.5,12 11.5,17.5 5.5,14.5 Z M3,17 L11,9"/>',
+  sun: '<path d="M13.3,10 A3.3,3.3 0 1 1 6.7,10 A3.3,3.3 0 0 1 13.3,10 Z M10,2 V3 M10,17 V18 M2,10 H3 M17,10 H18 M4.3,4.3 L5,5 M15,15 L15.7,15.7 M4.3,15.7 L5,15 M15,5 L15.7,4.3"/>',
+  moon: '<path d="M16.8,11.8 A7,7 0 1 1 8.2,3.2 A5.6,5.6 0 0 0 16.8,11.8 Z"/>',
+  crown: '<path d="M3.5,16 L2.5,6 L6.7,9.5 L10,4 L13.3,9.5 L17.5,6 L16.5,16 Z"/>',
   down: '<path d="M10 3v10.500M5.500 9l4.500 4.500L14.500 9M4 17h12"/>', info: '<circle cx="10" cy="10" r="7.500"/><path d="M10 9.300v4.200M10 6.500v.1"/>', power: '<path d="M10 2.500v7M6 5a7 7 0 1 0 8 0"/>',
   folder: '<path d="M2.500 5.500a1.500 1.500 0 0 1 1.500-1.500h3.500l2 2H16a1.500 1.500 0 0 1 1.500 1.500V14.500A1.500 1.500 0 0 1 16 16H4a1.500 1.500 0 0 1-1.500-1.500z"/>',
   pen: '<path d="M12.500 4.500l3 3L7 16l-3.500.500L4 13z"/>', key: '<circle cx="7" cy="13" r="3.500"/><path d="M9.500 10.500L16.500 3.500M13.500 6.500l2.500 2.500"/>',
@@ -362,7 +388,8 @@ const join = (a) => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' an
 let st = null, data = null, checkedAt = 0, checkError = '', opening = 0, busyOn = false, back = '';
 const nameOf = (id) => (st.names && st.names[id]) || 'Account ' + id.slice(0, 8);
 // The avatar: an icon, or the first letter or digit of the name.
-const COLORS = ['orange', 'blue', 'green', 'purple', 'pink', 'gray'], ICONS = ['', 'person', 'work', 'home', 'school', 'code', 'star', 'heart'];
+const COLORS = ['red', 'orange', 'amber', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'indigo', 'purple', 'magenta', 'pink', 'brown', 'slate', 'gray'];
+const ICONS = ['', 'person', 'work', 'home', 'school', 'code', 'star', 'heart', 'shop', 'chart', 'book', 'flask', 'bulb', 'bolt', 'coffee', 'music', 'game', 'camera', 'globe', 'plane', 'leaf', 'sun', 'moon', 'crown'];
 const initial = (name) => { const c = [...name.trim()]; return (c.find((x) => /[\p{L}\p{N}]/u.test(x)) || c[0] || '').toUpperCase(); };
 const face = (name, icon) => icon || !initial(name) ? svg(icon || 'person') : esc(initial(name));
 const has = (r, ...k) => Object.values(r.status).some((v) => k.includes(v));
