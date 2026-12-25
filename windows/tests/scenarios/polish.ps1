@@ -21,7 +21,7 @@ function Press($key) {
 function With-Dialog([scriptblock]$step, [scriptblock]$open) {
     $script:Step = $step
     $script:DT = New-Object System.Windows.Threading.DispatcherTimer; $script:DT.Interval = [TimeSpan]::FromMilliseconds(350)
-    $script:DT.Add_Tick({ $script:DT.Stop(); & $script:Step })
+    $script:DT.Add_Tick({ if ($script:DlgFrame) { $script:DT.Stop(); & $script:Step } })      # on a busy PC it can open later
     $script:DT.Start(); & $open
 }
 $script:Win.WindowStartupLocation='Manual'; $script:Win.Left=-20000; $script:Win.Top=-20000; $script:Win.ShowInTaskbar=$false; $script:Win.ShowActivated=$false
@@ -88,7 +88,7 @@ Ok ((Press 'Escape') -and $ui.SyncPage.Visibility -eq 'Visible') 'keys do nothin
 Clear-Busy; Pump 250
 Ok ($ui.Busy.Visibility -eq 'Collapsed') 'overlay is gone after its fade'
 [void](Press 'Escape'); Ok ($ui.HomePage.Visibility -eq 'Visible') 'Esc goes back from a page'
-With-Dialog { $script:Err = $ui.DlgText.Text; Close-Dialog 'primary' } { $null = $script:Win.Dispatcher.BeginInvoke([Action]{ throw 'boom' }); Pump 700 }
+With-Dialog { $script:Err = $ui.DlgText.Text; Close-Dialog 'primary' } { $script:Err = $null; $null = $script:Win.Dispatcher.BeginInvoke([Action]{ throw 'boom' }); for ($n = 0; $n -lt 50 -and -not $script:Err; $n++) { Pump 200 } }
 Ok ($script:Err -like '*boom*' -and -not $script:Closed) 'an unexpected error is shown and the app goes on'
 Set-Busy 'x' 'y'; $script:Win.Close(); Ok (-not $script:Closed) 'window stays while something is being changed'; Clear-Busy
 # 5. Menu for the setting
