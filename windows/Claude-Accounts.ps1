@@ -15,7 +15,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$script:Version = '1.6.7'      # Build-Exe.ps1 reads it here
+$script:Version = '1.6.8'      # Build-Exe.ps1 reads it here
 
 # Started from PowerShell 7, this would use that one's modules, which Windows PowerShell can't load.
 if ($env:PSModulePath -notlike "$PSHOME\Modules;*") { $env:PSModulePath = "$PSHOME\Modules;$env:PSModulePath" }
@@ -340,11 +340,13 @@ $Dot = [string][char]0x00B7
       <Setter Property="Padding" Value="0"/>
     </Style>
     <!-- The buttons in the top bar: the menu, and the window's own. Tag: the Maximize button's state, see MaxButton.
+         Padding: what Windows' own border covers of them, see Update-Bar.
          Their icons are drawn, with lines as thin as Windows' own: the font's ones get thick and blurry at this size. -->
     <Style x:Key="BarBtn" TargetType="Button">
       <Setter Property="Foreground" Value="{DynamicResource Text}"/>
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="Width" Value="46"/>
+      <Setter Property="Padding" Value="0"/>
       <Setter Property="Focusable" Value="False"/>
       <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
       <Setter Property="Template">
@@ -352,7 +354,7 @@ $Dot = [string][char]0x00B7
           <ControlTemplate TargetType="Button">
             <Grid Background="{TemplateBinding Background}">
               <Border x:Name="ov" Background="{DynamicResource Tint}" Opacity="0"/>
-              <ContentPresenter x:Name="icon" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              <ContentPresenter x:Name="icon" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Grid>
             <ControlTemplate.Triggers>
               <DataTrigger Binding="{Binding IsActive, RelativeSource={RelativeSource AncestorType=Window}}" Value="False"><Setter TargetName="icon" Property="Opacity" Value="0.5"/></DataTrigger>
@@ -897,6 +899,8 @@ $Dot = [string][char]0x00B7
       <Setter Property="MaxLength" Value="40"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
       <Setter Property="SelectionBrush" Value="{DynamicResource Accent}"/>
+      <!-- Without this the blinking cursor is black, also on a dark field -->
+      <Setter Property="CaretBrush" Value="{DynamicResource Text}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="TextBox">
@@ -1106,7 +1110,7 @@ $Dot = [string][char]0x00B7
        (Anything that scrolls, or has a shadow, has to be told again.) -->
   <Grid x:Name="RootGrid" Background="{DynamicResource Bg}" RenderOptions.ClearTypeHint="Enabled">
     <Grid.RowDefinitions>
-      <RowDefinition Height="32"/>
+      <RowDefinition x:Name="BarRow" Height="32"/>
       <RowDefinition Height="*"/>
     </Grid.RowDefinitions>
 
@@ -1393,8 +1397,9 @@ $Dot = [string][char]0x00B7
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
               </Grid.ColumnDefinitions>
-              <TextBlock Style="{StaticResource Glyph}" Text="&#xE8FA;" FontSize="20"/>
-              <StackPanel Grid.Column="1" Margin="20,0,12,0" VerticalAlignment="Center">
+              <!-- As wide as the avatars above it -->
+              <TextBlock Style="{StaticResource Glyph}" Text="&#xE8FA;" FontSize="20" Width="32" TextAlignment="Center"/>
+              <StackPanel Grid.Column="1" Margin="8,0,12,0" VerticalAlignment="Center">
                 <TextBlock Text="Add another account"/>
                 <TextBlock Style="{StaticResource Caption}" Text="You sign in to it once in Claude. After that, switching takes one click."/>
               </StackPanel>
@@ -1469,7 +1474,7 @@ $Dot = [string][char]0x00B7
               <TextBlock Style="{StaticResource Glyph}" Text="&#xE74D;" FontSize="20"/>
               <StackPanel Grid.Column="1" Margin="20,0,12,0" VerticalAlignment="Center">
                 <TextBlock x:Name="DeletedTitle" TextWrapping="Wrap"/>
-                <TextBlock Style="{StaticResource Caption}" Margin="0,1,0,0" TextWrapping="Wrap" Text="Syncing doesn't put them back where they were deleted. Bring each one back, or delete it everywhere."/>
+                <TextBlock Style="{StaticResource Caption}" Margin="0,1,0,0" TextWrapping="Wrap" Text="Syncing doesn't put them back where they were deleted. Bring each one back, dismiss it, or delete it everywhere."/>
               </StackPanel>
               <Button x:Name="DeletedBtn" Grid.Column="2" Style="{StaticResource Btn}" Content="Review"/>
             </Grid>
@@ -1503,6 +1508,9 @@ $Dot = [string][char]0x00B7
               <Button x:Name="UndoBtn" Grid.Column="2" Style="{StaticResource Btn}" Content="Undo"/>
             </Grid>
           </Border>
+
+          <!-- Preferences -->
+          <TextBlock Style="{StaticResource SectionTitle}" Text="Preferences"/>
           <Border Style="{StaticResource Card}">
             <Grid>
               <Grid.ColumnDefinitions>
@@ -1524,8 +1532,6 @@ $Dot = [string][char]0x00B7
             </Grid>
           </Border>
 
-          <!-- Appearance -->
-          <TextBlock Style="{StaticResource SectionTitle}" Text="Appearance"/>
           <Border Style="{StaticResource Card}">
             <Grid>
               <Grid.ColumnDefinitions>
@@ -1546,7 +1552,10 @@ $Dot = [string][char]0x00B7
               </Button>
             </Grid>
           </Border>
-          <TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" Text="Unofficial, not made by Anthropic"/>
+          <Grid Margin="0,8,0,0">
+            <TextBlock Style="{StaticResource Caption}" Text="Unofficial, not made by Anthropic"/>
+            <TextBlock x:Name="VersionText" Style="{StaticResource Caption}" HorizontalAlignment="Right"/>
+          </Grid>
         </StackPanel>
         </StackPanel>
       </ScrollViewer>
@@ -1817,15 +1826,21 @@ $Dot = [string][char]0x00B7
         </Grid>
         <StackPanel Margin="36,12,232,0">
           <TextBlock Style="{StaticResource PageTitle}" Foreground="{DynamicResource Logo}" Text="Deleted in some accounts" TextWrapping="NoWrap"/>
-          <TextBlock Foreground="{DynamicResource SkyText}" TextWrapping="Wrap" Margin="0,4,0,0" Text="Bring a chat back to every account, or delete it everywhere."/>
+          <TextBlock Foreground="{DynamicResource SkyText}" TextWrapping="Wrap" Margin="0,4,0,0" Text="Bring a chat back, keep it only where it is, or delete it everywhere."/>
         </StackPanel>
       </Grid>
       <Grid x:Name="DeletedBody" Grid.Row="1" Margin="36,8,36,24">
-        <Border x:Name="DeletedCardBox" Style="{StaticResource Card}" Padding="0" Margin="0" VerticalAlignment="Top">
-          <ItemsControl x:Name="DeletedList" Style="{StaticResource LongList}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate>
-                <Border x:Name="Line" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="16,12">
+        <!-- To decide first, then the dismissed ones, each on a card drawn by its rows. It reaches down to
+             the window's edge, and to the right so the scroll bar is beside the cards. -->
+        <ItemsControl x:Name="DeletedList" Style="{StaticResource LongList}" Margin="0,0,-16,-24">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <StackPanel x:Name="All" Margin="0,0,16,0">
+                <StackPanel x:Name="Head" Margin="0,20,0,12" Visibility="Collapsed">
+                  <TextBlock Style="{StaticResource SectionTitle}" Margin="0" Text="Dismissed"/>
+                  <TextBlock Style="{StaticResource Caption}" Margin="0,2,0,0" Text="Syncing doesn't add these to other accounts. You can still copy one with Copy chats."/>
+                </StackPanel>
+                <Border x:Name="Part" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Line}" BorderThickness="1,1,1,0" Padding="16,12">
                   <Grid>
                     <Grid.ColumnDefinitions>
                       <ColumnDefinition Width="*"/>
@@ -1838,7 +1853,8 @@ $Dot = [string][char]0x00B7
                     </StackPanel>
                     <ItemsControl x:Name="Who" Grid.Column="1" Style="{StaticResource Presence}" ItemsSource="{Binding Who}" Margin="8,0,0,0"/>
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
-                      <Button x:Name="Restore" Tag="restore" Style="{StaticResource Btn}" Content="Bring back">
+                      <Button x:Name="Dismiss" Tag="dismiss" Style="{StaticResource Btn}" Content="Dismiss" MinWidth="0" Padding="12,0" Margin="0,0,8,0" ToolTip="Keep it only where it is now"/>
+                      <Button x:Name="Restore" Tag="restore" Style="{StaticResource Btn}" Content="Bring back" MinWidth="0" Padding="12,0" ToolTip="Put it in every account">
                         <Button.Resources><CornerRadius x:Key="BtnCorner">4,0,0,4</CornerRadius></Button.Resources>
                       </Button>
                       <Button x:Name="Delete" Tag="delete" Style="{StaticResource MoreBtn}" Content="&#xE74D;" FontSize="13" Margin="-1,0,0,0" ToolTip="Delete everywhere" AutomationProperties.Name="Delete everywhere">
@@ -1847,21 +1863,32 @@ $Dot = [string][char]0x00B7
                     </StackPanel>
                   </Grid>
                 </Border>
-                <DataTemplate.Triggers>
-                  <DataTrigger Binding="{Binding First}" Value="True"><Setter TargetName="Line" Property="BorderThickness" Value="0"/></DataTrigger>
-                  <!-- Pointing at a button shows where the chat would be then -->
-                  <Trigger SourceName="Restore" Property="IsMouseOver" Value="True"><Setter TargetName="Who" Property="Tag" Value="all"/></Trigger>
-                  <Trigger SourceName="Restore" Property="IsKeyboardFocused" Value="True"><Setter TargetName="Who" Property="Tag" Value="all"/></Trigger>
-                  <Trigger SourceName="Delete" Property="IsKeyboardFocused" Value="True"><Setter TargetName="Who" Property="Tag" Value="none"/></Trigger>
-                  <Trigger SourceName="Delete" Property="IsMouseOver" Value="True">
-                    <Setter TargetName="Who" Property="Tag" Value="none"/>
-                    <Setter TargetName="Delete" Property="Foreground" Value="{DynamicResource Danger}"/>
-                  </Trigger>
-                </DataTemplate.Triggers>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </Border>
+              </StackPanel>
+              <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding First}" Value="True"><Setter TargetName="Part" Property="CornerRadius" Value="6,6,0,0"/></DataTrigger>
+                <DataTrigger Binding="{Binding End}" Value="True">
+                  <Setter TargetName="Part" Property="BorderThickness" Value="1"/>
+                  <Setter TargetName="Part" Property="CornerRadius" Value="0,0,6,6"/>
+                </DataTrigger>
+                <MultiDataTrigger>
+                  <MultiDataTrigger.Conditions><Condition Binding="{Binding First}" Value="True"/><Condition Binding="{Binding End}" Value="True"/></MultiDataTrigger.Conditions>
+                  <Setter TargetName="Part" Property="CornerRadius" Value="6"/>
+                </MultiDataTrigger>
+                <DataTrigger Binding="{Binding Last}" Value="True"><Setter TargetName="All" Property="Margin" Value="0,0,16,24"/></DataTrigger>
+                <DataTrigger Binding="{Binding Start}" Value="True"><Setter TargetName="Head" Property="Visibility" Value="Visible"/></DataTrigger>
+                <DataTrigger Binding="{Binding Dismissed}" Value="True"><Setter TargetName="Dismiss" Property="Visibility" Value="Collapsed"/></DataTrigger>
+                <!-- Pointing at a button shows where the chat would be then -->
+                <Trigger SourceName="Restore" Property="IsMouseOver" Value="True"><Setter TargetName="Who" Property="Tag" Value="all"/></Trigger>
+                <Trigger SourceName="Restore" Property="IsKeyboardFocused" Value="True"><Setter TargetName="Who" Property="Tag" Value="all"/></Trigger>
+                <Trigger SourceName="Delete" Property="IsKeyboardFocused" Value="True"><Setter TargetName="Who" Property="Tag" Value="none"/></Trigger>
+                <Trigger SourceName="Delete" Property="IsMouseOver" Value="True">
+                  <Setter TargetName="Who" Property="Tag" Value="none"/>
+                  <Setter TargetName="Delete" Property="Foreground" Value="{DynamicResource Danger}"/>
+                </Trigger>
+              </DataTemplate.Triggers>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
         <StackPanel x:Name="DeletedEmpty" VerticalAlignment="Center" Margin="24,0,24,40" Visibility="Collapsed">
           <Border Width="56" Height="56" CornerRadius="28" Background="{DynamicResource GoodBg}" HorizontalAlignment="Center">
             <TextBlock Style="{StaticResource Glyph}" Text="&#xE73E;" FontSize="22" Foreground="{DynamicResource Good}" HorizontalAlignment="Center"/>
@@ -1956,9 +1983,9 @@ if (Test-Path -LiteralPath $iconPath) {
     try { $script:Win.Icon = [System.Windows.Media.Imaging.BitmapFrame]::Create([Uri]$iconPath) } catch { }
 }
 $ui = @{}
-foreach ($n in 'RootGrid','TopBar','MenuBtn','MenuLines','BackArrow','BackMove','MenuDot','BarMin','BarMax','MaxIcon','RestoreIcon','BarClose','HomePage','HomeScroll','Cover','SunTurn','SunMove','LeftMove','RightMove','BubbleA','ModeArrow','SyncArrow','ModeText','ModeBtn','ModeName','ThemeArrow','ThemeText','ThemeBtn','ThemeName','BusyCard','DialogCard','DlgSwitch','DlgSwitchText','DlgNote','InfoBar','InfoIcon','InfoText','InfoClose','AccountList','AddBtn',
+foreach ($n in 'RootGrid','BarRow','TopBar','VersionText','MenuBtn','MenuLines','BackArrow','BackMove','MenuDot','BarMin','BarMax','MaxIcon','RestoreIcon','BarClose','HomePage','HomeScroll','Cover','SunTurn','SunMove','LeftMove','RightMove','BubbleA','ModeArrow','SyncArrow','ModeText','ModeBtn','ModeName','ThemeArrow','ThemeText','ThemeBtn','ThemeName','BusyCard','DialogCard','DlgSwitch','DlgSwitchText','DlgNote','InfoBar','InfoIcon','InfoText','InfoClose','AccountList','AddBtn',
                'SyncIcon','SyncTitle','SyncText','SyncWas','WasTitle','WasText','SyncProgress','SyncAllBtn','CheckBtn','SyncSplit', 'SyncMoreBtn','OpenCopyPage','UndoCard','UndoBtn',
-               'DeletedCard','DeletedTitle','DeletedBtn','DeletedPage','DeletedBody','DeletedList','DeletedCardBox','DeletedEmpty','DeletedSun','DeletedA','DeletedB','DeletedC','HomeBody',
+               'DeletedCard','DeletedTitle','DeletedBtn','DeletedPage','DeletedBody','DeletedList','DeletedEmpty','DeletedSun','DeletedA','DeletedB','DeletedC','HomeBody',
                'ClaudeDot','ClaudeState','ClaudeBtn',
                'SyncPage','SyncBody','SyncList','SyncListCard','SyncEmpty','SyncSelectAll','SyncCount','SyncNote','SyncBar','SyncGo','SyncTools','SyncFind','SyncFindHint','SyncFindClear','SyncOnly','SyncOnlyName','SyncOnlyArrow','SyncSort','SyncNone','SyncNoneText','SyncShowAll','SyncSun','SyncA','SyncB','SyncC',
                'CopyPage','CopyBody','FromBtn','ToBtn','FromFace','ToFace','FromArrow','ToArrow','SwapBtn','SwapTurn','CopyNote','CopyTools','CopyFind','CopyFindHint','CopyFindClear','CopyOnly','CopyOnlyName','CopyOnlyArrow','CopySort','CopyNone','CopyNoneText','CopyShowAll','CopyList','CopyListCard','CopyEmpty','CopyEmptyTitle','CopyEmptyText','CopySelectAll','CopyCount','CopyBar','CopyGo','CopySun','CopyBubble',
@@ -2064,7 +2091,7 @@ function ConvertTo-ChatRows($Rows) {
     for ($i = 0; $i -lt $all.Count; $i++) {
         $o = $ChatRow::new(); $from = $all[$i]
         $o.Key = $from.Key; $o.Ticked = $from.Ticked; $o.Title = $from.Title; $o.Detail = $from.Detail; $o.Tip = $from.Tip
-        $o.When = $from.When; $o.Who = $from.Who; $o.Row = $from.Row; $o.First = $from.First
+        $o.When = $from.When; $o.Who = $from.Who; $o.Row = $from.Row; $o.First = $from.First; $o.Start = $from.Start; $o.End = $from.End; $o.Last = $from.Last; $o.Dismissed = $from.Dismissed
         $out[$i] = $o
     }
     return ,$out
@@ -2141,23 +2168,43 @@ Update-Theme
 # double-clicking, snapping and the right-click menu work the same.
 $script:Notice = 'ClaudeAccounts.Notice' -as [type]
 $script:MaxButton = 'ClaudeAccounts.MaxButton' -as [type]   # missing where Windows forbids compiling; all else still works
+# From the handle: opened behind the first picture, the window has that before it has its content.
+function Get-Scale([IntPtr]$Handle) { return [System.Windows.Interop.HwndSource]::FromHwnd($Handle).CompositionTarget.TransformToDevice.M11 }
 $script:Win.Add_SourceInitialized({
     Update-Frame
     $h = (New-Object System.Windows.Interop.WindowInteropHelper $script:Win).Handle
     $m = $script:MaxButton
     if ($m) {
-        $m::FromRight = 46; $m::Width = 46; $m::Height = 32
-        $m::Scale = [System.Windows.PresentationSource]::FromVisual($script:Win).CompositionTarget.TransformToDevice.M11
+        $m::Width = 46; $m::Scale = Get-Scale $h
         $m::Attach($h, [Action[int]]{ param($state) $ui.BarMax.Tag = [string]$state })
     }
     if ($script:Notice) {
         $script:Notice::Attach($h, $script:ShowSignal, [Action[int]]{ param($what) try { if ($what -eq 2) { Show-Again } else { Update-Theme } } catch { } })
     }
     $chrome = New-Object System.Windows.Shell.WindowChrome
-    $chrome.CaptionHeight = 26; $chrome.ResizeBorderThickness = 6; $chrome.CornerRadius = 0; $chrome.UseAeroCaptionButtons = $false
+    $chrome.ResizeBorderThickness = 6; $chrome.CornerRadius = 0; $chrome.UseAeroCaptionButtons = $false
     $chrome.GlassFrameThickness = '0,0,0,1'      # keeps the shadow and round corners
     [System.Windows.Shell.WindowChrome]::SetWindowChrome($script:Win, $chrome)
+    $script:Chrome = $chrome
+    Update-Bar
 })
+# Windows 11 draws its thin border over the window's edges. The bar and the two buttons in its
+# corners are that much bigger, so what can be seen of each button is the same, with its icon in the middle.
+function Update-Bar {
+    if (-not $script:Chrome) { return }
+    $px = 0; $h = (New-Object System.Windows.Interop.WindowInteropHelper $script:Win).Handle
+    if ($script:Win.WindowState -ne 'Maximized') {
+        $px = $(if ('ClaudeAccounts.Dpi' -as [type]) { [ClaudeAccounts.Dpi]::Edge($h) } elseif ([Environment]::OSVersion.Version.Build -ge 22000) { 1 } else { 0 })
+    }
+    $edge = $px / (Get-Scale $h)
+    $ui.BarRow.Height = 32 + $edge
+    foreach ($b in $ui.MenuBtn, $ui.BarClose) { $b.Width = 46 + $edge }
+    foreach ($b in $ui.BarMin, $ui.BarMax) { $b.Padding = New-Object System.Windows.Thickness 0, $edge, 0, 0 }
+    $ui.MenuBtn.Padding = New-Object System.Windows.Thickness $edge, $edge, 0, 0
+    $ui.BarClose.Padding = New-Object System.Windows.Thickness 0, $edge, $edge, 0
+    $script:Chrome.CaptionHeight = 26 + $edge
+    if ($script:MaxButton) { $script:MaxButton::FromRight = 46 + $edge; $script:MaxButton::Height = 32 + $edge }
+}
 function Update-Maximized {
     $big = $script:Win.WindowState -eq 'Maximized'
     $edge = $(if (-not $big) { 0 } elseif ($script:MaxButton) { $script:MaxButton::Overhang() } else { 8 })
@@ -2166,6 +2213,7 @@ function Update-Maximized {
     $ui.MaxIcon.Visibility = $(if ($big) { 'Collapsed' } else { 'Visible' })
     $ui.RestoreIcon.Visibility = $(if ($big) { 'Visible' } else { 'Collapsed' })
     [System.Windows.Automation.AutomationProperties]::SetName($ui.BarMax, $(if ($big) { 'Restore' } else { 'Maximize' }))
+    Update-Bar
 }
 $script:Win.Add_StateChanged({ Update-Maximized })
 $script:Win.Add_DpiChanged({ param($s, $e) if ($script:MaxButton) { $script:MaxButton::Scale = $e.NewDpi.DpiScaleX }; Update-Maximized })
@@ -2871,16 +2919,21 @@ function Join-Names([string[]]$Names) {
     return (($Names[0..($Names.Count - 2)] -join ', ') + ' and ' + $Names[-1])
 }
 
+# Whether syncing would change something. A dismissed chat isn't added where it's missing.
 function Test-Differs($Row) {
-    foreach ($v in $Row.Status.Values) { if ($v -in 'behind', 'missing', 'split') { return $true } }
+    foreach ($v in $Row.Status.Values) { if ($v -in 'behind', 'split' -or ($v -eq 'missing' -and -not $Row.Dismissed)) { return $true } }
     return $false
 }
 
-function Test-DeletedSomewhere($Row) { return ($Row.Status.Values -contains 'deleted') }
+# Deleted in one account, still in another, and nothing was decided about it.
+function Test-DeletedSomewhere($Row) { return (-not $Row.Dismissed -and $Row.Status.Values -contains 'deleted') }
+# Dismissed, and there is an account without it.
+function Test-KeptOut($Row) { return ($Row.Dismissed -and @($Row.Status.Values | Where-Object { $_ -in 'missing', 'deleted' }).Count) }
 
 # When there are more accounts than fit in a row, words say it instead of avatars.
 $script:MostAvatars = 5
 function Get-DeletedDetail($Row) {
+    if ($Row.Dismissed) { return "Stays in $(Join-Names @($Row.Status.Keys | Where-Object { $Row.Status[$_] -in 'ok', 'behind', 'split', 'stuck' } | ForEach-Object { Get-ShortName $_ } | Sort-Object))" }
     $in = @($Row.DeletedAt.Keys | ForEach-Object { Get-ShortName $_ } | Sort-Object)
     $last = [long](($Row.DeletedAt.Values | Measure-Object -Maximum).Maximum)
     $text = "Deleted in $(Join-Names $in)"
@@ -2940,7 +2993,7 @@ function Format-Folder([string]$Path) {
 
 # One line saying how a chat differs between accounts.
 function Get-ChatDetail($Row) {
-    $behind = @(); $missing = @(); $split = @()
+    $behind = @(); $missing = @(); $split = @(); $out = @($Row.DeletedAt.Keys | ForEach-Object { Get-ShortName $_ })
     foreach ($id in $Row.Status.Keys) {
         switch ($Row.Status[$id]) {
             'behind'  { $behind += (Get-ShortName $id) }
@@ -2951,9 +3004,10 @@ function Get-ChatDetail($Row) {
     $parts = @()
     if ($split.Count) { $parts += "Continued separately in $(Join-Names ($split | Sort-Object))" }
     if ($behind.Count) { $parts += "Out of date in $(Join-Names ($behind | Sort-Object))" }
+    if ($Row.Dismissed) { $out += $missing; $missing = @() }
     if ($missing.Count -gt 2) { $parts += "Not in $($missing.Count) accounts" }
     elseif ($missing.Count) { $parts += "Not in $(Join-Names ($missing | Sort-Object))" }
-    if ($Row.DeletedAt.Count) { $parts += "Stays out of $(Join-Names @($Row.DeletedAt.Keys | ForEach-Object { Get-ShortName $_ } | Sort-Object)), deleted there" }
+    if ($out.Count) { $parts += "Stays out of $(Join-Names @($out | Sort-Object)), $(if ($Row.Dismissed) { 'dismissed' } else { 'deleted there' })" }
     return ($parts -join "  $Dot  ")
 }
 
@@ -2982,7 +3036,7 @@ function Update-Home {
     }
     # Split chats that can't be joined: don't claim they're the same everywhere.
     $stuck = @($s.Rows | Where-Object { $_.Status.Values -contains 'stuck' }).Count
-    if (($stuck -or $nd) -and $n -eq 0) { $ui.SyncTitle.Text = 'Everything that can be synced is synced' }
+    if (($stuck -or $nd -or @($s.Rows | Where-Object { Test-KeptOut $_ }).Count) -and $n -eq 0) { $ui.SyncTitle.Text = 'Everything that can be synced is synced' }
     if ($stuck) {
         $ui.SyncText.Text += " $(Format-Count $stuck 'chat' 'chats') went on separately in two accounts and can't be joined; each account keeps its own messages."
     }
@@ -2994,12 +3048,12 @@ function Update-SyncPage {
     $rows = @(foreach ($r in $script:State.Rows) {
         if (-not (Test-Differs $r)) { continue }
         # Many chats differ in the same way, so that is put into words and avatars once.
-        $k = @(foreach ($id in $order) { $r.Status[$id]; $r.DeletedAt.Contains($id) }) -join ' '
+        $k = @([bool]$r.Dismissed; foreach ($id in $order) { $r.Status[$id]; $r.DeletedAt.Contains($id) }) -join ' '
         $how = $same[$k]
         if (-not $how) {
             $who = Get-Presence $r $order $made
-            # Syncing leaves a chat out of the account it was deleted in.
-            if ($who) { for ($i = 0; $i -lt $who.Count; $i++) { if ($r.Status[$order[$i]] -eq 'deleted') { $who[$i] = $who[$i].PSObject.Copy(); $who[$i].Stay = $true } } }
+            # Syncing leaves a chat out of the account it was deleted in, and a dismissed one out of all that don't have it.
+            if ($who) { for ($i = 0; $i -lt $who.Count; $i++) { if ($r.Status[$order[$i]] -eq 'deleted' -or ($r.Dismissed -and $r.Status[$order[$i]] -eq 'missing')) { $who[$i] = $who[$i].PSObject.Copy(); $who[$i].Stay = $true } } }
             $tip = Get-ChatDetail $r
             $how = $same[$k] = @{ Who = $who; Tip = $tip; Text = $(if (-not $who) { $tip } elseif ($r.Status.Values -contains 'split') { 'Continued separately' }) }      # the avatars show the rest
         }
@@ -3054,7 +3108,7 @@ function Update-Filter([string]$Page) {
     $words = @($ui["${Page}Find"].Text -split '\s+' | Where-Object { $_ })
     $shown = @(foreach ($r in $l.Rows) {
         if ($only -and $sync -and $r.Row.Status[$only] -notin 'ok', 'behind', 'split', 'stuck') { continue }
-        if ($only -and -not $sync -and $r.Row.Status[$script:CopyTo] -ne $only) { continue }
+        if ($only -and -not $sync -and ($r.Row.Status[$script:CopyTo] -replace 'deleted', 'missing') -ne $only) { continue }
         $has = $true; $in = "$($r.Title)`n$($r.Row.Folder)"
         foreach ($w in $words) { if ($in.IndexOf($w, [StringComparison]::OrdinalIgnoreCase) -lt 0) { $has = $false; break } }
         if ($has) { $r }
@@ -3124,15 +3178,34 @@ function Update-Ticked([string]$Page) {
 }
 # --- Deleted-in-some-accounts page ---
 function Update-DeletedPage {
-    $rows = @(); $order = Get-AccountOrder; $made = @{}
-    foreach ($r in $script:State.Rows) {
-        if (-not (Test-DeletedSomewhere $r)) { continue }
-        $rows += [pscustomobject]@{ Key = $r.Key; Ticked = $false; Title = $r.Title; Detail = (Get-DeletedDetail $r); Tip = ''; When = ''; Who = (Get-Presence $r $order $made); First = $false; Row = $r }
-    }
+    $order = Get-AccountOrder; $made = @{}
+    $open = @($script:State.Rows | Where-Object { Test-DeletedSomewhere $_ }); $kept = @($script:State.Rows | Where-Object { Test-KeptOut $_ })
+    $rows = @(foreach ($part in $open, $kept) {
+        for ($i = 0; $i -lt $part.Count; $i++) {
+            $r = $part[$i]
+            [pscustomobject]@{ Key = $r.Key; Ticked = $false; Title = $r.Title; Detail = (Get-DeletedDetail $r); Tip = ''; When = ''; Who = (Get-Presence $r $order $made); First = ($i -eq 0); End = ($i -eq $part.Count - 1); Last = $false
+                Start = ($i -eq 0 -and [bool]$r.Dismissed); Dismissed = [bool]$r.Dismissed; Row = $r }
+        }
+    })
+    if ($rows.Count) { $rows[-1].Last = $true }
     $ui.DeletedList.ItemsSource = ConvertTo-ChatRows $rows
     $ui.DeletedEmpty.Visibility = $(if ($rows.Count -eq 0) { 'Visible' } else { 'Collapsed' })
-    $ui.DeletedCardBox.Visibility = $(if ($rows.Count) { 'Visible' } else { 'Collapsed' })
-    $ui.DeletedB.Template = $script:Win.FindResource($(if ($rows.Count) { 'NoBubble' } else { 'Bubble' }))
+    $ui.DeletedList.Visibility = $(if ($rows.Count) { 'Visible' } else { 'Collapsed' })
+    $ui.DeletedB.Template = $script:Win.FindResource($(if ($open.Count) { 'NoBubble' } else { 'Bubble' }))
+}
+function Open-DeletedPage { if ($script:State) { Update-DeletedPage; Show-Page 'deleted' } }
+
+# Keeps a chat only where it is. Nothing of Claude's changes, so it can stay open. -Keys: chosen with the keyboard.
+function Invoke-Dismiss($Item, [switch]$Keys) {
+    $list = $ui.DeletedList; $at = @($list.ItemsSource).IndexOf($Item)
+    try { Set-ChatDismissed $Item.Key $true } catch { Show-Error "Couldn't save that" $_.Exception.Message; return }
+    $Item.Row | Add-Member -NotePropertyName Dismissed -NotePropertyValue $true -Force
+    Update-DeletedPage
+    Update-Home
+    if ($Keys) {      # on to the chat that took its place
+        $list.UpdateLayout(); $next = $list.ItemContainerGenerator.ContainerFromIndex([Math]::Min($at, $list.Items.Count - 1))
+        if ($next) { [void]$next.MoveFocus((New-Object System.Windows.Input.TraversalRequest 'First')) }
+    }
 }
 
 function Invoke-DeletedChoice($Item, [string]$Choice) {
@@ -3143,8 +3216,8 @@ function Invoke-DeletedChoice($Item, [string]$Choice) {
     $stillIn = Join-Names @($r.Status.Keys | Where-Object { $r.Status[$_] -in 'ok', 'behind', 'split', 'stuck' } | ForEach-Object { Get-ShortName $_ } | Sort-Object)
     $decide = @{ $Item.Key = $Choice }
     if ($Choice -eq 'restore') {
-        Start-Sync $null $null @($Item.Key) "Bring back `"$title`"?" `
-            "It goes back into $deletedIn, with every message, and into any other account that doesn't have it." 'Bring back' -Decide $decide -Back 'deleted'
+        $text = $(if ($deletedIn) { "It goes back into $deletedIn, with every message, and into any other account that doesn't have it." } else { "It goes into every account that doesn't have it, with every message." })
+        Start-Sync $null $null @($Item.Key) "Bring back `"$title`"?" $text 'Bring back' -Decide $decide -Back 'deleted'
     } else {
         Start-Sync $null $null @($Item.Key) "Delete `"$title`" everywhere?" `
             "It comes off the chat list in $stillIn too, the same as deleting it in Claude. Its conversation file stays on this PC, and Undo last sync can bring it back." `
@@ -3265,14 +3338,15 @@ function Update-CopyList {
         foreach ($r in $script:State.Rows) {
             $sf = $r.Status[$from]; $st = $r.Status[$to]
             if (-not $sf -or $sf -in 'missing', 'gone', 'deleted') { continue }
-            if ($st -notin 'missing', 'behind', 'split') { continue }
+            if ($st -notin 'missing', 'behind', 'split' -and -not ($st -eq 'deleted' -and $r.Dismissed)) { continue }
             # Both behind a third account: copying only helps if From got further.
             if ($st -eq 'behind' -and $sf -eq 'behind' -and $r.Reach) {
                 $rf = $r.Reach[$from]; $rt = $r.Reach[$to]
                 if ($rf -and $rt -and ($rf.Leaf -eq $rt.Leaf -or $rf.Progress -le $rt.Progress)) { continue }
             }
             $detail = switch ($st) {
-                'missing' { "Not in $toName yet" }
+                'missing' { "Not in $toName$(if ($r.Dismissed) { ', dismissed' } else { ' yet' })" }
+                'deleted' { "Not in $toName, dismissed" }
                 'behind'  { "Has newer messages than in $toName" }
                 'split'   { 'Continued separately in both; copying joins them' }
             }
@@ -3462,6 +3536,8 @@ function Invoke-Refresh([switch]$Quiet) {
         $script:Crossing = (-not $script:State) -and $script:Motion
         $was = $ui.SyncTitle.Text, $ui.SyncText.Text, $ui.SyncIcon.Text
         $script:State = $result
+        $dismissed = Read-DismissedChats
+        foreach ($r in $result.Rows) { $r | Add-Member -NotePropertyName Dismissed -NotePropertyValue $dismissed.Contains($r.Key) -Force }
         $script:Names = Read-AccountNames
         Update-Accounts
         Update-Home
@@ -3478,7 +3554,7 @@ function Invoke-Refresh([switch]$Quiet) {
 }
 
 # Sync or copy. $From/$To: an account id, or $null for all. $Keys: chat keys, or $null for all.
-# $Decide: chat key -> 'restore' or 'delete', for chats deleted in some accounts.
+# $Decide: chat key -> 'restore' or 'delete', for chats deleted in some accounts, or 'copy' for dismissed ones.
 function Start-Sync($From, $To, $Keys, [string]$Title, [string]$Text, [string]$Primary, [hashtable]$Decide, [switch]$Danger, [string]$Back, [switch]$KeepOpen) {
     if (Test-Working) { return }
     $wasRunning = (Test-ClaudeDesktopRunning) -and -not $KeepOpen      # opened again afterwards
@@ -3486,8 +3562,10 @@ function Start-Sync($From, $To, $Keys, [string]$Title, [string]$Text, [string]$P
     $arg = [pscustomobject]@{ From = $From; To = $To; Keys = $Keys; Reopen = $wasRunning; Decide = $Decide }
     $script:ReturnTo = $Back
     $script:WasRunning = $wasRunning
+    $script:Restoring = @(if ($Decide) { $Decide.Keys | Where-Object { $Decide[$_] -eq 'restore' } })
     Start-Work $Title.TrimEnd('?') $JobSync $arg {
         param($result, $err)
+        if (-not $err -and -not $result.Failed) { foreach ($k in $script:Restoring) { try { Set-ChatDismissed $k $false } catch { } } }      # it's everywhere again
         Show-Page 'home'
         if ($script:WasRunning) { Set-Opening }
         if ($err) { Show-Info "Stopped: $err" 'warning'; Invoke-Refresh; return }
@@ -3498,12 +3576,13 @@ function Start-Sync($From, $To, $Keys, [string]$Title, [string]$Text, [string]$P
     }
 }
 
-$ui.DeletedBtn.Add_Click({ if ($script:State) { Update-DeletedPage; Show-Page 'deleted' } })
+$ui.DeletedBtn.Add_Click({ Open-DeletedPage })
 $ui.DeletedList.AddHandler([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent, [System.Windows.RoutedEventHandler]{
     param($s, $e)
     $btn = $e.OriginalSource
     if (-not ($btn -is [System.Windows.Controls.Button]) -or -not $btn.DataContext) { return }
     if ($btn.Tag -in 'restore', 'delete') { Invoke-DeletedChoice $btn.DataContext $btn.Tag }
+    elseif ($btn.Tag -eq 'dismiss') { Invoke-Dismiss $btn.DataContext -Keys:$btn.IsKeyboardFocused }
 })
 
 $ui.SyncAllBtn.Add_Click({
@@ -3552,10 +3631,11 @@ $ui.FromBtn.Add_Click({ Show-SideMenu $ui.FromBtn 'from' })
 $ui.ToBtn.Add_Click({ Show-SideMenu $ui.ToBtn 'to' })
 $ui.SwapBtn.Add_Click({ Set-CopyPick 'from' $script:CopyTo })
 $ui.CopyGo.Add_Click({
-    $keys = @($script:Lists.Copy.Rows | Where-Object { $_.Ticked } | ForEach-Object { $_.Key })
+    $ticked = @($script:Lists.Copy.Rows | Where-Object { $_.Ticked }); $keys = @($ticked | ForEach-Object { $_.Key })
     if ($keys.Count -eq 0) { return }
+    $decide = @{}; foreach ($r in $ticked) { if ($r.Row.Dismissed) { $decide[$r.Key] = 'copy' } }      # picked by hand, so it goes there after all
     $title = "Copy $(Format-Count $keys.Count 'chat' 'chats') to $(Get-ShortName $script:CopyTo)"
-    Start-Sync $script:CopyFrom $script:CopyTo $keys $title '' 'Copy'
+    Start-Sync $script:CopyFrom $script:CopyTo $keys $title '' 'Copy' -Decide $decide
 })
 
 $ui.UndoBtn.Add_Click({
@@ -3842,6 +3922,7 @@ $ui.MenuBtn.Add_Click({
     $new = Get-Update
     if ($new) { [void]$menu.Items.Add((New-MenuEntry "Update to $new" 'Show-Update' $null -Icon ([string][char]0xE896))) }
     else { [void]$menu.Items.Add((New-MenuEntry 'Check for updates' 'Invoke-UpdateCheck' $null -Icon ([string][char]0xE896))) }
+    if ($script:State -and @($script:State.Rows | Where-Object { Test-KeptOut $_ }).Count) { [void]$menu.Items.Add((New-MenuEntry 'Dismissed chats' 'Open-DeletedPage' $null -Icon ([string][char]0xE7B8))) }
     [void]$menu.Items.Add((New-MenuEntry 'About ClodHopper' 'Show-About' $null -Icon ([string][char]0xE946)))
     [void]$menu.Items.Add((New-MenuLine))
     [void]$menu.Items.Add((New-MenuEntry 'Exit' 'Close-App' $null -Icon ([string][char]0xE7E8)))
@@ -4178,6 +4259,7 @@ if (-not $RenderTo) {
 
 Update-ModeCard
 Update-ThemeCard
+$ui.VersionText.Text = "Version $($script:Version)"
 Update-ClaudeState -Force
 Update-Accounts
 Update-Home

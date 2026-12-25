@@ -537,6 +537,7 @@ type chatRow struct {
 	Reach     map[string]reach   `json:"reach"`
 	DeletedAt map[string]float64 `json:"deletedAt"`
 	InOpen    bool               `json:"inOpen"` // the signed-in account has a file for it
+	Dismissed bool               `json:"dismissed"`
 }
 
 // A folder the way it's written on a Mac: "~" for one's own.
@@ -549,6 +550,7 @@ func short(folder string) string {
 
 func (c *Core) overview(accts []*account) ([]chatRow, error) {
 	g, keys := group(accts)
+	dismissed := c.dismissed()
 	rows := []chatRow{}
 	for _, key := range keys {
 		var cards []*card
@@ -565,7 +567,7 @@ func (c *Core) overview(accts []*account) ([]chatRow, error) {
 			return nil, err
 		}
 		gone := c.gone(r.best.cli)
-		row := chatRow{key, r.best.title, short(r.best.folder), r.best.progress, map[string]string{}, map[string]reach{}, map[string]float64{}, c.inOpenAccount(key)}
+		row := chatRow{key, r.best.title, short(r.best.folder), r.best.progress, map[string]string{}, map[string]reach{}, map[string]float64{}, c.inOpenAccount(key), dismissed[key]}
 		for _, a := range accts {
 			if m, ok := a.deleted[key]; ok {
 				row.Status[a.id], row.DeletedAt[a.id] = "deleted", m.at
@@ -609,11 +611,13 @@ type entry struct {
 	Joins      []join
 	Actions    []action
 	Problem    string
+	Copied     bool // picked to be copied, also to an account that deleted it
 }
 
 // What to do so the accounts in to show every message. An account that deleted
-// a chat doesn't get it back unless decided says 'restore' (or 'delete', to
-// delete it everywhere); the other accounts still get it.
+// a chat doesn't get it back unless decided says 'restore', 'copy' if it was picked
+// to be copied there, or 'delete' to delete it everywhere; the other accounts still
+// get it, unless the chat was dismissed.
 func (c *Core) plan(from, to []*account, decided map[string]string) ([]entry, int, error) {
 	var involved []*account
 	isFrom, seen := map[string]bool{}, map[string]bool{}
@@ -628,10 +632,12 @@ func (c *Core) plan(from, to []*account, decided map[string]string) ([]entry, in
 	}
 	g, keys := group(involved)
 	var out []entry
-	held := 0
+	held, dismissed := 0, c.dismissed()
 	for _, key := range keys {
 		cards := g[key]
 		choice := decided[key]
+		put := choice == "restore" || choice == "copy"
+		stays := !put && dismissed[key]
 		if choice == "delete" {
 			// Off every account's list, the way Claude's own Delete does it.
 			e := entry{Key: key, Title: cards[0].title}
@@ -652,11 +658,13 @@ func (c *Core) plan(from, to []*account, decided map[string]string) ([]entry, in
 			alive = alive || !k.deletedHere
 			inFrom = inFrom || isFrom[k.account]
 		}
-		if isDeleted && choice != "restore" {
+		if isDeleted && !put {
 			if !alive {
 				continue
 			}
-			held++
+			if !stays {
+				held++
+			}
 			var live []*card
 			inFrom = false
 			for _, k := range cards {
@@ -675,8 +683,8 @@ func (c *Core) plan(from, to []*account, decided map[string]string) ([]entry, in
 			return nil, 0, err
 		}
 		gone := c.gone(r.best.cli)
-		e := entry{Key: key, Title: r.best.title, Problem: r.problem}
-		if choice == "restore" {
+		e := entry{Key: key, Title: r.best.title, Problem: r.problem, Copied: choice == "copy"}
+		if put {
 			for _, a := range involved {
 				if m, ok := a.markers[key]; ok {
 					e.Actions = append(e.Actions, action{Kind: "Unmark", Account: a.id, Dest: m.path})
@@ -684,7 +692,7 @@ func (c *Core) plan(from, to []*account, decided map[string]string) ([]entry, in
 			}
 		}
 		for _, d := range to {
-			if _, ok := d.deleted[key]; ok && choice != "restore" {
+			if _, ok := d.deleted[key]; ok && !put {
 				continue
 			}
 			if m := mine(cards, d); m != nil {
@@ -693,7 +701,7 @@ func (c *Core) plan(from, to []*account, decided map[string]string) ([]entry, in
 				}
 				continue
 			}
-			if d.clis[strings.ToLower(r.best.cli)] || gone {
+			if stays || d.clis[strings.ToLower(r.best.cli)] || gone {
 				continue
 			}
 			// Claude only lists the chats of the organization that's open, so
@@ -983,7 +991,7 @@ func (c *Core) runPlan(plan []entry) (r syncResult, err error) {
 			r.Failed++
 			continue
 		}
-		if back {
+		if back && !e.Copied {
 			r.ChatsBack++
 		}
 		if gone {
@@ -1413,6 +1421,34 @@ func (c *Core) settings() settings {
 }
 func (c *Core) saveSettings(s settings) error {
 	return writeJSON(filepath.Join(c.Store, "settings.json"), s)
+}
+
+// The chats, by key, that were dismissed: kept only where they are. Syncing keeps one up
+// to date in the accounts that have it and never adds it to another.
+func (c *Core) dismissedPath() string { return filepath.Join(c.Store, "dismissed-chats.json") }
+func (c *Core) dismissed() map[string]bool {
+	var keys []string
+	readJSON(c.dismissedPath(), &keys)
+	m := map[string]bool{}
+	for _, k := range keys {
+		m[strings.ToLower(k)] = true
+	}
+	return m
+}
+func (c *Core) setDismissed(key string, on bool) error {
+	m, key := c.dismissed(), strings.ToLower(key)
+	if m[key] == on {
+		return nil
+	}
+	m[key] = on
+	keys := []string{}
+	for k, v := range m {
+		if v {
+			keys = append(keys, k)
+		}
+	}
+	sort.Strings(keys)
+	return writeJSON(c.dismissedPath(), keys)
 }
 
 func (c *Core) removedPath() string { return filepath.Join(c.Store, "removed-accounts.json") }

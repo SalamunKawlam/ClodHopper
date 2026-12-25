@@ -353,6 +353,7 @@ function Initialize-SyncCore([string]$Root) {
     $script:ProjectsDir  = Join-Path (Get-FullName $env:USERPROFILE) '.claude\projects'
     $script:LoginStore   = Join-Path $env:LOCALAPPDATA 'ClaudeAccountSwitcher\logins'
     $script:RemovedPath  = Join-Path $env:LOCALAPPDATA 'ClaudeAccountSwitcher\removed-accounts.json'
+    $script:DismissedPath = Join-Path $env:LOCALAPPDATA 'ClaudeAccountSwitcher\dismissed-chats.json'
     $script:SettingsPath = Join-Path $env:LOCALAPPDATA 'ClaudeAccountSwitcher\settings.json'
     $script:LooksPath    = Join-Path $env:LOCALAPPDATA 'ClaudeAccountSwitcher\looks.json'
     $script:ThreadCacheDir = Join-Path $env:LOCALAPPDATA 'ClaudeAccountSwitcher\thread-cache'
@@ -548,6 +549,29 @@ function Get-RemovedAccounts {
     try { $back += Get-SignedInAccountId } catch { }
     foreach ($id in $back) { if ($id -and $ids.Contains($id)) { Set-AccountRemoved $id $false; [void]$ids.Remove($id) } }
     return ,$ids
+}
+
+# ---- Dismissed chats ----
+# A chat you chose to keep only where it is: syncing keeps it up to date in the accounts
+# that have it and never adds it to another. Listed by their keys (see Group-SessionCards).
+function Read-DismissedChats {
+    $keys = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+    if (Test-Path -LiteralPath $script:DismissedPath) {
+        try {
+            $saved = Get-Content -LiteralPath $script:DismissedPath -Raw -Encoding UTF8 | ConvertFrom-Json      # into a variable first, as above
+            foreach ($k in $saved) { if ($k) { [void]$keys.Add([string]$k) } }
+        } catch { }
+    }
+    return ,$keys
+}
+
+function Set-ChatDismissed([string]$Key, [bool]$Dismissed) {
+    $keys = Read-DismissedChats
+    $changed = $(if ($Dismissed) { $keys.Add($Key) } else { $keys.Remove($Key) })
+    if (-not $changed) { return }
+    $dir = Split-Path -Parent $script:DismissedPath
+    if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    [System.IO.File]::WriteAllText($script:DismissedPath, (ConvertTo-Json -InputObject @($keys | Sort-Object)), $script:Utf8NoBom)
 }
 
 function Move-ToRecycleBin([string]$Dir) {
@@ -1456,9 +1480,9 @@ function Group-SessionCards($Accounts) {
 }
 
 # What to do, per session, so the destination accounts show every message.
-# An account that deleted a chat doesn't get it back unless $Decided (chat key
-# -> 'restore', or 'delete' to delete it everywhere) says so; the other
-# accounts still get it.
+# An account that deleted a chat doesn't get it back unless $Decided says so (chat key
+# -> 'restore', 'copy' if it was picked to be copied there, or 'delete' to delete it
+# everywhere); the other accounts still get it, unless the chat was dismissed.
 function Build-Plan($FromAccounts, $ToAccounts, [hashtable]$Decided) {
     if ($null -eq $script:transcriptPaths) { Update-TranscriptIndex }
     $entries = New-Object System.Collections.Generic.List[object]
@@ -1469,12 +1493,15 @@ function Build-Plan($FromAccounts, $ToAccounts, [hashtable]$Decided) {
     foreach ($a in $FromAccounts) { $fromNames[$a.Name] = 1 }
     $groups = Group-SessionCards $involved.Values
     $script:skippedDeleted = 0
+    $dismissed = Read-DismissedChats
 
     foreach ($key in $groups.Keys) {
         $cards = $groups[$key]
         $deletedIn = @($involved.Values | Where-Object { $_.Deleted.ContainsKey($key) })
         $choice = $null
         if ($Decided -and $Decided.ContainsKey($key)) { $choice = $Decided[$key] }
+        $put = $choice -in 'restore', 'copy'
+        $stays = -not $put -and $dismissed.Contains($key)
 
         if ($choice -eq 'delete') {
             # Take it off every account's chat list, the way Claude's own Delete
@@ -1493,12 +1520,12 @@ function Build-Plan($FromAccounts, $ToAccounts, [hashtable]$Decided) {
             }
             continue
         }
-        if ($deletedIn.Count -and $choice -ne 'restore') {
+        if ($deletedIn.Count -and -not $put) {
             # Deleted in one account, still in another: that one waits for the
             # user to choose, the others are kept the same.
             $cards = @($cards | Where-Object { -not $_.DeletedHere })
             if ($cards.Count -eq 0) { continue }
-            $script:skippedDeleted++
+            if (-not $stays) { $script:skippedDeleted++ }
         }
 
         if (-not @($cards | Where-Object { $fromNames.ContainsKey($_.Account) }).Count) { continue }
@@ -1509,7 +1536,7 @@ function Build-Plan($FromAccounts, $ToAccounts, [hashtable]$Decided) {
         $actions = New-Object System.Collections.Generic.List[object]
 
         foreach ($dest in $ToAccounts) {
-            if ($choice -ne 'restore' -and $dest.Deleted.ContainsKey($key)) { continue }
+            if (-not $put -and $dest.Deleted.ContainsKey($key)) { continue }
             $mine = $null
             foreach ($c in $cards) {
                 if ($c.Account -eq $dest.Name -and $c.Shown -and (-not $mine -or (Test-CardNewer $c $mine))) { $mine = $c }
@@ -1533,7 +1560,7 @@ function Build-Plan($FromAccounts, $ToAccounts, [hashtable]$Decided) {
                 continue
             }
 
-            if ($dest.Clis.Contains($best.CliSessionId)) { continue }
+            if ($stays -or $dest.Clis.Contains($best.CliSessionId)) { continue }
             if ($bestMissing) { $script:skippedMissing++; continue }
             # The organization the destination has open; if unknown, the same one as
             # the source if the destination has it, otherwise its most recently used.
@@ -1555,7 +1582,7 @@ function Build-Plan($FromAccounts, $ToAccounts, [hashtable]$Decided) {
         }
 
         # Bringing it back: take away the deleted marks first.
-        if ($choice -eq 'restore') {
+        if ($put) {
             $i = 0
             foreach ($a in $involved.Values) {
                 $mk = $a.Markers[$key]
@@ -1569,6 +1596,7 @@ function Build-Plan($FromAccounts, $ToAccounts, [hashtable]$Decided) {
 
         $tag = 'new'
         if ($choice -eq 'restore') { $tag = 'bring back' }
+        elseif ($choice -eq 'copy') { $tag = 'copy' }
         elseif ($joins.Count -gt 0) { $tag = 'continued in both accounts: will be joined' }
         elseif (@($actions | Where-Object { $_.Kind -eq 'Update' }).Count) { $tag = 'has newer messages' }
         $entries.Add([pscustomobject]@{
@@ -1822,7 +1850,7 @@ function Invoke-SyncPlanLocked($Plan, [scriptblock]$Say, [bool]$ClaudeOpen) {
             }
         }
         if ($failed) { $r.Failed++; continue }
-        if (@($entry.Actions | Where-Object { $_.Kind -eq 'Unmark' }).Count) { $r.ChatsBack++ }
+        if (@($entry.Actions | Where-Object { $_.Kind -eq 'Unmark' }).Count -and $entry.Tag -ne 'copy') { $r.ChatsBack++ }
         if (@($entry.Actions | Where-Object { $_.Kind -eq 'Remove' }).Count) { $r.ChatsDeleted++ }
     }
     } finally { Close-UndoRecord $record }

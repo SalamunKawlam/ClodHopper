@@ -25,7 +25,7 @@ import (
 	"time"
 )
 
-const version = "1.6.7"
+const version = "1.6.8"
 
 //go:embed ui.html
 var page []byte
@@ -226,6 +226,15 @@ func (s *server) sync(from, to string, keys []string, decide map[string]string) 
 	s.say("Updating your accounts...")
 	r, err := s.c.runPlan(plan)
 	r.Held = held
+	if err == nil && r.Failed == 0 {
+		for k, d := range decide {
+			if d == "restore" { // it's everywhere again
+				if e := s.c.setDismissed(k, false); e != nil {
+					logf("dismissed: %v", e)
+				}
+			}
+		}
+	}
 	return r, err
 }
 
@@ -276,6 +285,13 @@ func (s *server) do(op string, q request) (any, error) {
 			return fn()
 		}
 		return s.whileClosed(fn)
+	case "dismiss": // changes nothing of Claude's, so it can stay open
+		for _, k := range q.Keys {
+			if err := s.c.setDismissed(k, true); err != nil {
+				return nil, err
+			}
+		}
+		return nil, nil
 	case "undo":
 		return s.whileClosed(func() (any, error) { s.say("Putting things back..."); return s.c.undo() })
 	case "switch": // Id "" : to the sign-in screen, to add an account

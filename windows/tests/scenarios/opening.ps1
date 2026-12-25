@@ -42,6 +42,8 @@ $t = [Math]::Min(1.0, $script:Seen[0] / 1.8); $want = 100 * (1 - (1 - [Math]::Co
 if ($script:Motion) { Ok ([Math]::Abs($script:Seen[1] - $want) -lt 8) ('the drawing carries on where it was ({0:n2} s, at {1:n1}, expected {2:n1})' -f $script:Seen[0], $script:Seen[1], $want) }
 Pump 900; Ok (-not $S::Showing) 'then the first picture is gone'
 Ok ($script:Win.IsVisible -and [T.Win]::Box($real) -ne '') 'and the window stays'
+$k = [System.Windows.PresentationSource]::FromVisual($script:Win).CompositionTarget.TransformToDevice.M11
+Ok ($script:MaxButton::Scale -eq $k -and $ui.BarRow.Height -eq 32 + [ClaudeAccounts.Dpi]::Edge($real) / $k) 'which knows where its Maximize button is, and how thick its border'
 
 # What the next start needs is kept
 Invoke-Refresh -Quiet; $n = 0; while ($script:Job -and $n++ -lt 400) { Update-Job; Pump 100 }

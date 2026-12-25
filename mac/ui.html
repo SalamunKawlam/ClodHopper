@@ -52,12 +52,12 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke
 h1{font-size:25px;line-height:1.2;font-weight:600;margin:0;letter-spacing:-.01em}
 h2{font-size:14px;font-weight:600;margin:28px 0 8px}
 .sub{font-size:12px;color:var(--dim)}
-.tip{margin:8px 0 0}
+.tip{margin:8px 0 0}.ends{display:flex;justify-content:space-between}
 /* Avatars: a soft circle with a letter or an icon */
 .av{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;background:var(--soft);color:var(--deep);font-size:15px;font-weight:600;line-height:1;transition:background .12s,filter .12s}
 .av svg{width:18px;height:18px;stroke-width:2.2}
 /* In a card: 16 at both sides, and the text starts 56 in, after an avatar (32 + 8) or an icon (20 + 20) */
-.card>.av{margin-right:-8px}.card>svg:first-child{margin-right:4px}
+.card>.av{margin-right:-8px}.card>svg:first-child{margin-right:4px}.card>svg.add{margin:0 -2px 0 6px}
 button.av:hover{filter:brightness(.96)}button.av:active{filter:brightness(.91)}
 .dark button.av:hover{filter:brightness(1.15)}.dark button.av:active{filter:brightness(1.3)}
 .orange{--soft:#ffe1d2;--deep:#a8401c}.dark .orange{--soft:#573222;--deep:#ffb797}
@@ -211,10 +211,10 @@ label.item:hover{background:rgba(var(--tint),.04)}
 label.item:active{background:rgba(var(--tint),.07)}
 .item>div{flex:1;min-width:0}
 .item .sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#deletedList .rows{padding:0}
-.del{padding:12px 16px;border-radius:0}
+#deletedList .rows{margin-top:0}#deletedList h2{margin:20px 0 0}#deletedList p{margin:2px 0 12px}
+.folder>.del{padding:12px 16px;border-radius:0}
 .del+.del{border-top:1px solid var(--line)}
-.del .btn:last-child:hover{color:var(--danger)}
+.del .btn.more:hover{color:var(--danger)}.del .btn:not(.more){min-width:0;padding:0 12px}.del>.btn{margin-right:-4px}
 /* Which accounts have a chat: filled where it is, hollow where it isn't, with a dot where
    newer messages are missing. Ticking a chat or pointing at a button shows how it would be. */
 .in{display:flex;gap:6px;flex:none}
@@ -293,17 +293,17 @@ dialog::backdrop{background:rgba(0,0,0,.38);animation:fade .15s}
     <div id="info" class="info" role="status" hidden></div>
     <h2>Accounts</h2>
     <div id="accounts"></div>
-    <div class="card"><svg viewBox="0 0 20 20"><circle cx="8" cy="6" r="3.2"/><path d="M2 17c0-3.5 2.6-5.6 6-5.6 1 0 1.900.2 2.700.5M15 11.500v6M12 14.500h6"/></svg><div>Add another account<div class="sub">You sign in to it once in Claude. After that, switching takes one click.</div></div><button class="btn" id="add">Add account</button></div>
+    <div class="card"><svg class="add" viewBox="0 0 20 20"><circle cx="8" cy="6" r="3.2"/><path d="M2 17c0-3.5 2.6-5.6 6-5.6 1 0 1.900.2 2.700.5M15 11.500v6M12 14.500h6"/></svg><div>Add another account<div class="sub">You sign in to it once in Claude. After that, switching takes one click.</div></div><button class="btn" id="add">Add account</button></div>
     <div class="sub tip">Tip: switch accounts here instead of using Sign out in Claude. Signing out ends the saved sign-in.</div>
     <h2>Code-tab chats</h2>
     <div class="card" id="syncCard"></div>
     <div class="card" id="deletedCard" hidden></div>
     <button class="card row" id="openCopy"><svg viewBox="0 0 20 20"><rect x="7" y="2.500" width="10" height="11.500" rx="2"/><path d="M4.500 6A1.500 1.500 0 0 0 3 7.500V15a2.500 2.500 0 0 0 2.500 2.500H11a1.500 1.500 0 0 0 1.500-1"/></svg><div>Copy chats to another account<div class="sub">One way: only the account you copy to changes</div></div><svg class="chev" viewBox="0 0 20 20"><path d="M7 4l6 6-6 6"/></svg></button>
     <div class="card" id="undoCard" hidden><svg viewBox="0 0 20 20"><path d="M7 4L3 8l4 4M3.500 8H12a4.500 4.500 0 0 1 0 9H8"/></svg><div>Undo last sync<div class="sub">Puts the chat lists back the way they were. Messages sent since are kept.</div></div><button class="btn" id="undo">Undo</button></div>
+    <h2>Preferences</h2>
     <div class="card"><svg viewBox="0 0 20 20"><path d="M4 7h12M13 4l3 3-3 3M16 13H4M7 10l-3 3 3 3"/></svg><div>Sync chats when switching<div class="sub" id="modeText"></div></div><button class="btn pick" id="mode" aria-haspopup="menu"><span id="modeName"></span><svg viewBox="0 0 20 20" stroke-width="2.400"><path d="M4 7l6 6 6-6"/></svg></button></div>
-    <h2>Appearance</h2>
     <div class="card"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.500"/><path d="M10 2.500a7.500 7.500 0 0 1 0 15z" fill="currentColor"/></svg><div>Theme<div class="sub" id="themeText"></div></div><button class="btn pick" id="theme" aria-haspopup="menu"><span id="themeName"></span><svg viewBox="0 0 20 20" stroke-width="2.400"><path d="M4 7l6 6 6-6"/></svg></button></div>
-    <div class="sub tip">Unofficial, not made by Anthropic</div>
+    <div class="sub tip ends"><span>Unofficial, not made by Anthropic</span><span id="version"></span></div>
   </div>
   <footer><i class="dot" id="dot"></i><span id="claude"></span><button class="link" id="report" title="Copies technical details to send if something doesn't work. No sign-ins, names or chats.">Copy report</button><button class="link" id="claudeBtn"></button></footer>
 </div>
@@ -329,9 +329,9 @@ dialog::backdrop{background:rgba(0,0,0,.38);animation:fade .15s}
   <div class="end"><span id="copyNote"></span><button class="btn main" id="copyGo">Copy</button></div>
 </div>
 <div class="page sheet" id="deleted">
-  <div class="cover small" data-picture="deleted"><button class="icon back" aria-label="Back"><svg viewBox="0 0 20 20"><path d="M9 4l-6 6 6 6M3.500 10H17"/></svg></button><h1>Deleted in some accounts</h1><p>Bring a chat back to every account, or delete it everywhere.</p></div>
+  <div class="cover small" data-picture="deleted"><button class="icon back" aria-label="Back"><svg viewBox="0 0 20 20"><path d="M9 4l-6 6 6 6M3.500 10H17"/></svg></button><h1>Deleted in some accounts</h1><p>Bring a chat back, keep it only where it is, or delete it everywhere.</p></div>
   <div class="rest">
-    <div class="list" id="deletedList"><div class="rows"></div></div>
+    <div class="list cards" id="deletedList"><div class="rows"></div></div>
     <div class="none" id="deletedNone"><i><svg viewBox="0 0 20 20"><path d="M4 10.500l4 4 8-9"/></svg></i><b>All decided</b>No chat is deleted in one account and kept in another.</div>
   </div>
 </div>
@@ -379,6 +379,7 @@ const I = {
   crown: '<path d="M3.5,16 L2.5,6 L6.7,9.5 L10,4 L13.3,9.5 L17.5,6 L16.5,16 Z"/>',
   down: '<path d="M10 3v10.500M5.500 9l4.500 4.500L14.500 9M4 17h12"/>', info: '<circle cx="10" cy="10" r="7.500"/><path d="M10 9.300v4.200M10 6.500v.1"/>', power: '<path d="M10 2.500v7M6 5a7 7 0 1 0 8 0"/>',
   folder: '<path d="M2.500 5.500a1.500 1.500 0 0 1 1.500-1.500h3.500l2 2H16a1.500 1.500 0 0 1 1.500 1.500V14.500A1.500 1.500 0 0 1 16 16H4a1.500 1.500 0 0 1-1.500-1.500z"/>',
+  box: '<path d="M3 4h14v3.500H3zM4.500 7.500V16h11V7.500M8 10.500h4"/>',
   pen: '<path d="M12.500 4.500l3 3L7 16l-3.500.500L4 13z"/>', key: '<circle cx="7" cy="13" r="3.500"/><path d="M9.500 10.500L16.500 3.500M13.500 6.500l2.500 2.500"/>',
 };
 const svg = (n) => `<svg viewBox="0 0 20 20" aria-hidden="true">${I[n]}</svg>`;
@@ -395,8 +396,12 @@ const ICONS = ['', 'person', 'work', 'home', 'school', 'code', 'star', 'heart', 
 const initial = (name) => { const c = [...name.trim()]; return (c.find((x) => /[\p{L}\p{N}]/u.test(x)) || c[0] || '').toUpperCase(); };
 const face = (name, icon) => icon || !initial(name) ? svg(icon || 'person') : esc(initial(name));
 const has = (r, ...k) => Object.values(r.status).some((v) => k.includes(v));
-const isDeleted = (r) => has(r, 'deleted');
-const differs = (r) => has(r, 'behind', 'missing', 'split');
+// Deleted in one account, still in another, and nothing was decided about it.
+const isDeleted = (r) => !r.dismissed && has(r, 'deleted');
+// Dismissed (kept only where it is), and there is an account without it.
+const keptOut = (r) => r.dismissed && has(r, 'missing', 'deleted');
+// Whether syncing would change something. A dismissed chat isn't added where it's missing.
+const differs = (r) => has(r, 'behind', 'split') || !r.dismissed && has(r, 'missing');
 
 async function get(path) { const r = await fetch(path); return (await r.json()).result; }
 async function run(op, body) {
@@ -657,6 +662,7 @@ function draw() {
   }
   $('modeName').textContent = MODES[st.settings.SwitchSync][0]; $('modeText').textContent = MODES[st.settings.SwitchSync][1];
   const look = THEMES[st.settings.Theme]; $('themeName').textContent = look[0]; $('themeText').textContent = look[1];
+  $('version').textContent = "Version " + st.version;
   drawClaude(); drawChats();
 }
 function drawClaude() {
@@ -683,12 +689,12 @@ function drawChats() {
     c.querySelector('.split').lastChild.onclick = (e) => menu(e.currentTarget, [{ text: 'Sync specific chats', icon: 'list', go: openSync }]);
   } else {
     const at = new Date(checkedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    put(c, `${svg('done')}<div>${stuck || nd ? 'Everything that can be synced is synced' : 'Every account has the same chats'}<div class="sub">${chats(data.rows.length)}, all up to date. Checked at ${at}.${stuckText}</div></div><button class="btn">Check again</button>`);
+    put(c, `${svg('done')}<div>${stuck || nd || data.rows.some(keptOut) ? 'Everything that can be synced is synced' : 'Every account has the same chats'}<div class="sub">${chats(data.rows.length)}, all up to date. Checked at ${at}.${stuckText}</div></div><button class="btn">Check again</button>`);
     c.firstChild.style.color = 'var(--ok)'; c.querySelector('button').onclick = () => check();
   }
   const d = $('deletedCard'); d.hidden = !nd;
-  d.innerHTML = `${svg('trash')}<div>${nd === 1 ? '1 chat was deleted in one account but is still in another' : nd + ' chats were deleted in one account but are still in another'}<div class="sub">Syncing doesn't put them back where they were deleted. Bring each one back, or delete it everywhere.</div></div><button class="btn">Review</button>`;
-  d.querySelector('button').onclick = () => { drawDeleted(); show('deleted'); };
+  d.innerHTML = `${svg('trash')}<div>${nd === 1 ? '1 chat was deleted in one account but is still in another' : nd + ' chats were deleted in one account but are still in another'}<div class="sub">Syncing doesn't put them back where they were deleted. Bring each one back, dismiss it, or delete it everywhere.</div></div><button class="btn">Review</button>`;
+  d.querySelector('button').onclick = openDeleted;
 }
 
 async function load() {
@@ -726,7 +732,7 @@ async function sync(what, q, page) {
   catch (e) { msg = 'Stopped: ' + e.message; warn = true; }
   if (was) setOpening();
   await check(true);
-  if (page === 'deleted' && data && data.rows.some(isDeleted)) { drawDeleted(); show('deleted'); } else show('home');
+  if (page === 'deleted' && data && data.rows.some(isDeleted)) openDeleted(); else show('home');
   idle(); info(msg, warn);
 }
 $('undo').onclick = async () => {
@@ -811,6 +817,7 @@ async function remove(a, withData) {
 const site = () => attempt("Couldn't open the website", () => run('site'));
 $('app').onclick = () => menu($('app'), [
   st.newest ? { text: `Update to ${st.newest}`, icon: 'down', go: () => offer(st.newest) } : { text: 'Check for updates', icon: 'down', go: lookForUpdate },
+  ...(data && data.rows.some(keptOut) ? [{ text: 'Dismissed chats', icon: 'box', go: openDeleted }] : []),
   { text: 'About ClodHopper', icon: 'info', go: about },
   null,
   { text: 'Quit ClodHopper', icon: 'power', go: leave },
@@ -868,8 +875,8 @@ function when(ms) {
 const who = (r, ...k) => Object.keys(r.status).filter((id) => k.includes(r.status[id]) && st.accounts.includes(id)).map(nameOf).sort();
 // How a chat differs between accounts.
 function detail(r) {
-  const s = who(r, 'split'), b = who(r, 'behind'), m = who(r, 'missing'), d = who(r, 'deleted');
-  return [s.length && `Continued separately in ${join(s)}`, b.length && `Out of date in ${join(b)}`, m.length && `Not in ${m.length > 2 ? m.length + ' accounts' : join(m)}`, d.length && `Stays out of ${join(d)}, deleted there`].filter(Boolean).join('  \u00b7  ');
+  const s = who(r, 'split'), b = who(r, 'behind'), m = r.dismissed ? [] : who(r, 'missing'), d = r.dismissed ? who(r, 'missing', 'deleted') : who(r, 'deleted');
+  return [s.length && `Continued separately in ${join(s)}`, b.length && `Out of date in ${join(b)}`, m.length && `Not in ${m.length > 2 ? m.length + ' accounts' : join(m)}`, d.length && `Stays out of ${join(d)}, ${r.dismissed ? 'dismissed' : 'deleted there'}`].filter(Boolean).join('  \u00b7  ');
 }
 // A folder that's long loses its middle, so the project's own name can always be read.
 function folder(path) {
@@ -961,7 +968,7 @@ function byFolder(list) {
 }
 function openSync() {
   const rows = data.rows.filter(differs).map((r) => {
-    const end = avatars(r, ['gone', 'stuck', 'deleted']), tip = detail(r);   // a chat stays out of the account it was deleted in
+    const end = avatars(r, ['gone', 'stuck', 'deleted', ...(r.dismissed ? ['missing'] : [])]), tip = detail(r);   // a chat stays out of the account it was deleted in, and a dismissed one out of all without it
     const how = !end ? tip : has(r, 'split') ? 'Continued separately' : '';   // the avatars show the rest
     return { key: r.key, title: r.title, status: r.status, folder: r.folder, tip, detail: [when(r.progress), how].filter(Boolean).join('  \u00b7  '), end };
   });
@@ -1014,10 +1021,10 @@ function drawCopy() {
   const F = nameOf(from), T = nameOf(to), rows = [];
   for (const r of data.rows) {
     const sf = r.status[from], s = r.status[to];
-    if (!sf || ['missing', 'gone', 'deleted'].includes(sf) || !['missing', 'behind', 'split'].includes(s)) continue;
+    if (!sf || ['missing', 'gone', 'deleted'].includes(sf) || !['missing', 'behind', 'split', ...(r.dismissed ? ['deleted'] : [])].includes(s)) continue;
     if (s === 'behind' && sf === 'behind') { const a = r.reach[from], b = r.reach[to]; if (a && b && (a.leaf === b.leaf || a.progress <= b.progress)) continue; }
-    const how = { missing: `Not in ${T} yet`, behind: `Has newer messages than in ${T}`, split: 'Continued separately in both; copying joins them' }[s];
-    rows.push({ key: r.key, title: r.title, folder: r.folder, is: s, tip: how, detail: how, end: `<span class="sub">${when(r.progress)}</span>` });
+    const how = { missing: `Not in ${T}${r.dismissed ? ', dismissed' : ' yet'}`, deleted: `Not in ${T}, dismissed`, behind: `Has newer messages than in ${T}`, split: 'Continued separately in both; copying joins them' }[s];
+    rows.push({ key: r.key, title: r.title, folder: r.folder, is: s === 'deleted' ? 'missing' : s, dismissed: r.dismissed, tip: how, detail: how, end: `<span class="sub">${when(r.progress)}</span>` });
   }
   $('copyNone').children[1].textContent = `${T} is up to date`; $('copyNone').children[2].textContent = `It already has every chat from ${F}.`;
   const ticked = chatList('copy', rows, {
@@ -1026,26 +1033,40 @@ function drawCopy() {
     choices: (now) => Object.keys(KINDS).map((k) => ({ is: k, text: KINDS[k], icon: k === now ? 'check' : '' })),
     none: (kind, words) => words ? 'None of these has that in its title or folder.' : 'There are none of these to copy.',
   });
-  $('copyGo').onclick = () => { const k = ticked(); sync({ From: from, To: to, Keys: k }, { title: `Copy ${chats(k.length)} to ${T}`, yes: 'Copy' }); };
+  // Picked by hand, a dismissed one goes there after all.
+  $('copyGo').onclick = () => { const k = ticked(); sync({ From: from, To: to, Keys: k, Decide: Object.fromEntries(rows.filter((r) => r.on && r.dismissed).map((r) => [r.key, 'copy'])) }, { title: `Copy ${chats(k.length)} to ${T}`, yes: 'Copy' }); };
 }
+function openDeleted() { drawDeleted(); show('deleted'); }
 function drawDeleted() {
-  const rows = data.rows.filter(isDeleted);
-  $('deletedList').hidden = !rows.length; $('deletedNone').hidden = !!rows.length;
+  const open = data.rows.filter(isDeleted), kept = data.rows.filter(keptOut), none = !open.length && !kept.length;
+  $('deletedList').hidden = none; $('deletedNone').hidden = !none;
   // Once every chat is decided, the picture's missing chat is there too.
-  document.querySelector('#deleted .b').innerHTML = rows.length ? NO_CHAT : CHAT;
-  $('deletedList').firstElementChild.replaceChildren(...rows.map((r) => {
+  document.querySelector('#deleted .b').innerHTML = open.length ? NO_CHAT : CHAT;
+  const line = (r) => {
     const inn = Object.keys(r.deletedAt).map(nameOf).sort((a, b) => a.localeCompare(b)), still = who(r, 'ok', 'behind', 'split', 'stuck'), end = avatars(r, ['gone', 'stuck']);
     const last = Math.max(0, ...Object.values(r.deletedAt).map((t) => +new Date(t) || 0));
-    const where = [`Deleted in ${join(inn)}`, last && new Date(last).toLocaleDateString([], { day: 'numeric', month: 'short' }), !end && still.length && `Still in ${join(still)}`].filter(Boolean).join('  \u00b7  ');
+    const where = r.dismissed ? `Stays in ${join(still)}` : [`Deleted in ${join(inn)}`, last && new Date(last).toLocaleDateString([], { day: 'numeric', month: 'short' }), !end && still.length && `Still in ${join(still)}`].filter(Boolean).join('  \u00b7  ');
     const d = document.createElement('div'); d.className = 'item del';
-    d.innerHTML = `<div><div class="name" title="${esc(r.title)}">${esc(r.title)}</div><div class="sub" title="${esc(where)}">${esc(where)}</div></div>${end}<span class="split"><button class="btn">Bring back</button><button class="btn more" title="Delete everywhere" aria-label="Delete everywhere">${svg('trash')}</button></span>`;
-    const t = r.title.length > 48 ? r.title.slice(0, 46) + '...' : r.title, [b, x] = d.querySelectorAll('button');
+    d.innerHTML = `<div><div class="name" title="${esc(r.title)}">${esc(r.title)}</div><div class="sub" title="${esc(where)}">${esc(where)}</div></div>${end}${r.dismissed ? '' : '<button class="btn" title="Keep it only where it is now">Dismiss</button>'}<span class="split"><button class="btn" title="Put it in every account">Bring back</button><button class="btn more" title="Delete everywhere" aria-label="Delete everywhere">${svg('trash')}</button></span>`;
+    const t = r.title.length > 48 ? r.title.slice(0, 46) + '...' : r.title, [b, x] = d.lastChild.children;
     // Pointing at a button shows where the chat would be then.
     for (const [el, c] of [[b, 'all'], [x, 'gone']]) { el.onmouseenter = el.onfocus = () => d.classList.add(c); el.onmouseleave = el.onblur = () => d.classList.remove(c); }
-    b.onclick = () => sync({ Keys: [r.key], Decide: { [r.key]: 'restore' } }, { title: `Bring back "${t}"?`, text: `It goes back into ${join(inn)}, with every message, and into any other account that doesn't have it.`, yes: 'Bring back' }, 'deleted');
+    if (!r.dismissed) d.querySelector(':scope>.btn').onclick = (e) => dismiss(r, e.detail === 0);
+    b.onclick = () => sync({ Keys: [r.key], Decide: { [r.key]: 'restore' } }, { title: `Bring back "${t}"?`, text: inn.length ? `It goes back into ${join(inn)}, with every message, and into any other account that doesn't have it.` : "It goes into every account that doesn't have it, with every message.", yes: 'Bring back' }, 'deleted');
     x.onclick = () => sync({ Keys: [r.key], Decide: { [r.key]: 'delete' } }, { title: `Delete "${t}" everywhere?`, text: `It comes off the chat list in ${join(still)} too, the same as deleting it in Claude. Its conversation file stays on this Mac, and Undo last sync can bring it back.`, yes: 'Delete everywhere', danger: true, keepOpen: !r.inOpen }, 'deleted');
     return d;
-  }));
+  };
+  const card = (rows) => { const c = document.createElement('div'); c.className = 'folder'; c.append(...rows.map(line)); return c; };
+  const box = $('deletedList').firstElementChild; box.replaceChildren();
+  if (open.length) box.append(card(open));
+  if (kept.length) { box.insertAdjacentHTML('beforeend', '<h2>Dismissed</h2><p class="sub">Syncing doesn\'t add these to other accounts. You can still copy one with Copy chats.</p>'); box.append(card(kept)); }
+}
+// Keeps a chat only where it is. Nothing of Claude's changes, so it can stay open.
+async function dismiss(r, keys) {
+  const at = data.rows.filter(isDeleted).indexOf(r), set = (v) => { const x = data.rows.find((x) => x.key === r.key); if (x && x.dismissed !== v) { x.dismissed = v; drawDeleted(); drawChats(); } };
+  set(true);
+  if (keys) { const all = document.querySelectorAll('#deletedList .del'); all[Math.min(at, all.length - 1)].querySelector('button').focus(); }   // on to the chat that took its place
+  set(await attempt("Couldn't save that", () => run('dismiss', { Keys: [r.key] })));   // a check that was still going may not have known
 }
 // The pictures on the other pages' covers, drawn from the same parts as Home's.
 const BUBBLE = 'M-13-11h26a6 6 0 0 1 6 6v9a6 6 0 0 1-6 6h-16l-8 7v-7h-2a6 6 0 0 1-6-6v-9a6 6 0 0 1 6-6z';

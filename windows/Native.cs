@@ -6,6 +6,9 @@ public static class Dpi {
     [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr value);
     [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int processId);
     [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
+    [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out int value, int size);
+    // How many pixels at each edge Windows 11 covers with its own thin border. Older versions draw it outside the window.
+    public static int Edge(IntPtr window) { int v; try { return DwmGetWindowAttribute(window, 37, out v, 4) == 0 && v > 0 && v < 9 ? v : 0; } catch { return 0; } }
 }
 // One account in the list. What changes is redrawn by itself, so the rest of the row stays still.
 public class AccountRow : INotifyPropertyChanged {
@@ -47,6 +50,7 @@ public sealed class ChatRow : INotifyPropertyChanged {
     public object Who { get; set; }
     public object Row { get; set; }
     public bool First { get; set; }
+    public bool Dismissed { get; set; }
 }
 // Tells Windows where the top bar's own Maximize button is, so pointing at it
 // still offers Windows 11's snap layouts. Windows then handles the mouse there,

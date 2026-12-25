@@ -332,6 +332,72 @@ func TestDeletedInOneAccountStillSyncsToTheOthers(t *testing.T) {
 	}
 }
 
+// A dismissed chat is kept up to date where it is, and only goes to another
+// account when it's copied there or brought back.
+func TestDismissedChatStaysWhereItIs(t *testing.T) {
+	const idC = "cccccccc-0000-0000-0000-000000000003"
+	const org = "0a000000-0000-0000-0000-00000000000a"
+	c := world(t)
+	put(t, filepath.Join(c.Projects, "p", "x.jsonl"), `{"uuid":"m1","parentUuid":null,"type":"user","timestamp":"2026-01-01T00:00:01Z"}
+{"uuid":"m2","parentUuid":"m1","type":"assistant","timestamp":"2026-01-01T00:00:02Z"}
+{"uuid":"m3","parentUuid":"m2","type":"assistant","timestamp":"2026-01-01T00:00:03Z"}
+`)
+	card := func(leaf, at string) string {
+		return `{"sessionId":"local_1","cliSessionId":"x","title":"T","lastActivityAt":` + at + `,"lastAssistantUuid":"` + leaf + `","lastAssistantCliSessionId":"x"}`
+	}
+	file := func(id string) string { return filepath.Join(c.Root, id, org, "local_1.json") }
+	mark := filepath.Join(c.Root, idC, org, "deleted_1")
+	const idD = "dddddddd-0000-0000-0000-000000000004"
+	put(t, file(idA), card("m3", "9"))                            // newest
+	put(t, file(idB), card("m2", "5"))                            // behind
+	put(t, mark, "1767225700000")                                 // deleted it
+	put(t, filepath.Join(c.Root, idD, org, "local_9.json"), "{}") // never had it
+	s := &server{c: c, clients: map[chan event]bool{}}
+	run := func(from, to string, decide map[string]string) syncResult {
+		t.Helper()
+		var keys []string
+		if decide != nil {
+			keys = []string{"local_1"}
+		}
+		r, err := s.sync(from, to, keys, decide)
+		if err != nil || r.Failed != 0 {
+			t.Fatal(r, err)
+		}
+		return r
+	}
+	at := func() string {
+		out := ""
+		for _, id := range []string{idA, idB, idC, idD} {
+			if exists(file(id)) {
+				out += id[:1]
+			}
+		}
+		return out
+	}
+	if _, err := s.do("dismiss", request{Keys: []string{"local_1"}}); err != nil || !c.dismissed()["local_1"] {
+		t.Fatal(err, c.dismissed())
+	}
+	accts, _ := c.accounts()
+	rows, err := c.overview(accts)
+	if err != nil || len(rows) == 0 || !rows[0].Dismissed || rows[0].Status[idC] != "deleted" || rows[0].Status[idD] != "missing" {
+		t.Fatal(rows, err)
+	}
+	if r := run("", "", nil); r.Held != 0 || r.Updated != 1 || r.Added != 0 || at() != "ab" || !strings.Contains(text(file(idB)), `"m3"`) {
+		t.Fatal(r, at(), text(file(idB)))
+	}
+	if r := run(idA, idC, map[string]string{"local_1": "copy"}); r.Added != 1 || r.ChatsBack != 0 || at() != "abc" || exists(mark) || !c.dismissed()["local_1"] {
+		t.Fatal(r, at(), exists(mark))
+	}
+	os.Remove(file(idC))
+	put(t, mark, "1767225900000") // deleted there again
+	if r := run("", "", nil); r.Held != 0 || at() != "ab" {
+		t.Fatal(r, at())
+	}
+	if r := run("", "", map[string]string{"local_1": "restore"}); r.ChatsBack != 1 || at() != "abcd" || len(c.dismissed()) != 0 {
+		t.Fatal(r, at(), c.dismissed())
+	}
+}
+
 // Deleting a chat the signed-in account doesn't have works while Claude is
 // open; one it does have waits until Claude is closed.
 func TestDeleteWhileClaudeIsOpen(t *testing.T) {
