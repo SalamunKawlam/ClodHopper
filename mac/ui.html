@@ -176,8 +176,8 @@ footer span{flex:1}
 .dashed{fill:none;stroke:#e08a63;stroke-width:1.5;stroke-dasharray:3.9 3.3}
 .dots{fill:none;stroke:#e08a63;stroke-width:1.5;stroke-dasharray:.1 5.1;stroke-linecap:round}
 .rest{flex:1 0 auto;display:flex;flex-direction:column;height:0;min-height:220px;padding:8px 0 16px}
-/* Above the chats to sync: a search, and the account whose chats are shown */
-#sync .rest{min-height:260px}
+/* Above the chats: a search, a filter and the order */
+#sync .rest{min-height:260px}#copy .rest{min-height:338px}
 .tools{display:flex;gap:8px;flex:none;margin-bottom:8px}
 .find{position:relative;flex:1;min-width:0}
 .find>svg{position:absolute;left:12px;top:8px;width:16px;height:16px;color:var(--dim);pointer-events:none}
@@ -185,19 +185,19 @@ footer span{flex:1}
 .find input::placeholder{color:var(--dim);opacity:1}
 .find input:focus{outline:2px solid var(--accent);outline-offset:-1px}
 .find .icon{position:absolute;right:4px;top:4px;width:24px;height:24px;border-radius:5px}.find .icon svg{width:14px;height:14px}
-#syncWho{width:178px;padding:0 12px}#syncWho .name{flex:1;text-align:left}
-#syncSort{display:grid;place-items:center;flex:none;width:32px;min-width:0;padding:0}#syncSort svg{width:16px;height:16px}
+.tools .pick{width:178px;padding:0 12px}.tools .pick .name{flex:1;text-align:left}
+.sort{display:grid;place-items:center;flex:none;width:32px;min-width:0;padding:0}.sort svg{width:16px;height:16px}
 
 .list{flex:0 1 auto;display:flex;flex-direction:column;min-height:112px;overflow:hidden;background:var(--card);border:1px solid var(--line);border-radius:8px}
 .rows{overflow-y:auto;padding:4px}
 .head{flex:none;border-bottom:1px solid var(--line);padding:10px 16px!important;border-radius:0!important}
-/* The chats to sync: "Select all" on a card of its own, and a card for each folder. The list
+/* The chats to tick: "Select all" on a card of its own, and a card for each folder. The list
    reaches down to the bar, and to the right so the scroll bar is beside the cards. */
-#syncList{flex:1 1 auto;overflow:visible;background:none;border:0;border-radius:0}
-#syncList>.head,.folder{background-color:var(--card);border:1px solid var(--line);border-radius:8px!important}
-#syncList>.head:hover{background-image:linear-gradient(rgba(var(--tint),.04),rgba(var(--tint),.04))}
-#syncList>.head:active{background-image:linear-gradient(rgba(var(--tint),.07),rgba(var(--tint),.07))}
-#syncList>.rows{flex:1;min-height:0;margin:8px -16px -16px 0;padding:0 16px 8px 0}
+.cards{flex:1 1 auto;overflow:visible;background:none;border:0;border-radius:0}
+.cards>.head,.folder{background-color:var(--card);border:1px solid var(--line);border-radius:8px!important}
+.cards>.head:hover{background-image:linear-gradient(rgba(var(--tint),.04),rgba(var(--tint),.04))}
+.cards>.head:active{background-image:linear-gradient(rgba(var(--tint),.07),rgba(var(--tint),.07))}
+.cards>.rows{flex:1;min-height:0;margin:8px -16px -16px 0;padding:0 16px 8px 0}
 .folder{overflow:hidden;margin-bottom:8px}.folder>div{padding:4px}
 .folder .head svg{flex:none;width:16px;height:16px;margin-right:-4px;color:var(--dim)}
 .folder .head div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:600}
@@ -310,8 +310,8 @@ dialog::backdrop{background:rgba(0,0,0,.38);animation:fade .15s}
 <div class="page sheet" id="sync">
   <div class="cover small" data-picture="sync"><button class="icon back" aria-label="Back"><svg viewBox="0 0 20 20"><path d="M9 4l-6 6 6 6M3.500 10H17"/></svg></button><h1>Sync specific chats</h1><p>Tick a chat, and every account gets it with every message.</p></div>
   <div class="rest">
-    <div class="tools" id="syncTools"><div class="find"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.500" cy="8.500" r="5.500"/><path d="M12.700 12.700L17 17"/></svg><input type="text" id="syncFind" placeholder="Search chats" aria-label="Search chats" maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="icon" id="syncClear" title="Clear" aria-label="Clear the search" hidden><svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div><button class="btn pick" id="syncWho" title="Show the chats of one account" aria-haspopup="menu"><span class="name"></span><svg viewBox="0 0 20 20" stroke-width="2.400"><path d="M4 7l6 6 6-6"/></svg></button><button class="btn" id="syncSort" title="Sort" aria-haspopup="menu"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6.500 4v12M3.500 13l3 3 3-3M13.500 16V4M10.500 7l3-3 3 3"/></svg></button></div>
-    <div class="list" id="syncList"><label class="item head"><input type="checkbox" class="tick"><div>Select all</div><span class="sub"></span></label><div class="rows"></div></div>
+    <div class="tools" id="syncTools"><div class="find"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.500" cy="8.500" r="5.500"/><path d="M12.700 12.700L17 17"/></svg><input type="text" id="syncFind" placeholder="Search chats" aria-label="Search chats" maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="icon" id="syncClear" title="Clear" aria-label="Clear the search" hidden><svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div><button class="btn pick" id="syncOnly" title="Show the chats of one account" aria-haspopup="menu"><span class="name"></span><svg viewBox="0 0 20 20" stroke-width="2.400"><path d="M4 7l6 6 6-6"/></svg></button><button class="btn sort" id="syncSort" title="Sort" aria-haspopup="menu"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6.500 4v12M3.500 13l3 3 3-3M13.500 16V4M10.500 7l3-3 3 3"/></svg></button></div>
+    <div class="list cards" id="syncList"><label class="item head"><input type="checkbox" class="tick"><div>Select all</div><span class="sub"></span></label><div class="rows"></div></div>
     <div class="none" id="syncNot" hidden><b>No chats found</b><span></span><button class="btn">Show all chats</button></div>
     <div class="none" id="syncNone"><i><svg viewBox="0 0 20 20"><path d="M4 10.500l4 4 8-9"/></svg></i><b>Nothing to sync</b>Every account already has the same chats.</div>
   </div>
@@ -321,7 +321,9 @@ dialog::backdrop{background:rgba(0,0,0,.38);animation:fade .15s}
   <div class="cover small" data-picture="copy"><button class="icon back" aria-label="Back"><svg viewBox="0 0 20 20"><path d="M9 4l-6 6 6 6M3.500 10H17"/></svg></button><h1>Copy chats</h1><p>From one account to another. Nothing is deleted.</p></div>
   <div class="rest">
     <div class="route"><button class="side" id="from" aria-haspopup="menu"></button><button class="side" id="to" aria-haspopup="menu"></button><button class="swap" id="swap" title="Swap the two" aria-label="Swap the two accounts"><svg viewBox="0 0 20 20"><path d="M3.500 7h13M13.500 4l3 3-3 3M16.500 13h-13M6.500 10l-3 3 3 3"/></svg></button></div>
-    <div class="list" id="copyList"><label class="item head"><input type="checkbox" class="tick"><div>Select all</div><span class="sub"></span></label><div class="rows"></div></div>
+    <div class="tools" id="copyTools"><div class="find"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.500" cy="8.500" r="5.500"/><path d="M12.700 12.700L17 17"/></svg><input type="text" id="copyFind" placeholder="Search chats" aria-label="Search chats" maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="icon" id="copyClear" title="Clear" aria-label="Clear the search" hidden><svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div><button class="btn pick" id="copyOnly" title="Show some of the chats" aria-haspopup="menu"><span class="name"></span><svg viewBox="0 0 20 20" stroke-width="2.400"><path d="M4 7l6 6 6-6"/></svg></button><button class="btn sort" id="copySort" title="Sort" aria-haspopup="menu"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6.500 4v12M3.500 13l3 3 3-3M13.500 16V4M10.500 7l3-3 3 3"/></svg></button></div>
+    <div class="list cards" id="copyList"><label class="item head"><input type="checkbox" class="tick"><div>Select all</div><span class="sub"></span></label><div class="rows"></div></div>
+    <div class="none" id="copyNot" hidden><b>No chats found</b><span></span><button class="btn">Show all chats</button></div>
     <div class="none" id="copyNone"><i><svg viewBox="0 0 20 20"><path d="M4 10.500l4 4 8-9"/></svg></i><b></b><span></span></div>
   </div>
   <div class="end"><span id="copyNote"></span><button class="btn main" id="copyGo">Copy</button></div>
@@ -568,7 +570,7 @@ function show(page) {
 for (const b of document.querySelectorAll('.back')) if (b.tagName === 'BUTTON') b.onclick = () => show('home');
 addEventListener('keydown', (e) => {
   if (document.querySelector('dialog[open]')) return;
-  const find = $('syncFind');
+  const find = $($('copy').classList.contains('on') ? 'copyFind' : 'syncFind');
   if (e.key === 'Escape') { if (menuEl) closeMenu(); else if (e.target === find && find.value) { find.value = ''; find.oninput(); } else show('home'); }
   else if (e.key === 'f' && (e.metaKey || e.ctrlKey) && find.offsetParent) { e.preventDefault(); closeMenu(); find.focus(); find.select(); }
 });
@@ -892,23 +894,29 @@ function avatars(r, keep = []) {
 // A list of chats to tick, its "Select all" and its button. Empty: a line instead of the list.
 // Returns a function that shows only some of them, in the order given or on a card for each
 // folder, which has its own "Select all"; a tick stays while its chat isn't shown.
-function ticks(page, rows, verb, note) {
-  let shown = rows, cards = [];
-  const list = $(page + 'List'), all = list.querySelector('.tick'), n0 = list.querySelector('.head .sub'), box = list.querySelector('.rows'), go = $(page + 'Go');
-  list.hidden = go.parentNode.hidden = !rows.length; $(page + 'None').hidden = !!rows.length;
+// The chats of a page to tick, on a card for each folder, with a search, a filter and an order.
+// has(row, only) says if the filter leaves a chat, name(only) is what its button says, choices(only)
+// is its menu, and none(only, words) and note(ticked, hidden) are what the page says.
+const SORTS = { new: 'Newest first', old: 'Oldest first', name: 'Name' };
+let sorting = 'new';   // for both pages; stays until the window closes
+function chatList(page, rows, { verb, keep, has, name, label, choices, none, note }) {
+  let shown = [], cards = [], only = keep ? keep.only : '';
+  const at = (k) => $(page + k), list = at('List'), all = list.querySelector('.tick'), n0 = list.querySelector('.head .sub'), box = list.querySelector('.rows'), go = at('Go');
+  const find = at('Find'), pick = at('Only'), sort = at('Sort');
+  at('Tools').hidden = go.parentNode.hidden = !rows.length; at('None').hidden = !!rows.length;
   const mark = (box, some) => { const n = some.filter((r) => r.on).length; box.checked = n > 0 && n === some.length; box.indeterminate = n > 0 && n < some.length; return n; };
   const upd = () => {
     const n = rows.filter((r) => r.on).length, here = mark(all, shown);
     for (const c of cards) mark(c.box, c.rows);
     go.textContent = n ? `${verb} ${chats(n)}` : verb; go.disabled = !n;
     n0.textContent = n ? `${n} of ${rows.length} selected` : shown.length < rows.length ? `${shown.length} of ${rows.length} chats` : chats(rows.length);
-    $(page + 'Note').textContent = note(n, n - here);
+    at('Note').textContent = n > here ? `Includes ${chats(n - here)} not shown right now. You can undo it.` : n ? note : `Tick the chats to ${verb.toLowerCase()}.`;
   };
   for (const r of rows) {
-    const l = document.createElement('label'); l.className = 'item';
-    l.innerHTML = `<input type="checkbox" class="tick"><div><div class="name" title="${esc(r.title)}">${esc(r.title)}</div><div class="sub" title="${esc(r.tip || r.detail)}">${esc(r.detail)}</div></div>${r.end}`;
-    r.box = l.firstChild; r.box.checked = r.on; r.box.onchange = () => { r.on = r.box.checked; upd(); };
-    r.line = l;
+    r.on = false; r.find = `${r.title}\n${r.folder}`.toLowerCase();
+    const l = r.line = document.createElement('label'); l.className = 'item';
+    l.innerHTML = `<input type="checkbox" class="tick"><div><div class="name" title="${esc(r.title)}">${esc(r.title)}</div><div class="sub" title="${esc([r.folder, r.tip].filter(Boolean).join('\n'))}">${esc(r.detail)}</div></div>${r.end}`;
+    r.box = l.firstChild; r.box.onchange = () => { r.on = r.box.checked; upd(); };
   }
   const flip = (some) => { const v = some.some((r) => !r.on); for (const r of some) r.on = r.box.checked = v; upd(); };
   all.onchange = () => flip(shown);
@@ -919,15 +927,27 @@ function ticks(page, rows, verb, note) {
     c.lastChild.append(...f.rows.map((r) => r.line));
     return c;
   };
-  const only = (some, folders) => {
-    cards = folders || []; shown = folders ? folders.flatMap((f) => f.rows) : some;
-    box.replaceChildren(...(folders ? folders.map(card) : shown.map((r) => r.line))); box.scrollTop = 0; upd();
+  // Shows the chats that have every word of the search in their title or folder, and that the filter leaves.
+  const sift = () => {
+    const words = find.value.toLowerCase().split(/\s+/).filter(Boolean);
+    cards = byFolder(rows.filter((r) => (!only || has(r, only)) && words.every((w) => r.find.includes(w))));
+    shown = cards.flatMap((f) => f.rows);
+    box.replaceChildren(...cards.map(card)); box.scrollTop = 0; upd();
+    if (keep) keep.only = only;
+    sort.setAttribute('aria-label', `Sort: ${SORTS[sorting]}`);
+    pick.firstElementChild.textContent = name(only); pick.setAttribute('aria-label', `${label}: ${name(only)}`);
+    at('Clear').hidden = !find.value;
+    list.hidden = !shown.length; at('Not').hidden = !rows.length || shown.length > 0;
+    at('Not').children[1].textContent = only ? none(only, words.length > 0) : 'No chat has that in its title or folder.';
   };
-  only(rows);
-  return only;
+  if (!keep) find.value = '';
+  find.oninput = sift; sift();
+  at('Clear').onclick = () => { find.value = ''; sift(); find.focus(); };
+  at('Not').lastChild.onclick = () => { only = ''; find.value = ''; sift(); find.focus(); };
+  pick.onclick = () => menu(pick, choices(only).map((c) => ({ ...c, go: () => { only = c.is; sift(); } })));
+  sort.onclick = () => menu(sort, Object.keys(SORTS).map((k) => ({ text: SORTS[k], icon: k === sorting ? 'check' : '', go: () => { sorting = k; sift(); } })));
+  return () => rows.filter((r) => r.on).map((r) => r.key);
 }
-const SORTS = { new: 'Newest first', old: 'Oldest first', name: 'Name' };
-let sorting = 'new';   // stays until the window closes
 // Puts chats from the same folder together and sorts both the folders and their chats.
 // They come newest first.
 function byFolder(list) {
@@ -943,30 +963,21 @@ function openSync() {
   const rows = data.rows.filter(differs).map((r) => {
     const end = avatars(r, ['gone', 'stuck', 'deleted']), tip = detail(r);   // a chat stays out of the account it was deleted in
     const how = !end ? tip : has(r, 'split') ? 'Continued separately' : '';   // the avatars show the rest
-    return { key: r.key, title: r.title, status: r.status, folder: r.folder, find: `${r.title}\n${r.folder}`.toLowerCase(), tip: [r.folder, tip].filter(Boolean).join('\n'), detail: [when(r.progress), how].filter(Boolean).join('  \u00b7  '), end, on: false };
+    return { key: r.key, title: r.title, status: r.status, folder: r.folder, tip, detail: [when(r.progress), how].filter(Boolean).join('  \u00b7  '), end };
   });
-  const only = ticks('sync', rows, 'Sync', (n, hidden) => hidden ? `Includes ${chats(hidden)} not shown right now. You can undo it.` : n ? 'Nothing is deleted, and you can undo it.' : 'Tick the chats to sync.');
-  // Shows the chats that have every word of the search in their title or folder, and that the picked account has.
-  let acc = '';
-  const find = $('syncFind'), pick = $('syncWho'), sort = $('syncSort');
-  const sift = () => {
-    const words = find.value.toLowerCase().split(/\s+/).filter(Boolean), name = acc ? nameOf(acc) : 'All accounts';
-    const some = rows.filter((r) => (!acc || ['ok', 'behind', 'split', 'stuck'].includes(r.status[acc])) && words.every((w) => r.find.includes(w))), n = some.length;
-    only(some, byFolder(some));
-    sort.setAttribute('aria-label', `Sort: ${SORTS[sorting]}`);
-    pick.firstElementChild.textContent = name; pick.setAttribute('aria-label', `Show chats of: ${name}`);
-    $('syncClear').hidden = !find.value;
-    $('syncTools').hidden = !rows.length; $('syncList').hidden = !n; $('syncNot').hidden = !rows.length || n > 0;
-    $('syncNot').children[1].textContent = !words.length ? `${name} has none of the chats that can be synced.` : acc ? `${name} has no chat with that in its title or folder.` : 'No chat has that in its title or folder.';
-  };
-  find.value = ''; find.oninput = sift; sift();
-  $('syncClear').onclick = () => { find.value = ''; sift(); find.focus(); };
-  $('syncNot').lastChild.onclick = () => { acc = ''; find.value = ''; sift(); find.focus(); };
-  pick.onclick = () => menu(pick, ['', ...order()].map((id) => ({ text: id ? nameOf(id) : 'All accounts', face: id ? ['s ' + faceOf(id)[0], faceOf(id)[1]] : ['s gray', svg('people')], on: id === acc, go: () => { acc = id; sift(); } })));
-  sort.onclick = () => menu(sort, Object.keys(SORTS).map((k) => ({ text: SORTS[k], icon: k === sorting ? 'check' : '', go: () => { sorting = k; sift(); } })));
-  $('syncGo').onclick = () => { const k = rows.filter((r) => r.on).map((r) => r.key); sync({ Keys: k }, { title: `Sync ${chats(k.length)}`, yes: 'Sync' }); };
+  const name = (id) => id ? nameOf(id) : 'All accounts';
+  const ticked = chatList('sync', rows, {
+    verb: 'Sync', note: 'Nothing is deleted, and you can undo it.', name, label: 'Show chats of',
+    has: (r, id) => ['ok', 'behind', 'split', 'stuck'].includes(r.status[id]),
+    choices: (now) => ['', ...order()].map((id) => ({ is: id, text: name(id), face: id ? ['s ' + faceOf(id)[0], faceOf(id)[1]] : ['s gray', svg('people')], on: id === now })),
+    none: (id, words) => words ? `${name(id)} has no chat with that in its title or folder.` : `${name(id)} has none of the chats that can be synced.`,
+  });
+  $('syncGo').onclick = () => { const k = ticked(); sync({ Keys: k }, { title: `Sync ${chats(k.length)}`, yes: 'Sync' }); };
   show('sync');
 }
+// How a chat is in the account it can be copied to.
+const KINDS = { '': 'All chats', missing: 'Not there yet', behind: 'Newer messages', split: 'Split chats' };
+const copyKeep = { only: '' };   // the filter stays when another account is picked, and so does the search
 let from = '', to = '';
 let copyNext = false;   // clicked before the chats are known: it opens once they are
 $('openCopy').onclick = () => {
@@ -975,6 +986,7 @@ $('openCopy').onclick = () => {
   if (ids.length < 2) return tell('Only one account so far', 'Copying needs two accounts with Code-tab chats. Add another account first.');
   if (!ids.includes(from)) from = ids.includes(st.signedIn) ? st.signedIn : ids[0];
   if (!ids.includes(to) || to === from) to = ids.filter((i) => i !== from).sort((a, b) => !!st.names[b] - !!st.names[a])[0];
+  copyKeep.only = ''; $('copyFind').value = '';
   drawCopy(); show('copy');
 };
 // Picking the account that's on the other side swaps the two.
@@ -989,7 +1001,7 @@ function pickSide(side, id) {
   const glide = (el, x, y) => el.animate([{ opacity: 0, transform: `translate(${x}px,${y}px)` }, {}], ease);
   for (const [k, x, moved] of [['from', 40, from !== was[0]], ['to', -40, to !== was[1]]]) if (moved) for (const el of [...$(k).children].slice(0, 2)) glide(el, swapped ? x : 0, swapped ? 0 : 8);
   if (swapped) $('swap').firstElementChild.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(180deg)' }], { duration: 260, easing: 'ease-out' });
-  glide($('copyList').hidden ? $('copyNone') : $('copyList'), 0, 8);
+  for (const k of ['copyList', 'copyNot', 'copyNone']) if (!$(k).hidden) glide($(k), 0, 8);
   document.querySelector('#copy .hop').animate([{ opacity: 0, transform: 'translate(-66px,22px)' }, {}], { duration: 600, easing: 'cubic-bezier(.2,.8,.3,1)' });
 }
 $('swap').onclick = () => pickSide('from', to);
@@ -1004,11 +1016,17 @@ function drawCopy() {
     const sf = r.status[from], s = r.status[to];
     if (!sf || ['missing', 'gone', 'deleted'].includes(sf) || !['missing', 'behind', 'split'].includes(s)) continue;
     if (s === 'behind' && sf === 'behind') { const a = r.reach[from], b = r.reach[to]; if (a && b && (a.leaf === b.leaf || a.progress <= b.progress)) continue; }
-    rows.push({ key: r.key, title: r.title, end: `<span class="sub">${when(r.progress)}</span>`, on: true, detail: { missing: `Not in ${T} yet`, behind: `Has newer messages than in ${T}`, split: 'Continued separately in both; copying joins them' }[s] });
+    const how = { missing: `Not in ${T} yet`, behind: `Has newer messages than in ${T}`, split: 'Continued separately in both; copying joins them' }[s];
+    rows.push({ key: r.key, title: r.title, folder: r.folder, is: s, tip: how, detail: how, end: `<span class="sub">${when(r.progress)}</span>` });
   }
   $('copyNone').children[1].textContent = `${T} is up to date`; $('copyNone').children[2].textContent = `It already has every chat from ${F}.`;
-  ticks('copy', rows, 'Copy', () => `Only ${T} changes, and you can undo it.`);
-  $('copyGo').onclick = () => { const k = rows.filter((r) => r.on).map((r) => r.key); sync({ From: from, To: to, Keys: k }, { title: `Copy ${chats(k.length)} to ${T}`, yes: 'Copy' }); };
+  const ticked = chatList('copy', rows, {
+    verb: 'Copy', note: `Only ${T} changes, and you can undo it.`, keep: copyKeep, name: (kind) => KINDS[kind], label: 'Show',
+    has: (r, kind) => r.is === kind,
+    choices: (now) => Object.keys(KINDS).map((k) => ({ is: k, text: KINDS[k], icon: k === now ? 'check' : '' })),
+    none: (kind, words) => words ? 'None of these has that in its title or folder.' : 'There are none of these to copy.',
+  });
+  $('copyGo').onclick = () => { const k = ticked(); sync({ From: from, To: to, Keys: k }, { title: `Copy ${chats(k.length)} to ${T}`, yes: 'Copy' }); };
 }
 function drawDeleted() {
   const rows = data.rows.filter(isDeleted);

@@ -13,7 +13,7 @@ Invoke-Refresh -Quiet; Wait-J; Pump 300
 
 # 1. Ticking
 Open-SyncPage; Pump 700
-$row = @($script:SyncRows | ? { $_.Title -eq 'Only in A' })[0]
+$row = @($script:Lists.Sync.Rows | ? { $_.Title -eq 'Only in A' })[0]
 $el = { $ui.SyncList.ItemContainerGenerator.ContainerFromItem($row) }
 $drawn = { (@(Find-All (& $el) { param($v) $v -is [System.Windows.FrameworkElement] -and $v.Name -eq 'full' }) | % { [Math]::Round($_.Opacity, 1) }) -join ' ' }
 "   $($row.Title): '$($row.Detail)' / '$($row.Tip)' / $((@($row.Who) | % { $_.Tip }) -join ', ')"
@@ -24,7 +24,7 @@ Click $box; Pump 500
 Ok ((& $drawn) -eq '1 1 1') "ticking it fills the others in ($(& $drawn))"
 Ok ($null -eq $ui.SyncSelectAll.IsChecked -and $ui.SyncGo.Content -eq 'Sync 1 chat') 'the box above has a dash for some'
 Ok ([System.Windows.Automation.AutomationProperties]::GetName($box) -eq 'Only in A') 'a screen reader hears the chat''s name'
-$n = @($script:SyncRows).Count
+$n = @($script:Lists.Sync.Rows).Count
 Click $ui.SyncSelectAll; Pump 300
 Ok ($ui.SyncSelectAll.IsChecked -eq $true -and $ui.SyncGo.Content -eq "Sync $n chats" -and -not @(Find-All $ui.SyncList { param($v) $v -is [System.Windows.Controls.CheckBox] -and -not $v.IsChecked }).Count) 'then it ticks all, in the rows too'
 Click $ui.SyncSelectAll; Pump 500
@@ -54,7 +54,7 @@ $who = @(Find-All (& $el) { param($v) $v -is [System.Windows.Controls.ItemsContr
 Ok ((& $drawn) -eq '1 0 0' -and $row.First) "the deleted chat is hollow there: $($row.Detail)"
 $who.Tag = 'all'; Pump 400; $all = & $drawn; $who.Tag = 'none'; Pump 400; $none = & $drawn; $who.Tag = $null; Pump 400
 Ok ("$all / $none / $(& $drawn)" -eq '1 1 1 / 0 0 0 / 1 0 0') "brought back, gone everywhere, and as it is: $all / $none / $(& $drawn)"
-Open-SyncPage; $row = @($script:SyncRows | ? { $_.Key -eq $row.Key })[0]; $row.Ticked = $true; $script:Win.UpdateLayout(); Pump 500; $el = { $ui.SyncList.ItemContainerGenerator.ContainerFromItem($row) }
+Open-SyncPage; $row = @($script:Lists.Sync.Rows | ? { $_.Key -eq $row.Key })[0]; $row.Ticked = $true; $script:Win.UpdateLayout(); Pump 500; $el = { $ui.SyncList.ItemContainerGenerator.ContainerFromItem($row) }
 Ok ((& $drawn) -eq '1 0 1' -and $row.Tip -like '*Stays out of Sam, deleted there') "syncing it shows that it stays out of that account ($(& $drawn), '$($row.Tip)')"
 
 # 4. Many chats: only what is in view is drawn
@@ -62,6 +62,6 @@ $t = @($script:State.Rows)[0]; $script:State.Rows = @(foreach ($i in 1..400) { $
 Show-Page 'home'; $clock = [Diagnostics.Stopwatch]::StartNew(); Open-SyncPage; $script:Win.UpdateLayout(); $ms = $clock.ElapsedMilliseconds
 $made = @(Find-All $ui.SyncList { param($v) $v -is [System.Windows.Controls.CheckBox] }).Count
 Ok ($made -gt 4 -and $made -lt 60) "of 400 chats $made are drawn, in $ms ms"
-Ok (@($script:SyncRows)[0].Tip -like '*Out of date in *Not in *' -and @($script:SyncRows)[0].Detail -notmatch 'Not in|Out of date' -and @(@($script:SyncRows)[0].Who | ? { $_.Late }).Count -eq 1) "newer messages missing has its own mark: '$(@($script:SyncRows)[0].Tip)'"
+Ok (@($script:Lists.Sync.Rows)[0].Tip -like '*Out of date in *Not in *' -and @($script:Lists.Sync.Rows)[0].Detail -notmatch 'Not in|Out of date' -and @(@($script:Lists.Sync.Rows)[0].Who | ? { $_.Late }).Count -eq 1) "newer messages missing has its own mark: '$(@($script:Lists.Sync.Rows)[0].Tip)'"
 "errors: $($Error.Count) $($Error[0])"
 $script:Win.Close(); Stop-Worker

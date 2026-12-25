@@ -19,18 +19,18 @@ Invoke-Refresh -Quiet; Wait-J; $script:Win.UpdateLayout()
 
 # 2. Copy page: from Work(C) to Alex(A)
 Click $ui.OpenCopyPage
-"2. Copy page opened: from $(Get-ShortName $script:CopyFrom) to $(Get-ShortName $script:CopyTo): '$($ui.CopySummary.Text)' button '$($ui.CopyGo.Content)'"
+"2. Copy page opened: from $(Get-ShortName $script:CopyFrom) to $(Get-ShortName $script:CopyTo): '$($ui.CopyNote.Text)' button '$($ui.CopyGo.Content)'"
 Set-CopyPick 'from' $C
-"   picked from=cccccccc: list: $(@($script:CopyRows | % { "$($_.Title) ($($_.Detail))" }) -join '; ')"
-Set-CopyPick 'to' $A
-"   to=Alex: '$($ui.CopySummary.Text)' button '$($ui.CopyGo.Content)'"
+"   picked from=cccccccc: list: $(@($script:Lists.Copy.Rows | % { "$($_.Title) ($($_.Detail))" }) -join '; ')"
+Set-CopyPick 'to' $A; Click $ui.CopySelectAll
+"   to=Alex: '$($ui.CopyNote.Text)' button '$($ui.CopyGo.Content)'"
 Click $ui.CopyGo; Wait-J
 "   After copy: 'Only in C' in $(Where-Chat local_s3) (want AC); page: home=$($ui.HomePage.Visibility -eq 'Visible')"; Home
 
 # 3. Sync specific: tick 'Only in A' by clicking its row checkbox
 Open-SyncPage; $script:Win.UpdateLayout()
-"3. Sync page rows: $(@($script:SyncRows | % { "$($_.Title) ($($_.Detail))" }) -join '; '); button '$($ui.SyncGo.Content)' enabled $($ui.SyncGo.IsEnabled)"
-$row = @($script:SyncRows | ? { $_.Title -eq 'Only in A' })[0]
+"3. Sync page rows: $(@($script:Lists.Sync.Rows | % { "$($_.Title) ($($_.Detail))" }) -join '; '); button '$($ui.SyncGo.Content)' enabled $($ui.SyncGo.IsEnabled)"
+$row = @($script:Lists.Sync.Rows | ? { $_.Title -eq 'Only in A' })[0]
 $cb = Find-Visual ($ui.SyncList.ItemContainerGenerator.ContainerFromItem($row)) { param($v) $v -is [System.Windows.Controls.CheckBox] -and $v.Tag -ne 'folder' }
 $cb.IsChecked = $true; $cb.RaiseEvent((New-Object System.Windows.RoutedEventArgs ([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent)))
 "   ticked by row: button '$($ui.SyncGo.Content)'"

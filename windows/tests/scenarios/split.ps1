@@ -40,7 +40,7 @@ Ok ($ui.SyncMoreBtn.Background.Color.ToString() -eq '#FF004C94') 'arrow stays li
 Snap $script:Win.Content "$D\r-split.png"; Snap $menu "$D\r-splitmenu.png"
 $menu.Items[0].RaiseEvent((New-Object System.Windows.RoutedEventArgs ([System.Windows.Controls.MenuItem]::ClickEvent))); $menu.IsOpen=$false; Pump 400
 Ok ($ui.SyncPage.Visibility -eq 'Visible') 'picking it opens the page'
-"   " + (@($script:SyncRows | % { "$($_.Title): $($_.Detail)" }) -join ' | ')
+"   " + (@($script:Lists.Sync.Rows | % { "$($_.Title): $($_.Detail)" }) -join ' | ')
 Snap $script:Win.Content "$D\r-syncpage.png"
 Show-Page 'home'; Click $ui.SyncAllBtn; Wait-J; Pump 500
 Ok ((Get-ChildItem $cs -Recurse -Filter local_s2.json).Count -eq 2 -and -not (Test-Path "$cs\$B\$O\local_s2.json")) 'Sync all: reaches the third account, stays out of the one that deleted it'

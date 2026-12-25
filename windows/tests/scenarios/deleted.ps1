@@ -30,7 +30,7 @@ Ok '   chat used after an old deleted mark counts as there' ($row1.Status[$A] -n
 Ok '   home shows 1 chat to review' ($ui.DeletedCard.Visibility -eq 'Visible' -and $ui.DeletedTitle.Text -like '1 chat was deleted*')
 
 Open-SyncPage
-Ok '   Sync specific chats does not list it' (-not (@($script:SyncRows | ? { $_.Key -eq 'local_s2' }).Count))
+Ok '   Sync specific chats does not list it' (-not (@($script:Lists.Sync.Rows | ? { $_.Key -eq 'local_s2' }).Count))
 Click $ui.MenuBtn; Ok '   the corner button goes back' ($ui.HomePage.Visibility -eq 'Visible')
 
 # 2. Sync all leaves it alone
@@ -78,7 +78,7 @@ $extra = @(Get-ChildItem $cs -Recurse -File | ? { $_.Name -like '*s2*' -and -not
 Open-CopyPage
 Set-CopyPick 'from' $A
 Set-CopyPick 'to' $B
-Ok '8. copy Alex -> Sam does not list it' (-not (@($script:CopyRows | ? { $_.Key -eq 'local_s2' }).Count))
+Ok '8. copy Alex -> Sam does not list it' (-not (@($script:Lists.Copy.Rows | ? { $_.Key -eq 'local_s2' }).Count))
 Show-Page 'home'
 
 "--- dialogs:"; $script:Asked | % { "   $_" }

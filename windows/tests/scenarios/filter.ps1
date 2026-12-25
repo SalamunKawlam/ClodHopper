@@ -13,7 +13,7 @@ $script:Win.WindowStartupLocation = 'Manual'; $script:Win.Left = -20000; $script
 Invoke-Refresh -Quiet; while ($script:Job) { Pump 100; Update-Job }
 Open-SyncPage; Pump 400
 $all = Shown; "   all: $all"
-Ok (@($script:SyncRows).Count -eq 3 -and @($ui.SyncList.ItemsSource).Count -eq 3 -and $ui.SyncCount.Text -eq '3 chats') 'at first every chat is there'
+Ok (@($script:Lists.Sync.Rows).Count -eq 3 -and @($ui.SyncList.ItemsSource).Count -eq 3 -and $ui.SyncCount.Text -eq '3 chats') 'at first every chat is there'
 
 function Find-Boxes($el) { if ($el -is [System.Windows.Controls.CheckBox]) { $el }; for ($n = 0; $n -lt [System.Windows.Media.VisualTreeHelper]::GetChildrenCount($el); $n++) { Find-Boxes ([System.Windows.Media.VisualTreeHelper]::GetChild($el, $n)) } }
 function Folders { $script:Win.UpdateLayout(); @(Find-Boxes $ui.SyncList | ? { $_.Tag -eq 'folder' }) }
@@ -21,10 +21,10 @@ function Marks { (Folders | % { if ($null -eq $_.IsChecked) { '-' } elseif ($_.I
 
 # Chats from the same folder are together on a card, with its path above them
 function Heads { (@($ui.SyncList.ItemsSource) | % { if ($_.Start) { "[$($_.Folder.Path)]" }; $_.Title }) -join ' ' }
-$row = @{}; foreach ($r in $script:SyncRows) { $row[$r.Title] = $r }; $cut = "D:\$([char]0x2026)\Internal tools\2026\Winter sale\webshop frontend"
+$row = @{}; foreach ($r in $script:Lists.Sync.Rows) { $row[$r.Title] = $r }; $cut = "D:\$([char]0x2026)\Internal tools\2026\Winter sale\webshop frontend"
 Ok ((Heads) -eq "[$cut] Only in A [D:\Work\Shop] Split chat [No folder] Only in C") "each folder has its line, a worktree counts as its project, a long one loses its middle: $(Heads)"
 Ok ($row['Only in A'].Tip.StartsWith("D:\Work\Webshops and stores\Internal tools\2026\Winter sale\webshop frontend`nNot in ")) 'pointing at a chat shows all of it'
-Ok (-not (@($script:SyncRows) | ? { $_.Detail -match 'Not in|Out of date|\\' }) -and $row['Split chat'].Detail -like '*Continued separately') 'what the avatars and the line show is not said again'
+Ok (-not (@($script:Lists.Sync.Rows) | ? { $_.Detail -match 'Not in|Out of date|\\' }) -and $row['Split chat'].Detail -like '*Continued separately') 'what the avatars and the line show is not said again'
 Ok ((Format-Folder ('D:\' + 'x' * 80)) -eq ('D:\' + 'x' * 80) -and (Format-Folder 'D:\a') -eq 'D:\a' -and (Format-Folder '') -eq '') 'odd ones are fine'
 $script:Win.UpdateLayout()
 Ok ((Marks) -eq 'ooo' -and (Folders)[1].ToolTip -eq 'D:\Work\Shop') 'each card has its own box'
@@ -32,12 +32,12 @@ $ui.SyncFind.Text = 'winter SHOP'; Pump 50; Ok ((Shown) -eq 'Only in A') 'the se
 $ui.SyncFind.Text = 'in c'; Pump 50; Ok ((Heads) -eq '[No folder] Only in C') 'without a folder, the card says so'; $ui.SyncFind.Text = ''
 $menu = New-SortMenu; Ok ((@($menu.Items | % { $_.Header }) -join ', ') -eq 'Newest first, Oldest first, Name') 'sorting has its menu'
 Pick $menu 'old'; Pump 50; Ok ((Shown) -eq 'Split chat, Only in A, Only in C') "oldest first: $(Shown)"
-Open-SyncPage; Pump 50; Ok ((Shown) -eq 'Split chat, Only in A, Only in C') 'it stays when the page is opened again'; Set-SyncSort 'new'
+Open-SyncPage; Pump 50; Ok ((Shown) -eq 'Split chat, Only in A, Only in C') 'it stays when the page is opened again'; Set-ChatSort 'new'
 $keep = $script:State.Rows; $t = @($keep)[0]; $i = 0
 $script:State.Rows = @(foreach ($x in 'b 1|D:\Zoo\alpha', 'c 2|D:\Any\beta', 'a 3|d:\zoo\Alpha\', 'd 4|', 'e 5|D:\Any\beta') { $n = $t.PSObject.Copy(); $n.Title, $n.Folder = $x -split '\|'; $n.Key = "local_$x"; $n.Progress = 1700000900000 - $i++; $n.Status = @{ $A = 'ok'; $B = 'behind'; $C = 'missing' }; $n.DeletedAt = @{}; $n })
 Open-SyncPage; Pump 50; Ok ((Heads) -eq '[D:\Zoo\alpha] b 1 a 3 [D:\Any\beta] c 2 e 5 [No folder] d 4') "newest first: $(Heads)"
 $ends = { (@($ui.SyncList.ItemsSource) | % { "$([int]$_.Start)$([int]$_.End)$([int]$_.Last)" }) -join ' ' }; Ok ((& $ends) -eq '100 010 100 010 111') 'the rows know their part of the card'
-$go = { "$(Marks) $(@($script:SyncRows | ? { $_.Ticked } | % { $_.Title } | sort) -join ',') $($ui.SyncGo.Content)" }
+$go = { "$(Marks) $(@($script:Lists.Sync.Rows | ? { $_.Ticked } | % { $_.Title } | sort) -join ',') $($ui.SyncGo.Content)" }
 Click (Folders)[1]; Ok ((& $go) -eq 'oxo c 2,e 5 Sync 2 chats' -and $null -eq $ui.SyncSelectAll.IsChecked) "a folder's box ticks its chats: $(& $go)"
 Click @(Find-Boxes $ui.SyncList | ? { $_.DataContext.Title -eq 'e 5' -and $_.Tag -ne 'folder' })[0]; Ok ((& $go) -eq 'o-o c 2 Sync 1 chat') "a chat's own box still works, and the folder's has a dash: $(& $go)"
 Click (Folders)[1]; Ok ((& $go) -eq 'oxo c 2,e 5 Sync 2 chats') 'a dash becomes all'; Click (Folders)[1]; Ok ((& $go) -eq 'ooo  Sync') 'and all becomes none'
@@ -45,10 +45,10 @@ Click $ui.SyncSelectAll; Ok ((& $go) -like 'xxx *Sync 5 chats') 'the one on top 
 Pump 300; Snap $script:Win.Content "$D\cards.png"
 $ui.SyncFind.Text = 'c 2'; Click (Folders)[0]; $ui.SyncFind.Text = ''; Ok ((& $go) -eq 'o-x d 4,e 5 Sync 2 chats') "while searching, it changes only the chats shown: $(& $go)"
 Click $ui.SyncSelectAll; Click $ui.SyncSelectAll
-Set-SyncSort 'old'; Ok ((Heads) -eq '[D:\Any\beta] e 5 c 2 [d:\zoo\Alpha\] a 3 b 1 [No folder] d 4') "oldest first: $(Heads)"
-Set-SyncSort 'name'; Ok ((Heads) -eq '[d:\zoo\Alpha\] a 3 b 1 [D:\Any\beta] c 2 e 5 [No folder] d 4') "by name: $(Heads)"
+Set-ChatSort 'old'; Ok ((Heads) -eq '[D:\Any\beta] e 5 c 2 [d:\zoo\Alpha\] a 3 b 1 [No folder] d 4') "oldest first: $(Heads)"
+Set-ChatSort 'name'; Ok ((Heads) -eq '[d:\zoo\Alpha\] a 3 b 1 [D:\Any\beta] c 2 e 5 [No folder] d 4') "by name: $(Heads)"
 Pump 200; Snap $script:Win.Content "$D\sorted.png"
-Set-SyncSort 'new'; $script:State.Rows = $keep; Open-SyncPage; Pump 50; $all = Shown
+Set-ChatSort 'new'; $script:State.Rows = $keep; Open-SyncPage; Pump 50; $all = Shown
 
 # 1. The search
 $ui.SyncFind.Text = 'ONLY'; Pump 50
@@ -62,25 +62,25 @@ Click $ui.SyncShowAll; Pump 50; Ok ((Shown) -eq $all -and $ui.SyncFind.Text -eq 
 # 2. The account
 $menu = New-SideMenu 'filter'
 Ok ($menu.Items.Count -eq 4 -and $menu.Items[0].Tag.Item -eq '' -and $menu.Items[0].IsChecked) 'its menu has all accounts, and each one'
-Pick $menu $A; Pump 50; Ok ((Shown) -match 'Only in A' -and (Shown) -match 'Split chat' -and (Shown) -notmatch 'Only in C' -and $ui.SyncWhoName.Text -eq 'Alex') "the chats Alex has: $(Shown)"
+Pick $menu $A; Pump 50; Ok ((Shown) -match 'Only in A' -and (Shown) -match 'Split chat' -and (Shown) -notmatch 'Only in C' -and $ui.SyncOnlyName.Text -eq 'Alex') "the chats Alex has: $(Shown)"
 Pick (New-SideMenu 'filter') $B; Pump 50; Ok ((Shown) -eq 'Split chat') "the chats Sam has: $(Shown)"
 Ok (@((New-SideMenu 'filter').Items | ? { $_.IsChecked })[0].Tag.Item -eq $B) 'the menu ticks the one picked'
 $ui.SyncFind.Text = 'only'; Pump 50; Ok (-not @($ui.SyncList.ItemsSource).Count -and $ui.SyncNoneText.Text -like 'Sam *') "both together ('$($ui.SyncNoneText.Text)')"
-$ui.SyncFind.Text = ''; Pick (New-SideMenu 'filter') ''; Pump 50; Ok ((Shown) -eq $all -and $ui.SyncWhoName.Text -eq 'All accounts') 'and back to all'
-$width = $ui.SyncWho.ActualWidth; Set-SyncAccount $C; Pump 50; Ok ($ui.SyncWho.ActualWidth -eq $width) 'the button stays as wide'; Set-SyncAccount ''
+$ui.SyncFind.Text = ''; Pick (New-SideMenu 'filter') ''; Pump 50; Ok ((Shown) -eq $all -and $ui.SyncOnlyName.Text -eq 'All accounts') 'and back to all'
+$width = $ui.SyncOnly.ActualWidth; Set-SyncOnly $C; Pump 50; Ok ($ui.SyncOnly.ActualWidth -eq $width) 'the button stays as wide'; Set-SyncOnly ''
 
 # 3. Ticks stay while other chats are looked up
 $ui.SyncFind.Text = 'in a'; Pump 50; Click $ui.SyncSelectAll; Pump 50
-Ok ($ui.SyncSelectAll.IsChecked -eq $true -and (@($script:SyncRows | ? { $_.Ticked }) | % { $_.Title }) -eq 'Only in A' -and $ui.SyncGo.Content -eq 'Sync 1 chat') 'Select all ticks only what is shown'
+Ok ($ui.SyncSelectAll.IsChecked -eq $true -and (@($script:Lists.Sync.Rows | ? { $_.Ticked }) | % { $_.Title }) -eq 'Only in A' -and $ui.SyncGo.Content -eq 'Sync 1 chat') 'Select all ticks only what is shown'
 $ui.SyncFind.Text = 'split'; Pump 50
 Ok ($ui.SyncSelectAll.IsChecked -eq $false -and $ui.SyncGo.Content -eq 'Sync 1 chat' -and $ui.SyncNote.Text -like 'Includes 1 chat not shown*') "a tick stays, and it says so: '$($ui.SyncNote.Text)'"
 Click $ui.SyncSelectAll; Pump 50; Ok ($ui.SyncGo.Content -eq 'Sync 2 chats' -and $ui.SyncCount.Text -eq '2 of 3 selected') 'another one joins it'
 Snap $script:Win.Content "$D\search.png"
 $ui.SyncFind.Text = ''; Pump 200; Ok ($null -eq $ui.SyncSelectAll.IsChecked -and $ui.SyncNote.Text -like 'Nothing is deleted*') 'with the search gone both are there, ticked'
-Set-SyncAccount $A; Pump 200; Snap $script:Win.Content "$D\account.png"; Set-SyncAccount ''
+Set-SyncOnly $A; Pump 200; Snap $script:Win.Content "$D\account.png"; Set-SyncOnly ''
 $ui.SyncFind.Text = 'x'; Ok ($ui.SyncFindClear.Visibility -eq 'Visible') 'the cross is there once something is typed'; Click $ui.SyncFindClear; Ok ($ui.SyncFind.Text -eq '' -and $ui.SyncFindClear.Visibility -eq 'Collapsed') 'and clears it'
-Open-SyncPage; Pump 50; Ok (-not @($script:SyncRows | ? { $_.Ticked }).Count) 'opened anew, nothing is ticked'
-$ui.SyncFind.Text = 'x'; Set-SyncAccount $C; Show-Page 'home'; Open-SyncPage; Pump 50; Ok ((Shown) -eq $all -and $ui.SyncFind.Text -eq '' -and $ui.SyncWhoName.Text -eq 'All accounts') 'and nothing is left of the last search'
+Open-SyncPage; Pump 50; Ok (-not @($script:Lists.Sync.Rows | ? { $_.Ticked }).Count) 'opened anew, nothing is ticked'
+$ui.SyncFind.Text = 'x'; Set-SyncOnly $C; Show-Page 'home'; Open-SyncPage; Pump 50; Ok ((Shown) -eq $all -and $ui.SyncFind.Text -eq '' -and $ui.SyncOnlyName.Text -eq 'All accounts') 'and nothing is left of the last search'
 
 # 4. Only the ticked chats are synced, shown or not
 $script:TestAnswer = { param($t) [pscustomobject]@{ Ok = $true; Text = ''; Switch = $false } }

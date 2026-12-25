@@ -15,7 +15,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$script:Version = '1.6.5'      # Build-Exe.ps1 reads it here
+$script:Version = '1.6.6'      # Build-Exe.ps1 reads it here
 
 # Started from PowerShell 7, this would use that one's modules, which Windows PowerShell can't load.
 if ($env:PSModulePath -notlike "$PSHOME\Modules;*") { $env:PSModulePath = "$PSHOME\Modules;$env:PSModulePath" }
@@ -1602,11 +1602,11 @@ $Dot = [string][char]0x00B7
             <TextBlock Style="{StaticResource Glyph}" Text="&#xE711;" FontSize="11"/>
           </Button>
           <!-- As wide for every name, so the search box stays where it is -->
-          <Button x:Name="SyncWho" Grid.Column="1" Style="{StaticResource Btn}" Padding="12,0" Margin="8,0,0,0" ToolTip="Show the chats of one account">
+          <Button x:Name="SyncOnly" Grid.Column="1" Style="{StaticResource Btn}" Padding="12,0" Margin="8,0,0,0" ToolTip="Show the chats of one account">
             <Grid Width="152">
               <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-              <TextBlock x:Name="SyncWhoName" Text="All accounts" TextTrimming="CharacterEllipsis"/>
-              <Path x:Name="SyncWhoArrow" Grid.Column="1" Style="{StaticResource Arrow}" Data="M0,0 L4,4 L8,0" Margin="12,2,0,0"/>
+              <TextBlock x:Name="SyncOnlyName" Text="All accounts" TextTrimming="CharacterEllipsis"/>
+              <Path x:Name="SyncOnlyArrow" Grid.Column="1" Style="{StaticResource Arrow}" Data="M0,0 L4,4 L8,0" Margin="12,2,0,0"/>
             </Grid>
           </Button>
           <Button x:Name="SyncSort" Grid.Column="2" Style="{StaticResource Btn}" Width="32" MinWidth="0" Padding="0" Margin="8,0,0,0" ToolTip="Sort">
@@ -1685,6 +1685,7 @@ $Dot = [string][char]0x00B7
       <Grid x:Name="CopyBody" Grid.Row="1" Margin="36,8,36,16">
         <Grid.RowDefinitions>
           <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
           <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
         <Border Style="{StaticResource Card}" Padding="0" Margin="0,0,0,8">
@@ -1717,22 +1718,50 @@ $Dot = [string][char]0x00B7
             </Button>
           </Grid>
         </Border>
-        <Border x:Name="CopyListCard" Grid.Row="1" Style="{StaticResource Card}" Padding="0" Margin="0" VerticalAlignment="Top">
-          <Grid>
-            <Grid.RowDefinitions>
-              <RowDefinition Height="Auto"/>
-              <RowDefinition Height="*"/>
-            </Grid.RowDefinitions>
-            <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
-              <Grid>
-                <CheckBox x:Name="CopySelectAll" Style="{StaticResource Check}" Padding="16,10" IsThreeState="True" Content="Select all"/>
-                <TextBlock x:Name="CopyCount" Style="{StaticResource Caption}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,16,0" IsHitTestVisible="False"/>
-              </Grid>
-            </Border>
-            <ItemsControl x:Name="CopyList" Grid.Row="1" Style="{StaticResource LongList}" Padding="0,4"/>
-          </Grid>
-        </Border>
-        <StackPanel x:Name="CopyEmpty" Grid.Row="1" VerticalAlignment="Center" Margin="24,0,24,40" Visibility="Collapsed">
+        <Grid x:Name="CopyTools" Grid.Row="1" Margin="0,0,0,8">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="Auto"/>
+          </Grid.ColumnDefinitions>
+          <TextBox x:Name="CopyFind" Style="{StaticResource Field}" MaxLength="100" AutomationProperties.Name="Search chats">
+            <TextBox.Resources><Thickness x:Key="FieldPad">38,0,34,0</Thickness></TextBox.Resources>
+          </TextBox>
+          <TextBlock Style="{StaticResource Glyph}" Text="&#xE721;" FontSize="14" Foreground="{DynamicResource Dim}" Margin="13,0,0,0" HorizontalAlignment="Left" IsHitTestVisible="False"/>
+          <TextBlock x:Name="CopyFindHint" Text="Search chats" Foreground="{DynamicResource Dim}" Margin="40,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+          <Button x:Name="CopyFindClear" Style="{StaticResource IconBtn}" Width="24" Height="24" Margin="0,0,4,0" HorizontalAlignment="Right" ToolTip="Clear" AutomationProperties.Name="Clear the search" Visibility="Collapsed">
+            <TextBlock Style="{StaticResource Glyph}" Text="&#xE711;" FontSize="11"/>
+          </Button>
+          <Button x:Name="CopyOnly" Grid.Column="1" Style="{StaticResource Btn}" Padding="12,0" Margin="8,0,0,0" ToolTip="Show some of the chats">
+            <Grid Width="152">
+              <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+              <TextBlock x:Name="CopyOnlyName" Text="All chats" TextTrimming="CharacterEllipsis"/>
+              <Path x:Name="CopyOnlyArrow" Grid.Column="1" Style="{StaticResource Arrow}" Data="M0,0 L4,4 L8,0" Margin="12,2,0,0"/>
+            </Grid>
+          </Button>
+          <Button x:Name="CopySort" Grid.Column="2" Style="{StaticResource Btn}" Width="32" MinWidth="0" Padding="0" Margin="8,0,0,0" ToolTip="Sort">
+            <TextBlock Style="{StaticResource Glyph}" Text="&#xE8CB;" FontSize="14"/>
+          </Button>
+        </Grid>
+        <Grid x:Name="CopyListCard" Grid.Row="2">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+          </Grid.RowDefinitions>
+          <Border Style="{StaticResource Card}" Padding="0" Margin="0,0,0,8" MinHeight="0">
+            <Grid>
+              <CheckBox x:Name="CopySelectAll" Style="{StaticResource Check}" Padding="16,10" IsThreeState="True" Content="Select all"/>
+              <TextBlock x:Name="CopyCount" Style="{StaticResource Caption}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,16,0" IsHitTestVisible="False"/>
+            </Grid>
+          </Border>
+          <ItemsControl x:Name="CopyList" Grid.Row="1" Style="{StaticResource LongList}" Margin="0,0,-16,-16"/>
+        </Grid>
+        <StackPanel x:Name="CopyNone" Grid.Row="2" VerticalAlignment="Center" Margin="24,0,24,40" Visibility="Collapsed">
+          <TextBlock FontSize="16" FontWeight="SemiBold" TextAlignment="Center" Margin="0,0,0,4" Text="No chats found"/>
+          <TextBlock x:Name="CopyNoneText" Foreground="{DynamicResource Dim}" TextAlignment="Center" TextWrapping="Wrap"/>
+          <Button x:Name="CopyShowAll" Style="{StaticResource Btn}" Content="Show all chats" HorizontalAlignment="Center" Margin="0,16,0,0"/>
+        </StackPanel>
+        <StackPanel x:Name="CopyEmpty" Grid.Row="2" VerticalAlignment="Center" Margin="24,0,24,40" Visibility="Collapsed">
           <Border Width="56" Height="56" CornerRadius="28" Background="{DynamicResource GoodBg}" HorizontalAlignment="Center">
             <TextBlock Style="{StaticResource Glyph}" Text="&#xE73E;" FontSize="22" Foreground="{DynamicResource Good}" HorizontalAlignment="Center"/>
           </Border>
@@ -1746,7 +1775,7 @@ $Dot = [string][char]0x00B7
             <ColumnDefinition Width="*"/>
             <ColumnDefinition Width="Auto"/>
           </Grid.ColumnDefinitions>
-          <TextBlock x:Name="CopySummary" Foreground="{DynamicResource Dim}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0"/>
+          <TextBlock x:Name="CopyNote" Foreground="{DynamicResource Dim}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0"/>
           <Button x:Name="CopyGo" Grid.Column="1" Style="{StaticResource AccentBtn}" Content="Copy"/>
         </Grid>
       </Border>
@@ -1918,8 +1947,8 @@ foreach ($n in 'RootGrid','TopBar','MenuBtn','MenuLines','BackArrow','BackMove',
                'SyncIcon','SyncTitle','SyncText','SyncWas','WasTitle','WasText','SyncProgress','SyncAllBtn','CheckBtn','SyncSplit', 'SyncMoreBtn','OpenCopyPage','UndoCard','UndoBtn',
                'DeletedCard','DeletedTitle','DeletedBtn','DeletedPage','DeletedBody','DeletedList','DeletedCardBox','DeletedEmpty','DeletedSun','DeletedA','DeletedB','DeletedC','HomeBody',
                'ClaudeDot','ClaudeState','ClaudeBtn',
-               'SyncPage','SyncBody','SyncList','SyncListCard','SyncEmpty','SyncSelectAll','SyncCount','SyncNote','SyncBar','SyncGo','SyncTools','SyncFind','SyncFindHint','SyncFindClear','SyncWho','SyncWhoName','SyncWhoArrow','SyncSort','SyncNone','SyncNoneText','SyncShowAll','SyncSun','SyncA','SyncB','SyncC',
-               'CopyPage','CopyBody','FromBtn','ToBtn','FromFace','ToFace','FromArrow','ToArrow','SwapBtn','SwapTurn','CopySummary','CopyList','CopyListCard','CopyEmpty','CopyEmptyTitle','CopyEmptyText','CopySelectAll','CopyCount','CopyBar','CopyGo','CopySun','CopyBubble',
+               'SyncPage','SyncBody','SyncList','SyncListCard','SyncEmpty','SyncSelectAll','SyncCount','SyncNote','SyncBar','SyncGo','SyncTools','SyncFind','SyncFindHint','SyncFindClear','SyncOnly','SyncOnlyName','SyncOnlyArrow','SyncSort','SyncNone','SyncNoneText','SyncShowAll','SyncSun','SyncA','SyncB','SyncC',
+               'CopyPage','CopyBody','FromBtn','ToBtn','FromFace','ToFace','FromArrow','ToArrow','SwapBtn','SwapTurn','CopyNote','CopyTools','CopyFind','CopyFindHint','CopyFindClear','CopyOnly','CopyOnlyName','CopyOnlyArrow','CopySort','CopyNone','CopyNoneText','CopyShowAll','CopyList','CopyListCard','CopyEmpty','CopyEmptyTitle','CopyEmptyText','CopySelectAll','CopyCount','CopyBar','CopyGo','CopySun','CopyBubble',
                'Busy','BusyTitle','BusyText','DialogLayer','DlgTitle','DlgText','DlgInput','DlgAvatar','DlgLetter','DlgGlyph','DlgLook','DlgColors','DlgIcons','DlgButtons','DlgPrimary','DlgSecondary') {
     $ui[$n] = $script:Win.FindName($n)
 }
@@ -1958,48 +1987,12 @@ function Set-Paint($El, [string]$Part, [string]$Name) {
     $El.SetResourceReference([System.ComponentModel.DependencyPropertyDescriptor]::FromName($Part, $type, $type).DependencyProperty, $Name)
 }
 
-# Row template for the chat lists: a whole row is one check box. Ticking a chat
-# to sync fills in the accounts that don't have it yet.
+# Row template for the chat lists: a whole row is one check box. Ticking a chat to sync fills in
+# the accounts that don't have it yet. Chats from the same folder are on a card. It's drawn by its
+# rows, each with its own part of the outline, so a long list only has to draw the rows that can be seen.
 $ChatRowXaml = @'
 <DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <CheckBox x:Name="Box" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding Tip}" IsChecked="{Binding Ticked, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Padding="16,8">
-    <Grid>
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="*"/>
-        <ColumnDefinition Width="Auto"/>
-        <ColumnDefinition Width="Auto"/>
-      </Grid.ColumnDefinitions>
-      <StackPanel>
-        <TextBlock Text="{Binding Title}" FontSize="14" Foreground="{DynamicResource Text}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}"/>
-        <TextBlock Text="{Binding Detail}" FontSize="12" Foreground="{DynamicResource Dim}" Margin="0,1,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Tip}"/>
-      </StackPanel>
-      <TextBlock Grid.Column="1" Text="{Binding When}" FontSize="12" Foreground="{DynamicResource Dim}" Margin="12,0,0,0" VerticalAlignment="Center"/>
-      <ItemsControl x:Name="Who" Grid.Column="2" Style="{DynamicResource Presence}" ItemsSource="{Binding Who}"/>
-    </Grid>
-  </CheckBox>
-  <DataTemplate.Triggers>
-    <Trigger SourceName="Box" Property="IsChecked" Value="True"><Setter TargetName="Who" Property="Tag" Value="all"/></Trigger>
-  </DataTemplate.Triggers>
-</DataTemplate>
-'@
-# The same row as a piece of its folder's card. The card is drawn by its rows, each with its own
-# part of the outline, so a long list still only has to draw the rows that can be seen.
-$FolderRowXaml = $ChatRowXaml.Replace('</CheckBox>', '</CheckBox></Border></StackPanel>').Replace('<DataTemplate.Triggers>', @'
-<DataTemplate.Triggers>
-    <DataTrigger Binding="{Binding Start}" Value="True">
-      <Setter TargetName="Head" Property="Content" Value="{Binding}"/>
-      <Setter TargetName="Head" Property="ContentTemplate" Value="{StaticResource FolderHead}"/>
-      <Setter TargetName="Box" Property="Margin" Value="0,4,0,0"/>
-    </DataTrigger>
-    <DataTrigger Binding="{Binding End}" Value="True">
-      <Setter TargetName="Part" Property="BorderThickness" Value="1,0,1,1"/>
-      <Setter TargetName="Part" Property="CornerRadius" Value="0,0,6,6"/>
-      <Setter TargetName="Part" Property="Padding" Value="0,0,0,4"/>
-      <Setter TargetName="Part" Property="Margin" Value="0,0,0,8"/>
-    </DataTrigger>
-    <DataTrigger Binding="{Binding Last}" Value="True"><Setter TargetName="Part" Property="Margin" Value="0,0,0,16"/></DataTrigger>
-'@).Replace('<CheckBox x:Name="Box"', @'
-<DataTemplate.Resources>
+  <DataTemplate.Resources>
     <DataTemplate x:Key="FolderHead">
       <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="6,6,0,0">
         <CheckBox Tag="folder" IsThreeState="True" IsChecked="{Binding Folder.All, Mode=OneWay}" AutomationProperties.Name="{Binding Folder.Name}" ToolTip="{Binding Folder.Full}" Padding="16,10">
@@ -2012,10 +2005,42 @@ $FolderRowXaml = $ChatRowXaml.Replace('</CheckBox>', '</CheckBox></Border></Stac
     </DataTemplate>
   </DataTemplate.Resources>
   <StackPanel Margin="0,0,16,0">
-  <ContentControl x:Name="Head" Focusable="False"/>
-  <Border x:Name="Part" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Line}" BorderThickness="1,0">
-  <CheckBox x:Name="Box"
-'@)
+    <ContentControl x:Name="Head" Focusable="False"/>
+    <Border x:Name="Part" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Line}" BorderThickness="1,0">
+      <CheckBox x:Name="Box" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding Tip}" IsChecked="{Binding Ticked, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Padding="16,8">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="Auto"/>
+          </Grid.ColumnDefinitions>
+          <StackPanel>
+            <TextBlock Text="{Binding Title}" FontSize="14" Foreground="{DynamicResource Text}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}"/>
+            <TextBlock Text="{Binding Detail}" FontSize="12" Foreground="{DynamicResource Dim}" Margin="0,1,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Tip}"/>
+          </StackPanel>
+          <TextBlock Grid.Column="1" Text="{Binding When}" FontSize="12" Foreground="{DynamicResource Dim}" Margin="12,0,0,0" VerticalAlignment="Center"/>
+          <ItemsControl x:Name="Who" Grid.Column="2" Style="{DynamicResource Presence}" ItemsSource="{Binding Who}"/>
+        </Grid>
+      </CheckBox>
+    </Border>
+  </StackPanel>
+  <DataTemplate.Triggers>
+    <DataTrigger Binding="{Binding Start}" Value="True">
+      <Setter TargetName="Head" Property="Content" Value="{Binding}"/>
+      <Setter TargetName="Head" Property="ContentTemplate" Value="{StaticResource FolderHead}"/>
+      <Setter TargetName="Box" Property="Margin" Value="0,4,0,0"/>
+    </DataTrigger>
+    <DataTrigger Binding="{Binding End}" Value="True">
+      <Setter TargetName="Part" Property="BorderThickness" Value="1,0,1,1"/>
+      <Setter TargetName="Part" Property="CornerRadius" Value="0,0,6,6"/>
+      <Setter TargetName="Part" Property="Padding" Value="0,0,0,4"/>
+      <Setter TargetName="Part" Property="Margin" Value="0,0,0,8"/>
+    </DataTrigger>
+    <DataTrigger Binding="{Binding Last}" Value="True"><Setter TargetName="Part" Property="Margin" Value="0,0,0,16"/></DataTrigger>
+    <Trigger SourceName="Box" Property="IsChecked" Value="True"><Setter TargetName="Who" Property="Tag" Value="all"/></Trigger>
+  </DataTemplate.Triggers>
+</DataTemplate>
+'@
 $ChatRow = 'ClaudeAccounts.ChatRow' -as [type]      # hears of ticks set by "Select all"
 # The rows of a list, as the window needs them: a plain list of plain rows.
 function ConvertTo-ChatRows($Rows) {
@@ -2035,7 +2060,7 @@ function ConvertTo-ChatRows($Rows) {
 function Update-Ticks($List) { if (-not $ChatRow) { $List.Items.Refresh() } }
 $checkStyle = $script:Win.FindResource('Check')
 foreach ($list in $ui.SyncList, $ui.CopyList) {
-    $list.ItemTemplate = [Windows.Markup.XamlReader]::Parse($(if ($list -eq $ui.SyncList) { $FolderRowXaml } else { $ChatRowXaml }))
+    $list.ItemTemplate = [Windows.Markup.XamlReader]::Parse($ChatRowXaml)
     $list.Resources.Add([System.Windows.Controls.CheckBox], $checkStyle)
 }
 
@@ -2047,12 +2072,12 @@ $script:LastSignedIn = '?'
 $script:AddingFrom = $null      # after Add account, until someone signs in: the account from before
 $script:LastRunning = $null
 $script:ConfigChanged = $null
-$script:SyncRows = @()
-$script:SyncShown = @()         # those of them the search and the account leave
-$script:SyncFolders = @()       # the cards those are in
-$script:SyncAccount = ''        # only the chats this account has; '' for all
-$script:SyncSort = 'new'        # one of $SyncSorts; stays until the window closes
-$script:CopyRows = @()
+# The two pages with chats to tick. Shown: those of the Rows that the search and the filter leave.
+# Folders: the cards they are in. Only: the filter, which is an account on the sync page and one of
+# $CopyKinds on the copy page; '' for all.
+$script:Lists = @{}
+foreach ($page in 'Sync', 'Copy') { $script:Lists[$page] = @{ Rows = @(); Shown = @(); Folders = @(); Only = '' } }
+$script:ChatSort = 'new'        # one of $ChatSorts; stays until the window closes
 $script:CopyFrom = $null
 $script:CopyTo = $null
 $script:TestAnswer = $null      # tests only: answers dialogs instead of showing them
@@ -2414,6 +2439,7 @@ $ui.DlgPrimary.Add_Click({ Close-Dialog 'primary' })
 $ui.DlgSecondary.Add_Click({ Close-Dialog 'secondary' })
 $script:Win.Add_PreviewKeyDown({
     param($s, $e)
+    $find = $(if ($ui.CopyPage.IsVisible) { $ui.CopyFind } else { $ui.SyncFind })
     if ($script:DlgFrame) {
         if ($e.Key -eq 'Escape') { Close-Dialog 'secondary'; $e.Handled = $true }
         elseif ($e.Key -eq 'Return') {
@@ -2424,10 +2450,10 @@ $script:Win.Add_PreviewKeyDown({
         }
     } elseif ($script:BusyOn) {
         if ($e.Key -ne 'System') { $e.Handled = $true }   # nothing behind the overlay reacts to keys (Alt+F4 still works)
-    } elseif ($e.Key -eq 'Escape' -and $ui.SyncFind.IsKeyboardFocused -and $ui.SyncFind.Text) {
-        $ui.SyncFind.Text = ''; $e.Handled = $true      # the first Esc ends the search, the next one goes back
-    } elseif ($e.Key -eq 'F' -and [System.Windows.Input.Keyboard]::Modifiers -eq 'Control' -and $ui.SyncFind.IsVisible) {
-        [void]$ui.SyncFind.Focus(); $ui.SyncFind.SelectAll(); $e.Handled = $true
+    } elseif ($e.Key -eq 'Escape' -and $find.IsKeyboardFocused -and $find.Text) {
+        $find.Text = ''; $e.Handled = $true      # the first Esc ends the search, the next one goes back
+    } elseif ($e.Key -eq 'F' -and [System.Windows.Input.Keyboard]::Modifiers -eq 'Control' -and $find.IsVisible) {
+        [void]$find.Focus(); $find.SelectAll(); $e.Handled = $true
     } elseif ($e.Key -eq 'Escape' -and $ui.HomePage.Visibility -ne 'Visible') {
         Show-Page 'home'; $e.Handled = $true
     }
@@ -2966,19 +2992,24 @@ function Update-SyncPage {
         $detail = @((Format-When $r.Progress), $how.Text | Where-Object { $_ }) -join "  $Dot  "
         [pscustomobject]@{ Key = $r.Key; Ticked = $false; Title = $r.Title; Detail = $detail; Tip = (@([string]$r.Folder, $how.Tip | Where-Object { $_ }) -join "`n"); Folder = $null; Start = $false; End = $false; Last = $false; When = ''; Who = $how.Who; First = $false; Row = $r }
     })
-    $script:SyncRows = ConvertTo-ChatRows $rows
+    $script:Lists.Sync.Rows = ConvertTo-ChatRows $rows
     $ui.SyncEmpty.Visibility = $(if ($rows.Count -eq 0) { 'Visible' } else { 'Collapsed' })
     foreach ($el in $ui.SyncTools, $ui.SyncBar) { $el.Visibility = $(if ($rows.Count) { 'Visible' } else { 'Collapsed' }) }
-    Clear-SyncFilter
+    Clear-Filter 'Sync'
 }
 
-$SyncSorts = [ordered]@{ new = 'Newest first'; old = 'Oldest first'; name = 'Name' }
+# --- Chats to tick, on the sync page and the copy page ---
+$ChatSorts = [ordered]@{ new = 'Newest first'; old = 'Oldest first'; name = 'Name' }
+# How a chat is in the account it can be copied to.
+$CopyKinds = [ordered]@{ '' = 'All chats'; missing = 'Not there yet'; behind = 'Newer messages'; split = 'Split chats' }
+function Get-ListPage($El) { return $El.Name.Substring(0, 4) }      # Sync or Copy: what the names of the page's parts start with
+
 # Puts chats from the same folder together on a card, and sorts both the folders and their
 # chats. $Rows come newest first.
-function Group-SyncRows($Rows) {
+function Group-Chats([string]$Page, $Rows) {
     $list = @($Rows)
-    if ($script:SyncSort -eq 'old') { [Array]::Reverse($list) }
-    elseif ($script:SyncSort -eq 'name') { $list = @($list | Sort-Object { $_.Title }) }
+    if ($script:ChatSort -eq 'old') { [Array]::Reverse($list) }
+    elseif ($script:ChatSort -eq 'name') { $list = @($list | Sort-Object { $_.Title }) }
     $groups = [ordered]@{}
     foreach ($r in $list) {
         $k = ([string]$r.Row.Folder).TrimEnd('\', '/').ToLowerInvariant()
@@ -2986,84 +3017,97 @@ function Group-SyncRows($Rows) {
         $groups[$k].Add($r)
     }
     $keys = @($groups.Keys)
-    if ($script:SyncSort -eq 'name') { $keys = @($keys | Sort-Object { ($_ -split '[\\/]')[-1] }, { $_ }) }
-    $script:SyncFolders = @(foreach ($k in @($keys | Where-Object { $_ }) + @($keys | Where-Object { -not $_ })) {      # those without a folder come last
+    if ($script:ChatSort -eq 'name') { $keys = @($keys | Sort-Object { ($_ -split '[\\/]')[-1] }, { $_ }) }
+    $folders = @(foreach ($k in @($keys | Where-Object { $_ }) + @($keys | Where-Object { -not $_ })) {      # those without a folder come last
         $f = New-Object System.Dynamic.ExpandoObject      # its box hears when All changes
         $f.Full = $(if ($k) { [string]$groups[$k][0].Row.Folder } else { 'No folder' })
         $f.Path = Format-Folder $f.Full; $f.Name = "All chats in $($f.Full)"; $f.All = $false; $f.Rows = $groups[$k].ToArray()
         , $f      # or it would come apart
     })
-    foreach ($f in $script:SyncFolders) {
+    $script:Lists[$Page].Folders = $folders
+    foreach ($f in $folders) {
         foreach ($r in $f.Rows) { $r.Folder = $f; $r.Start = $r.End = $r.Last = $false }
         $f.Rows[0].Start = $true; $f.Rows[-1].End = $true
         $f.Rows
     }
-    if ($script:SyncFolders.Count) { $script:SyncFolders[-1].Rows[-1].Last = $true }
+    if ($folders.Count) { $folders[-1].Rows[-1].Last = $true }
 }
 
-# Shows the chats that have every word of the search in their title or folder, and that the picked
-# account has. A tick stays while its chat isn't shown, so several can be looked up in turn.
-function Update-SyncFilter {
-    $id = $script:SyncAccount
-    $words = @($ui.SyncFind.Text -split '\s+' | Where-Object { $_ })
-    $shown = @(foreach ($r in $script:SyncRows) {
-        if ($id -and $r.Row.Status[$id] -notin 'ok', 'behind', 'split', 'stuck') { continue }
+# Shows the chats that have every word of the search in their title or folder, and that the filter
+# leaves. A tick stays while its chat isn't shown, so several can be looked up in turn.
+function Update-Filter([string]$Page) {
+    $l = $script:Lists[$Page]; $only = $l.Only; $sync = $Page -eq 'Sync'
+    $words = @($ui["${Page}Find"].Text -split '\s+' | Where-Object { $_ })
+    $shown = @(foreach ($r in $l.Rows) {
+        if ($only -and $sync -and $r.Row.Status[$only] -notin 'ok', 'behind', 'split', 'stuck') { continue }
+        if ($only -and -not $sync -and $r.Row.Status[$script:CopyTo] -ne $only) { continue }
         $has = $true; $in = "$($r.Title)`n$($r.Row.Folder)"
         foreach ($w in $words) { if ($in.IndexOf($w, [StringComparison]::OrdinalIgnoreCase) -lt 0) { $has = $false; break } }
         if ($has) { $r }
     })
-    $shown = @(Group-SyncRows $shown)
+    $shown = @(Group-Chats $Page $shown)
     if ($ChatRow) { $shown = $shown -as $ChatRow.MakeArrayType() }
-    $script:SyncShown = $shown
-    $ui.SyncList.ItemsSource = $shown
-    if ([System.Windows.Media.VisualTreeHelper]::GetChildrenCount($ui.SyncList)) { [System.Windows.Media.VisualTreeHelper]::GetChild($ui.SyncList, 0).ScrollToTop() }
-    $name = $(if ($id) { Get-ShortName $id } else { 'All accounts' })
-    $ui.SyncWhoName.Text = $name
-    [System.Windows.Automation.AutomationProperties]::SetName($ui.SyncWho, "Show chats of: $name")
-    [System.Windows.Automation.AutomationProperties]::SetName($ui.SyncSort, "Sort: $($SyncSorts[$script:SyncSort])")
-    $typed = [bool]$ui.SyncFind.Text
-    $ui.SyncFindHint.Visibility = $(if ($typed) { 'Collapsed' } else { 'Visible' })
-    $ui.SyncFindClear.Visibility = $(if ($typed) { 'Visible' } else { 'Collapsed' })
-    $ui.SyncListCard.Visibility = $(if ($shown.Count) { 'Visible' } else { 'Collapsed' })
-    $ui.SyncNone.Visibility = $(if ($script:SyncRows.Count -and -not $shown.Count) { 'Visible' } else { 'Collapsed' })
-    $ui.SyncNoneText.Text = $(if (-not $words) { "$name has none of the chats that can be synced." } elseif ($id) { "$name has no chat with that in its title or folder." } else { 'No chat has that in its title or folder.' })
-    Update-SyncButtons
+    $l.Shown = $shown
+    $list = $ui["${Page}List"]
+    $list.ItemsSource = $shown
+    if ([System.Windows.Media.VisualTreeHelper]::GetChildrenCount($list)) { [System.Windows.Media.VisualTreeHelper]::GetChild($list, 0).ScrollToTop() }
+    $name = $(if (-not $sync) { $CopyKinds[$only] } elseif ($only) { Get-ShortName $only } else { 'All accounts' })
+    $ui["${Page}OnlyName"].Text = $name
+    [System.Windows.Automation.AutomationProperties]::SetName($ui["${Page}Only"], $(if ($sync) { "Show chats of: $name" } else { "Show: $name" }))
+    [System.Windows.Automation.AutomationProperties]::SetName($ui["${Page}Sort"], "Sort: $($ChatSorts[$script:ChatSort])")
+    $typed = [bool]$ui["${Page}Find"].Text
+    $ui["${Page}FindHint"].Visibility = $(if ($typed) { 'Collapsed' } else { 'Visible' })
+    $ui["${Page}FindClear"].Visibility = $(if ($typed) { 'Visible' } else { 'Collapsed' })
+    $ui["${Page}ListCard"].Visibility = $(if ($shown.Count) { 'Visible' } else { 'Collapsed' })
+    $ui["${Page}None"].Visibility = $(if ($l.Rows.Count -and -not $shown.Count) { 'Visible' } else { 'Collapsed' })
+    $ui["${Page}NoneText"].Text = $(
+        if (-not $only) { 'No chat has that in its title or folder.' }
+        elseif (-not $sync) { $(if ($words) { 'None of these has that in its title or folder.' } else { 'There are none of these to copy.' }) }
+        elseif ($words) { "$name has no chat with that in its title or folder." }
+        else { "$name has none of the chats that can be synced." })
+    Update-Ticked $Page
 }
-function Clear-SyncFilter { $script:SyncAccount = ''; $ui.SyncFind.Text = ''; Update-SyncFilter }
-function Set-SyncAccount([string]$Id) { $script:SyncAccount = $Id; Update-SyncFilter }
-function Set-SyncSort([string]$By) { $script:SyncSort = $By; Update-SyncFilter }
-function New-SortMenu {
+function Clear-Filter([string]$Page) { $script:Lists[$Page].Only = ''; $ui["${Page}Find"].Text = ''; Update-Filter $Page }
+function Set-SyncOnly([string]$Id) { $script:Lists.Sync.Only = $Id; Update-Filter 'Sync' }
+function Set-CopyOnly([string]$Kind) { $script:Lists.Copy.Only = $Kind; Update-Filter 'Copy' }
+function Set-ChatSort([string]$By) { $script:ChatSort = $By; Update-Filter $(if ($ui.CopyPage.Visibility -eq 'Visible') { 'Copy' } else { 'Sync' }) }
+# A menu of $Choices, with $Now ticked.
+function New-ChoiceMenu($Choices, [string]$Action, [string]$Now) {
     $menu = New-Menu
-    foreach ($k in $SyncSorts.Keys) { [void]$menu.Items.Add((New-MenuEntry $SyncSorts[$k] 'Set-SyncSort' $k -Icon $(if ($k -eq $script:SyncSort) { [string][char]0xE73E } else { ' ' }))) }
+    foreach ($k in $Choices.Keys) { [void]$menu.Items.Add((New-MenuEntry $Choices[$k] $Action $k -Icon $(if ($k -eq $Now) { [string][char]0xE73E } else { ' ' }))) }
+    return $menu
+}
+function New-SortMenu {
+    $menu = New-ChoiceMenu $ChatSorts 'Set-ChatSort' $script:ChatSort
     $menu.Width = 180
-    $menu.HorizontalOffset += $ui.SyncSort.ActualWidth + 10 - $menu.Width      # ends where the button does
+    $menu.HorizontalOffset += $ui.SyncSort.Width + 10 - $menu.Width      # ends where the button does
     return $menu
 }
 
 # The box above a list: ticked for all, a dash for some.
 function Get-BoxState([int]$Ticked, [int]$Of) { if ($Ticked -eq 0) { $false } elseif ($Ticked -eq $Of) { $true } else { $null } }
-function Update-Selected($Rows, $Box, $Count) {
-    $n = @($Rows | Where-Object { $_.Ticked }).Count
-    $Box.IsChecked = Get-BoxState $n $Rows.Count
-    $Count.Text = $(if ($n) { "$n of $($Rows.Count) selected" } else { Format-Count $Rows.Count 'chat' 'chats' })
-    return $n
-}
 
-function Update-SyncButtons {
-    foreach ($f in $script:SyncFolders) {
+# After ticks changed: the boxes for many chats, the numbers and the button.
+function Update-Ticked([string]$Page) {
+    $l = $script:Lists[$Page]
+    foreach ($f in $l.Folders) {
         $on = 0; foreach ($r in $f.Rows) { if ($r.Ticked) { $on++ } }
         $all = Get-BoxState $on $f.Rows.Count
         if ($f.All -ne $all) { $f.All = $all }
     }
-    $hidden = -(Update-Selected $script:SyncShown $ui.SyncSelectAll $ui.SyncCount)
-    $n = @($script:SyncRows | Where-Object { $_.Ticked }).Count; $hidden += $n
-    $all = $script:SyncRows.Count
-    if ($n) { $ui.SyncCount.Text = "$n of $all selected" } elseif ($script:SyncShown.Count -ne $all) { $ui.SyncCount.Text = "$($script:SyncShown.Count) of $all chats" }
-    $ui.SyncGo.Content = $(if ($n -gt 0) { "Sync $(Format-Count $n 'chat' 'chats')" } else { 'Sync' })
-    $ui.SyncGo.IsEnabled = ($n -gt 0)
-    $ui.SyncNote.Text = $(if ($hidden) { "Includes $(Format-Count $hidden 'chat' 'chats') not shown right now. You can undo it." } elseif ($n -gt 0) { 'Nothing is deleted, and you can undo it.' } else { 'Tick the chats to sync.' })
+    $here = @($l.Shown | Where-Object { $_.Ticked }).Count
+    $n = @($l.Rows | Where-Object { $_.Ticked }).Count
+    $all = $l.Rows.Count
+    $ui["${Page}SelectAll"].IsChecked = Get-BoxState $here $l.Shown.Count
+    $ui["${Page}Count"].Text = $(if ($n) { "$n of $all selected" } elseif ($l.Shown.Count -ne $all) { "$($l.Shown.Count) of $all chats" } else { Format-Count $all 'chat' 'chats' })
+    $ui["${Page}Go"].Content = $(if ($n) { "$Page $(Format-Count $n 'chat' 'chats')" } else { $Page })
+    $ui["${Page}Go"].IsEnabled = ($n -gt 0)
+    $ui["${Page}Note"].Text = $(
+        if ($n -gt $here) { "Includes $(Format-Count ($n - $here) 'chat' 'chats') not shown right now. You can undo it." }
+        elseif (-not $n) { "Tick the chats to $($Page.ToLowerInvariant())." }
+        elseif ($Page -eq 'Copy') { "Only $(Get-ShortName $script:CopyTo) changes, and you can undo it." }
+        else { 'Nothing is deleted, and you can undo it.' })
 }
-
 # --- Deleted-in-some-accounts page ---
 function Update-DeletedPage {
     $rows = @(); $order = Get-AccountOrder; $made = @{}
@@ -3142,9 +3186,10 @@ function New-PickMenu([string]$Action, [string]$Now, [switch]$All) {
     }
     return $menu
 }
-# For one half of the copy page's card, and for the filter above the chats to sync.
+# For one half of the copy page's card, and for the filters above the chats.
 function New-SideMenu([string]$Side) {
-    if ($Side -eq 'filter') { return (New-PickMenu 'Set-SyncAccount' $script:SyncAccount -All) }
+    if ($Side -eq 'filter') { return (New-PickMenu 'Set-SyncOnly' $script:Lists.Sync.Only -All) }
+    if ($Side -eq 'kind') { return (New-ChoiceMenu $CopyKinds 'Set-CopyOnly' $script:Lists.Copy.Only) }
     if ($Side -eq 'from') { return (New-PickMenu 'Select-CopyFrom' $script:CopyFrom) }
     return (New-PickMenu 'Select-CopyTo' $script:CopyTo)
 }
@@ -3175,7 +3220,7 @@ function Set-CopyPick([string]$Side, [string]$Id) {
         $turn = New-Anim 180 260 0; $turn.FillBehavior = 'Stop'      # it looks the same turned over
         $ui.SwapTurn.BeginAnimation([System.Windows.Media.RotateTransform]::AngleProperty, $turn)
     }
-    Start-SlideIn $(if ($script:CopyRows.Count) { $ui.CopyListCard } else { $ui.CopyEmpty }) 0 8
+    foreach ($el in $ui.CopyListCard, $ui.CopyNone, $ui.CopyEmpty) { if ($el.Visibility -eq 'Visible') { Start-SlideIn $el 0 8 } }
     Start-Arrive $ui.CopyBubble -66 22 0 600
 }
 
@@ -3186,6 +3231,7 @@ function Open-CopyPage {
     if (-not $script:CopyTo -or $script:CopyTo -notin $ids -or $script:CopyTo -eq $script:CopyFrom) {
         $script:CopyTo = @($ids | Where-Object { $_ -ne $script:CopyFrom } | Sort-Object @{ Expression = { -not (Get-Name $_) } })[0]
     }
+    $script:Lists.Copy.Only = ''; $ui.CopyFind.Text = ''
     Update-CopyPage
     Show-Page 'copy'
 }
@@ -3200,9 +3246,8 @@ function Update-CopyPage {
 }
 
 function Update-CopyList {
-    $from = $script:CopyFrom; $to = $script:CopyTo
-    $rows = @()
-    if ($from -and $to -and $from -ne $to) {
+    $from = $script:CopyFrom; $to = $script:CopyTo; $toName = Get-ShortName $to
+    $rows = @(if ($from -and $to -and $from -ne $to) {
         foreach ($r in $script:State.Rows) {
             $sf = $r.Status[$from]; $st = $r.Status[$to]
             if (-not $sf -or $sf -in 'missing', 'gone', 'deleted') { continue }
@@ -3213,30 +3258,20 @@ function Update-CopyList {
                 if ($rf -and $rt -and ($rf.Leaf -eq $rt.Leaf -or $rf.Progress -le $rt.Progress)) { continue }
             }
             $detail = switch ($st) {
-                'missing' { "Not in $(Get-ShortName $to) yet" }
-                'behind'  { "Has newer messages than in $(Get-ShortName $to)" }
+                'missing' { "Not in $toName yet" }
+                'behind'  { "Has newer messages than in $toName" }
                 'split'   { 'Continued separately in both; copying joins them' }
             }
-            $rows += [pscustomobject]@{ Key = $r.Key; Ticked = $true; Title = $r.Title; Detail = $detail; Tip = $detail; When = (Format-When $r.Progress); Who = $null; First = $false; Row = $null }
+            [pscustomobject]@{ Key = $r.Key; Ticked = $false; Title = $r.Title; Detail = $detail; Tip = (@([string]$r.Folder, $detail | Where-Object { $_ }) -join "`n"); Folder = $null; Start = $false; End = $false; Last = $false; When = (Format-When $r.Progress); Who = $null; First = $false; Row = $r }
         }
-    }
-    $script:CopyRows = ConvertTo-ChatRows $rows
-    $ui.CopyList.ItemsSource = $script:CopyRows
-    $toName = Get-ShortName $to
+    })
+    $script:Lists.Copy.Rows = ConvertTo-ChatRows $rows
     $ui.CopyEmptyTitle.Text = "$toName is up to date"
     $ui.CopyEmptyText.Text = "It already has every chat from $(Get-ShortName $from)."
-    $ui.CopySummary.Text = $(if ($rows.Count) { "Only $toName changes, and you can undo it." } else { '' })
     $ui.CopyEmpty.Visibility = $(if ($rows.Count) { 'Collapsed' } else { 'Visible' })
-    foreach ($el in $ui.CopyListCard, $ui.CopyBar) { $el.Visibility = $(if ($rows.Count) { 'Visible' } else { 'Collapsed' }) }
-    Update-CopyButtons
+    foreach ($el in $ui.CopyTools, $ui.CopyBar) { $el.Visibility = $(if ($rows.Count) { 'Visible' } else { 'Collapsed' }) }
+    Update-Filter 'Copy'
 }
-
-function Update-CopyButtons {
-    $n = Update-Selected $script:CopyRows $ui.CopySelectAll $ui.CopyCount
-    $ui.CopyGo.Content = $(if ($n -gt 0) { "Copy $(Format-Count $n 'chat' 'chats')" } else { 'Copy' })
-    $ui.CopyGo.IsEnabled = ($n -gt 0)
-}
-
 function Set-AllTicked($Rows, $List) {
     $all = (@($Rows | Where-Object { $_.Ticked }).Count -eq @($Rows).Count)
     foreach ($r in $Rows) { $r.Ticked = -not $all }
@@ -3469,27 +3504,30 @@ $ui.SyncMoreBtn.Add_Click({
     [void]$menu.Items.Add((New-MenuEntry 'Sync specific chats' 'Open-SyncPage' $null -Icon ([string][char]0xE762)))
     Open-Menu $menu $ui.SyncMoreBtn $ui.SyncSplit
 })
-$ui.SyncSelectAll.Add_Click({ Set-AllTicked $script:SyncShown $ui.SyncList; Update-SyncButtons })
-$ui.SyncFind.Add_TextChanged({ Update-SyncFilter })
-$ui.SyncFindClear.Add_Click({ $ui.SyncFind.Text = ''; [void]$ui.SyncFind.Focus() })
-$ui.SyncWho.Add_Click({ Show-SideMenu $ui.SyncWho 'filter' })
-$ui.SyncSort.Add_Click({ if (-not (Test-MenuJustClosed $ui.SyncSort)) { Open-Menu (New-SortMenu) $ui.SyncSort } })
-$ui.SyncShowAll.Add_Click({ Clear-SyncFilter; [void]$ui.SyncFind.Focus() })
-$ui.SyncList.AddHandler([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent, [System.Windows.RoutedEventHandler]{
-    param($s, $e)
-    $box = $e.OriginalSource
-    if ($box.Tag -eq 'folder') {
-        $r = $box.DataContext; $keys = $box.IsKeyboardFocused
-        Set-AllTicked $r.Folder.Rows $ui.SyncList
-        if ($keys -and -not $ChatRow) {      # the list was drawn anew: back to the same box
-            $ui.SyncList.UpdateLayout(); $at = $ui.SyncList.ItemContainerGenerator.ContainerFromItem($r)
-            if ($at) { [void]$at.MoveFocus((New-Object System.Windows.Input.TraversalRequest 'First')) }
+foreach ($page in 'Sync', 'Copy') {
+    $ui["${page}SelectAll"].Add_Click({ param($s, $e) $p = Get-ListPage $s; Set-AllTicked $script:Lists[$p].Shown $ui["${p}List"]; Update-Ticked $p })
+    $ui["${page}Find"].Add_TextChanged({ param($s, $e) Update-Filter (Get-ListPage $s) })
+    $ui["${page}FindClear"].Add_Click({ param($s, $e) $find = $ui["$(Get-ListPage $s)Find"]; $find.Text = ''; [void]$find.Focus() })
+    $ui["${page}Sort"].Add_Click({ param($s, $e) if (-not (Test-MenuJustClosed $s)) { Open-Menu (New-SortMenu) $s } })
+    $ui["${page}ShowAll"].Add_Click({ param($s, $e) $p = Get-ListPage $s; Clear-Filter $p; [void]$ui["${p}Find"].Focus() })
+    $ui["${page}List"].AddHandler([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent, [System.Windows.RoutedEventHandler]{
+        param($s, $e)
+        $box = $e.OriginalSource
+        if ($box.Tag -eq 'folder') {
+            $r = $box.DataContext; $keys = $box.IsKeyboardFocused
+            Set-AllTicked $r.Folder.Rows $s
+            if ($keys -and -not $ChatRow) {      # the list was drawn anew: back to the same box
+                $s.UpdateLayout(); $at = $s.ItemContainerGenerator.ContainerFromItem($r)
+                if ($at) { [void]$at.MoveFocus((New-Object System.Windows.Input.TraversalRequest 'First')) }
+            }
         }
-    }
-    Update-SyncButtons
-})
+        Update-Ticked (Get-ListPage $s)
+    })
+}
+$ui.SyncOnly.Add_Click({ Show-SideMenu $ui.SyncOnly 'filter' })
+$ui.CopyOnly.Add_Click({ Show-SideMenu $ui.CopyOnly 'kind' })
 $ui.SyncGo.Add_Click({
-    $keys = @($script:SyncRows | Where-Object { $_.Ticked } | ForEach-Object { $_.Key })
+    $keys = @($script:Lists.Sync.Rows | Where-Object { $_.Ticked } | ForEach-Object { $_.Key })
     if ($keys.Count -eq 0) { return }
     Start-Sync $null $null $keys "Sync $(Format-Count $keys.Count 'chat' 'chats')" '' 'Sync'
 })
@@ -3499,10 +3537,8 @@ $ui.OpenCopyPage.Add_Click({ if ($script:State) { Open-CopyPage } else { $script
 $ui.FromBtn.Add_Click({ Show-SideMenu $ui.FromBtn 'from' })
 $ui.ToBtn.Add_Click({ Show-SideMenu $ui.ToBtn 'to' })
 $ui.SwapBtn.Add_Click({ Set-CopyPick 'from' $script:CopyTo })
-$ui.CopySelectAll.Add_Click({ Set-AllTicked $script:CopyRows $ui.CopyList; Update-CopyButtons })
-$ui.CopyList.AddHandler([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent, [System.Windows.RoutedEventHandler]{ Update-CopyButtons })
 $ui.CopyGo.Add_Click({
-    $keys = @($script:CopyRows | Where-Object { $_.Ticked } | ForEach-Object { $_.Key })
+    $keys = @($script:Lists.Copy.Rows | Where-Object { $_.Ticked } | ForEach-Object { $_.Key })
     if ($keys.Count -eq 0) { return }
     $title = "Copy $(Format-Count $keys.Count 'chat' 'chats') to $(Get-ShortName $script:CopyTo)"
     Start-Sync $script:CopyFrom $script:CopyTo $keys $title '' 'Copy'
@@ -3957,7 +3993,7 @@ function New-MenuEntry([string]$Header, [string]$Action, $Item, [switch]$Danger,
 
 # Turns a menu button's arrow over while its menu is open.
 function Set-ArrowTurn($Btn, [double]$To) {
-    $arrow = $(if ($Btn -eq $ui.FromBtn) { $ui.FromArrow } elseif ($Btn -eq $ui.ToBtn) { $ui.ToArrow } elseif ($Btn -eq $ui.ModeBtn) { $ui.ModeArrow } elseif ($Btn -eq $ui.ThemeBtn) { $ui.ThemeArrow } elseif ($Btn -eq $ui.SyncMoreBtn) { $ui.SyncArrow } elseif ($Btn -eq $ui.SyncWho) { $ui.SyncWhoArrow })
+    $arrow = $(if ($Btn -eq $ui.FromBtn) { $ui.FromArrow } elseif ($Btn -eq $ui.ToBtn) { $ui.ToArrow } elseif ($Btn -eq $ui.ModeBtn) { $ui.ModeArrow } elseif ($Btn -eq $ui.ThemeBtn) { $ui.ThemeArrow } elseif ($Btn -eq $ui.SyncMoreBtn) { $ui.SyncArrow } elseif ($Btn -eq $ui.SyncOnly) { $ui.SyncOnlyArrow } elseif ($Btn -eq $ui.CopyOnly) { $ui.CopyOnlyArrow })
     if (-not $arrow -or -not $script:Motion) { return }
     if ($arrow.RenderTransform -isnot [System.Windows.Media.RotateTransform]) { $arrow.RenderTransform = New-Object System.Windows.Media.RotateTransform }
     $arrow.RenderTransform.BeginAnimation([System.Windows.Media.RotateTransform]::AngleProperty, (New-Anim $To 200))
@@ -4180,8 +4216,8 @@ if ($RenderTo) {
     switch ($RenderScene) {
         'sync' {
             Update-SyncPage
-            foreach ($r in @($script:SyncRows | Select-Object -First 2)) { $r.Ticked = $true }
-            Update-Ticks $ui.SyncList; Update-SyncButtons
+            foreach ($r in @($script:Lists.Sync.Rows | Select-Object -First 2)) { $r.Ticked = $true }
+            Update-Ticks $ui.SyncList; Update-Ticked 'Sync'
             Show-Page 'sync'
         }
         'copy' { Open-CopyPage }

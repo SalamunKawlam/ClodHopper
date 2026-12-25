@@ -1,21 +1,19 @@
-Switch Claude Desktop between your accounts, and keep your Code-tab chats in all of them.
+<!-- Write a new list for every version. -->
+## What's new
 
-**Windows 10 or 11:** download `ClodHopper.exe` and open it. It isn't signed, so Windows may warn you the first time. If you trust it, choose **More info**, then **Run anyway**.
+- Copying chats is easier: search, filter and sort them
+- Those chats are grouped by folder, and one tick selects a whole folder
+- Nothing is ticked at first, so you only copy what you pick
 
-If Smart App Control blocks it, leave that on and paste this into PowerShell instead:
+## Download
 
-```powershell
-irm https://raw.githubusercontent.com/SalamunKawlam/ClodHopper/main/docs/install.ps1 | iex
-```
+| Your computer | File |
+| --- | --- |
+| Windows 10 or 11 | [ClodHopper.exe](https://github.com/SalamunKawlam/ClodHopper/releases/latest/download/ClodHopper.exe) |
+| Mac, macOS 12 or newer (test version) | [ClodHopper.for.Mac.zip](https://github.com/SalamunKawlam/ClodHopper/releases/latest/download/ClodHopper.for.Mac.zip) |
 
-**macOS 12 or newer (early test version):** paste this into Terminal. macOS blocks the app when a browser downloads it, but not when it is installed this way:
+Blocked when you open it? That can happen because the app isn't signed. [See what to click](https://clodhopper.pages.dev/#blocked).
 
-```sh
-curl -fsSL https://raw.githubusercontent.com/SalamunKawlam/ClodHopper/main/docs/install.sh | sh
-```
-
-Or download `ClodHopper.for.Mac.zip`, unzip it, drag ClodHopper into Applications and open it. macOS blocks it the first time. If you trust it, open System Settings, then **Privacy & Security**, scroll down to **Security** and click **Open Anyway**.
-
-`ClodHopper.scripts.zip` is what the Windows line above downloads. You don't need it yourself.
+You can ignore the other files below.
 
 Unofficial. Not made, supported or endorsed by Anthropic.
