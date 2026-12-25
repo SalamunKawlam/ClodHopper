@@ -19,7 +19,7 @@ $drawn = { (@(Find-All (& $el) { param($v) $v -is [System.Windows.FrameworkEleme
 "   $($row.Title): '$($row.Detail)' / '$($row.Tip)' / $((@($row.Who) | % { $_.Tip }) -join ', ')"
 Ok ((& $drawn) -eq '1 0 0') "filled where the chat is, hollow where it isn't ($(& $drawn))"
 Ok (-not $ui.SyncGo.IsEnabled -and $ui.SyncSelectAll.IsChecked -eq $false) 'nothing is ticked at first'
-$box = @(Find-All (& $el) { param($v) $v -is [System.Windows.Controls.CheckBox] })[0]
+$box = @(Find-All (& $el) { param($v) $v -is [System.Windows.Controls.CheckBox] -and $v.Tag -ne 'folder' })[0]
 Click $box; Pump 500
 Ok ((& $drawn) -eq '1 1 1') "ticking it fills the others in ($(& $drawn))"
 Ok ($null -eq $ui.SyncSelectAll.IsChecked -and $ui.SyncGo.Content -eq 'Sync 1 chat') 'the box above has a dash for some'

@@ -31,7 +31,7 @@ Click $ui.CopyGo; Wait-J
 Open-SyncPage; $script:Win.UpdateLayout()
 "3. Sync page rows: $(@($script:SyncRows | % { "$($_.Title) ($($_.Detail))" }) -join '; '); button '$($ui.SyncGo.Content)' enabled $($ui.SyncGo.IsEnabled)"
 $row = @($script:SyncRows | ? { $_.Title -eq 'Only in A' })[0]
-$cb = Find-Visual ($ui.SyncList.ItemContainerGenerator.ContainerFromItem($row)) { param($v) $v -is [System.Windows.Controls.CheckBox] }
+$cb = Find-Visual ($ui.SyncList.ItemContainerGenerator.ContainerFromItem($row)) { param($v) $v -is [System.Windows.Controls.CheckBox] -and $v.Tag -ne 'folder' }
 $cb.IsChecked = $true; $cb.RaiseEvent((New-Object System.Windows.RoutedEventArgs ([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent)))
 "   ticked by row: button '$($ui.SyncGo.Content)'"
 Click $ui.SyncGo; Wait-J

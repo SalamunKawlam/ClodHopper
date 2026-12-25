@@ -1603,21 +1603,20 @@ $Dot = [string][char]0x00B7
             <TextBlock Style="{StaticResource Glyph}" Text="&#xE8CB;" FontSize="14"/>
           </Button>
         </Grid>
-        <Border x:Name="SyncListCard" Grid.Row="1" Style="{StaticResource Card}" Padding="0" Margin="0" VerticalAlignment="Top">
-          <Grid>
-            <Grid.RowDefinitions>
-              <RowDefinition Height="Auto"/>
-              <RowDefinition Height="*"/>
-            </Grid.RowDefinitions>
-            <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
-              <Grid>
-                <CheckBox x:Name="SyncSelectAll" Style="{StaticResource Check}" Padding="16,10" IsThreeState="True" Content="Select all"/>
-                <TextBlock x:Name="SyncCount" Style="{StaticResource Caption}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,16,0" IsHitTestVisible="False"/>
-              </Grid>
-            </Border>
-            <ItemsControl x:Name="SyncList" Grid.Row="1" Style="{StaticResource LongList}" Padding="0,4"/>
-          </Grid>
-        </Border>
+        <Grid x:Name="SyncListCard" Grid.Row="1">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+          </Grid.RowDefinitions>
+          <Border Style="{StaticResource Card}" Padding="0" Margin="0,0,0,8" MinHeight="0">
+            <Grid>
+              <CheckBox x:Name="SyncSelectAll" Style="{StaticResource Check}" Padding="16,10" IsThreeState="True" Content="Select all"/>
+              <TextBlock x:Name="SyncCount" Style="{StaticResource Caption}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,16,0" IsHitTestVisible="False"/>
+            </Grid>
+          </Border>
+          <!-- Reaches down to the bar, and to the right so the scroll bar is beside the cards -->
+          <ItemsControl x:Name="SyncList" Grid.Row="1" Style="{StaticResource LongList}" Margin="0,0,-16,-16"/>
+        </Grid>
         <StackPanel x:Name="SyncNone" Grid.Row="1" VerticalAlignment="Center" Margin="24,0,24,40" Visibility="Collapsed">
           <TextBlock FontSize="16" FontWeight="SemiBold" TextAlignment="Center" Margin="0,0,0,4" Text="No chats found"/>
           <TextBlock x:Name="SyncNoneText" Foreground="{DynamicResource Dim}" TextAlignment="Center" TextWrapping="Wrap"/>
@@ -1946,13 +1945,8 @@ function Set-Paint($El, [string]$Part, [string]$Name) {
 
 # Row template for the chat lists: a whole row is one check box. Ticking a chat
 # to sync fills in the accounts that don't have it yet.
-$ChatRowTemplate = [Windows.Markup.XamlReader]::Parse(@'
+$ChatRowXaml = @'
 <DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <StackPanel>
-  <DockPanel x:Name="Head" Margin="16,12,16,4" ToolTip="{Binding Row.Folder}">
-    <TextBlock Style="{DynamicResource Glyph}" Text="&#xE8B7;" FontSize="13" Foreground="{DynamicResource Dim}" Margin="0,0,8,0"/>
-    <TextBlock Text="{Binding Head}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Dim}" TextTrimming="CharacterEllipsis"/>
-  </DockPanel>
   <CheckBox x:Name="Box" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding Tip}" IsChecked="{Binding Ticked, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Padding="16,8">
     <Grid>
       <Grid.ColumnDefinitions>
@@ -1968,12 +1962,44 @@ $ChatRowTemplate = [Windows.Markup.XamlReader]::Parse(@'
       <ItemsControl x:Name="Who" Grid.Column="2" Style="{DynamicResource Presence}" ItemsSource="{Binding Who}"/>
     </Grid>
   </CheckBox>
-  </StackPanel>
   <DataTemplate.Triggers>
-    <DataTrigger Binding="{Binding Head, FallbackValue='', TargetNullValue=''}" Value=""><Setter TargetName="Head" Property="Visibility" Value="Collapsed"/></DataTrigger>
     <Trigger SourceName="Box" Property="IsChecked" Value="True"><Setter TargetName="Who" Property="Tag" Value="all"/></Trigger>
   </DataTemplate.Triggers>
 </DataTemplate>
+'@
+# The same row as a piece of its folder's card. The card is drawn by its rows, each with its own
+# part of the outline, so a long list still only has to draw the rows that can be seen.
+$FolderRowXaml = $ChatRowXaml.Replace('</CheckBox>', '</CheckBox></Border></StackPanel>').Replace('<DataTemplate.Triggers>', @'
+<DataTemplate.Triggers>
+    <DataTrigger Binding="{Binding Start}" Value="True">
+      <Setter TargetName="Head" Property="Content" Value="{Binding}"/>
+      <Setter TargetName="Head" Property="ContentTemplate" Value="{StaticResource FolderHead}"/>
+      <Setter TargetName="Box" Property="Margin" Value="0,4,0,0"/>
+    </DataTrigger>
+    <DataTrigger Binding="{Binding End}" Value="True">
+      <Setter TargetName="Part" Property="BorderThickness" Value="1,0,1,1"/>
+      <Setter TargetName="Part" Property="CornerRadius" Value="0,0,6,6"/>
+      <Setter TargetName="Part" Property="Padding" Value="0,0,0,4"/>
+      <Setter TargetName="Part" Property="Margin" Value="0,0,0,8"/>
+    </DataTrigger>
+    <DataTrigger Binding="{Binding Last}" Value="True"><Setter TargetName="Part" Property="Margin" Value="0,0,0,16"/></DataTrigger>
+'@).Replace('<CheckBox x:Name="Box"', @'
+<DataTemplate.Resources>
+    <DataTemplate x:Key="FolderHead">
+      <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="6,6,0,0">
+        <CheckBox Tag="folder" IsThreeState="True" IsChecked="{Binding Folder.All, Mode=OneWay}" AutomationProperties.Name="{Binding Folder.Name}" ToolTip="{Binding Folder.Full}" Padding="16,10">
+          <DockPanel>
+            <TextBlock Style="{DynamicResource Glyph}" Text="&#xE8B7;" FontSize="14" Foreground="{DynamicResource Dim}" Margin="0,0,8,0"/>
+            <TextBlock Text="{Binding Folder.Path}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Text}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+          </DockPanel>
+        </CheckBox>
+      </Border>
+    </DataTemplate>
+  </DataTemplate.Resources>
+  <StackPanel Margin="0,0,16,0">
+  <ContentControl x:Name="Head" Focusable="False"/>
+  <Border x:Name="Part" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Line}" BorderThickness="1,0">
+  <CheckBox x:Name="Box"
 '@)
 $ChatRow = 'ClaudeAccounts.ChatRow' -as [type]      # hears of ticks set by "Select all"
 # The rows of a list, as the window needs them: a plain list of plain rows.
@@ -1994,7 +2020,7 @@ function ConvertTo-ChatRows($Rows) {
 function Update-Ticks($List) { if (-not $ChatRow) { $List.Items.Refresh() } }
 $checkStyle = $script:Win.FindResource('Check')
 foreach ($list in $ui.SyncList, $ui.CopyList) {
-    $list.ItemTemplate = $ChatRowTemplate
+    $list.ItemTemplate = [Windows.Markup.XamlReader]::Parse($(if ($list -eq $ui.SyncList) { $FolderRowXaml } else { $ChatRowXaml }))
     $list.Resources.Add([System.Windows.Controls.CheckBox], $checkStyle)
 }
 
@@ -2008,6 +2034,7 @@ $script:LastRunning = $null
 $script:ConfigChanged = $null
 $script:SyncRows = @()
 $script:SyncShown = @()         # those of them the search and the account leave
+$script:SyncFolders = @()       # the cards those are in
 $script:SyncAccount = ''        # only the chats this account has; '' for all
 $script:SyncSort = 'new'        # one of $SyncSorts; stays until the window closes
 $script:CopyRows = @()
@@ -2906,7 +2933,7 @@ function Update-SyncPage {
             $how = $same[$k] = @{ Who = $who; Tip = $tip; Text = $(if (-not $who) { $tip } elseif ($r.Status.Values -contains 'split') { 'Continued separately' }) }      # the avatars show the rest
         }
         $detail = @((Format-When $r.Progress), $how.Text | Where-Object { $_ }) -join "  $Dot  "
-        [pscustomobject]@{ Key = $r.Key; Ticked = $false; Title = $r.Title; Detail = $detail; Tip = (@([string]$r.Folder, $how.Tip | Where-Object { $_ }) -join "`n"); Head = ''; When = ''; Who = $how.Who; First = $false; Row = $r }
+        [pscustomobject]@{ Key = $r.Key; Ticked = $false; Title = $r.Title; Detail = $detail; Tip = (@([string]$r.Folder, $how.Tip | Where-Object { $_ }) -join "`n"); Folder = $null; Start = $false; End = $false; Last = $false; When = ''; Who = $how.Who; First = $false; Row = $r }
     })
     $script:SyncRows = ConvertTo-ChatRows $rows
     $ui.SyncEmpty.Visibility = $(if ($rows.Count -eq 0) { 'Visible' } else { 'Collapsed' })
@@ -2915,8 +2942,8 @@ function Update-SyncPage {
 }
 
 $SyncSorts = [ordered]@{ new = 'Newest first'; old = 'Oldest first'; name = 'Name' }
-# Puts chats from the same folder together, with its path above the first one, and sorts
-# both the folders and their chats. $Rows come newest first.
+# Puts chats from the same folder together on a card, and sorts both the folders and their
+# chats. $Rows come newest first.
 function Group-SyncRows($Rows) {
     $list = @($Rows)
     if ($script:SyncSort -eq 'old') { [Array]::Reverse($list) }
@@ -2929,10 +2956,18 @@ function Group-SyncRows($Rows) {
     }
     $keys = @($groups.Keys)
     if ($script:SyncSort -eq 'name') { $keys = @($keys | Sort-Object { ($_ -split '[\\/]')[-1] }, { $_ }) }
-    foreach ($k in @($keys | Where-Object { $_ }) + @($keys | Where-Object { -not $_ })) {      # those without a folder come last
-        $head = $(if ($k) { Format-Folder $groups[$k][0].Row.Folder } elseif ($keys.Count -gt 1) { 'No folder' } else { '' })
-        foreach ($r in $groups[$k]) { $r.Head = $head; $head = ''; $r }
+    $script:SyncFolders = @(foreach ($k in @($keys | Where-Object { $_ }) + @($keys | Where-Object { -not $_ })) {      # those without a folder come last
+        $f = New-Object System.Dynamic.ExpandoObject      # its box hears when All changes
+        $f.Full = $(if ($k) { [string]$groups[$k][0].Row.Folder } else { 'No folder' })
+        $f.Path = Format-Folder $f.Full; $f.Name = "All chats in $($f.Full)"; $f.All = $false; $f.Rows = $groups[$k].ToArray()
+        , $f      # or it would come apart
+    })
+    foreach ($f in $script:SyncFolders) {
+        foreach ($r in $f.Rows) { $r.Folder = $f; $r.Start = $r.End = $r.Last = $false }
+        $f.Rows[0].Start = $true; $f.Rows[-1].End = $true
+        $f.Rows
     }
+    if ($script:SyncFolders.Count) { $script:SyncFolders[-1].Rows[-1].Last = $true }
 }
 
 # Shows the chats that have every word of the search in their title or folder, and that the picked
@@ -2975,14 +3010,20 @@ function New-SortMenu {
 }
 
 # The box above a list: ticked for all, a dash for some.
+function Get-BoxState([int]$Ticked, [int]$Of) { if ($Ticked -eq 0) { $false } elseif ($Ticked -eq $Of) { $true } else { $null } }
 function Update-Selected($Rows, $Box, $Count) {
     $n = @($Rows | Where-Object { $_.Ticked }).Count
-    $Box.IsChecked = $(if ($n -eq 0) { $false } elseif ($n -eq $Rows.Count) { $true } else { $null })
+    $Box.IsChecked = Get-BoxState $n $Rows.Count
     $Count.Text = $(if ($n) { "$n of $($Rows.Count) selected" } else { Format-Count $Rows.Count 'chat' 'chats' })
     return $n
 }
 
 function Update-SyncButtons {
+    foreach ($f in $script:SyncFolders) {
+        $on = 0; foreach ($r in $f.Rows) { if ($r.Ticked) { $on++ } }
+        $all = Get-BoxState $on $f.Rows.Count
+        if ($f.All -ne $all) { $f.All = $all }
+    }
     $hidden = -(Update-Selected $script:SyncShown $ui.SyncSelectAll $ui.SyncCount)
     $n = @($script:SyncRows | Where-Object { $_.Ticked }).Count; $hidden += $n
     $all = $script:SyncRows.Count
@@ -3403,7 +3444,19 @@ $ui.SyncFindClear.Add_Click({ $ui.SyncFind.Text = ''; [void]$ui.SyncFind.Focus()
 $ui.SyncWho.Add_Click({ Show-SideMenu $ui.SyncWho 'filter' })
 $ui.SyncSort.Add_Click({ if (-not (Test-MenuJustClosed $ui.SyncSort)) { Open-Menu (New-SortMenu) $ui.SyncSort } })
 $ui.SyncShowAll.Add_Click({ Clear-SyncFilter; [void]$ui.SyncFind.Focus() })
-$ui.SyncList.AddHandler([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent, [System.Windows.RoutedEventHandler]{ Update-SyncButtons })
+$ui.SyncList.AddHandler([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent, [System.Windows.RoutedEventHandler]{
+    param($s, $e)
+    $box = $e.OriginalSource
+    if ($box.Tag -eq 'folder') {
+        $r = $box.DataContext; $keys = $box.IsKeyboardFocused
+        Set-AllTicked $r.Folder.Rows $ui.SyncList
+        if ($keys -and -not $ChatRow) {      # the list was drawn anew: back to the same box
+            $ui.SyncList.UpdateLayout(); $at = $ui.SyncList.ItemContainerGenerator.ContainerFromItem($r)
+            if ($at) { [void]$at.MoveFocus((New-Object System.Windows.Input.TraversalRequest 'First')) }
+        }
+    }
+    Update-SyncButtons
+})
 $ui.SyncGo.Add_Click({
     $keys = @($script:SyncRows | Where-Object { $_.Ticked } | ForEach-Object { $_.Key })
     if ($keys.Count -eq 0) { return }
